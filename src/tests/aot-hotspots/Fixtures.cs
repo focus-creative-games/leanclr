@@ -180,12 +180,44 @@ public static class HotspotFixtures
         using (var digest = System.Security.Cryptography.SHA256.Create())
             if (BitConverter.ToString(digest.ComputeHash(message)).Replace("-", "") !=
                 "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD") throw new Exception("SHA256");
+        using (var auth = new System.Security.Cryptography.HMACSHA256(System.Text.Encoding.ASCII.GetBytes("key")))
+            if (BitConverter.ToString(auth.ComputeHash(System.Text.Encoding.ASCII.GetBytes("The quick brown fox jumps over the lazy dog"))).Replace("-", "") !=
+                "F7BC83F430538424B13298E6AA6FB143EF4D59A14946175997479DBC2D1A3CD8")
+                throw new Exception("HMAC");
+        using (var aes = System.Security.Cryptography.Aes.Create())
+        {
+            aes.Mode = System.Security.Cryptography.CipherMode.ECB;
+            aes.Padding = System.Security.Cryptography.PaddingMode.None;
+            using (var encryptor = aes.CreateEncryptor(new byte[16], new byte[16]))
+                if (BitConverter.ToString(encryptor.TransformFinalBlock(new byte[16],0,16)).Replace("-", "") !=
+                    "66E94BD4EF8A2C3B884CFA59CA342B2E")
+                    throw new Exception("AES128");
+        }
         var bytes = new byte[32];
         using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
         {
             rng.GetNonZeroBytes(bytes);
             if (Array.IndexOf(bytes, (byte)0) >= 0) throw new Exception("random");
         }
+    }
+    static int EmitConstant()
+    {
+        var method=new System.Reflection.Emit.DynamicMethod("ReturnConstant",typeof(int),Type.EmptyTypes);
+        var generator=method.GetILGenerator();
+        generator.Emit(System.Reflection.Emit.OpCodes.Ldc_I4,42);
+        generator.Emit(System.Reflection.Emit.OpCodes.Ret);
+        return ((Func<int>)method.CreateDelegate(typeof(Func<int>)))();
+    }
+    public static void EmitDifference()
+    {
+        try { EmitConstant(); }
+        catch (NotSupportedException) { return; }
+        catch (TypeInitializationException error)
+        {
+            if (error.InnerException is NotSupportedException) return;
+            throw;
+        }
+        throw new Exception("Reflection.Emit difference changed");
     }
     public static void PlatformProbe()
     {
@@ -683,7 +715,8 @@ public static class HotspotFixtures
     public static int Main(string[] args) {
         if(args.Length==1 && args[0]=="services"){
             Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe();
-            Console.WriteLine("Mono service contracts passed");
+            if(EmitConstant()!=42)throw new Exception("Mono Reflection.Emit");
+            Console.WriteLine("Mono service contracts passed (including Reflection.Emit reference)");
             return 0;
         }
         int r = Casts() | Delegates() | Arrays() | Errors(); Console.WriteLine(r); return r; }

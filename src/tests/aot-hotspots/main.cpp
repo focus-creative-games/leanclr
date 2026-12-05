@@ -465,6 +465,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("DatagramProbe");
     invoke_finalizer_case("CryptoProbe");
     invoke_finalizer_case("HttpProbe");
+    invoke_finalizer_case("EmitDifference");
 #endif
     auto* walker = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "WalkInterpreted");
     require(walker->invoker_type == metadata::RtInvokerType::Interpreter && walker->interp_data && walker->interp_data->heap_graph, "mixed graph walker");
