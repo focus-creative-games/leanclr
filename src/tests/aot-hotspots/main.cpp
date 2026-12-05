@@ -236,6 +236,7 @@ static void arena_boundaries()
 }
 
 #include "public/leanclr.h"
+#include "metadata/aot_module.h"
 #include <thread>
 #include <chrono>
 
@@ -252,6 +253,11 @@ int main(int argc, char** argv)
     require(alloc::GeneralAllocation::set_memory_callbacks(callbacks), "install failure injection before startup");
     require(host::Services::set_file_loader(load), "Set loader");
 #ifdef HOTSPOT_AOT
+    auto old = *g_aot_modules_data.modules[0];
+    old.return_protocol &= 7;
+    const metadata::RtAotModuleData* mods[] = {&old};
+    metadata::RtAotModulesData legacy{mods, 1, nullptr, 0};
+    require(metadata::AotModule::register_aot_modules(&legacy).is_err(), "legacy AOT must be rejected");
     vm::Settings::set_aot_modules_data(&g_aot_modules_data);
 #endif
     require(vm::Runtime::initialize().is_ok(), "Initialize runtime");
@@ -401,6 +407,11 @@ int main(int argc, char** argv)
     auto end = Clock::now();
     std::printf("Compute %d serial %.3f ms parallel %.3f ms\n", count, std::chrono::duration<double, std::milli>(middle - start).count(),
                 std::chrono::duration<double, std::milli>(end - middle).count());
+    const void* native_args[] = {&count};
+    auto boxed = vm::Runtime::invoke_with_run_cctor(compute, nullptr, native_args);
+    require(boxed.is_ok(), "native box");
+    auto handle = leanclr_retain_object(boxed.unwrap());
+    require(handle != nullptr, "strong handle");
     require(leanclr_leave_execution(), "owner leaves");
     std::thread host(
         [&]
@@ -414,6 +425,9 @@ int main(int argc, char** argv)
         });
     host.join();
     require(leanclr_enter_execution(), "owner reenters");
+    auto* kept = static_cast<vm::RtObject*>(leanclr_handle_target(handle));
+    require(kept && *reinterpret_cast<int32_t*>(kept + 1) == expected, "host root survives");
+    leanclr_release_handle(handle);
 #endif
     return 0;
 }

@@ -35,7 +35,7 @@
     },
     {
       "name": "mono-full",
-      "displayName": "Mono full development target / native host (single-threaded today)",
+      "displayName": "Mono full development target / native host (cooperative threads)",
       "inherits": "mono-native"
     },
     {

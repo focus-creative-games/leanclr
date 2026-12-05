@@ -970,7 +970,7 @@ struct RtAotModuleData
     const RtAotMethodMonoPInvokeCallbackData* mono_pinvoke_callback_entries;
     uint32_t mono_pinvoke_callback_entry_count;
     // 0: ordinary Result; 1: opt-in scalar void / aligned managed reference ABI.
-    uint32_t return_protocol;
+    uint32_t return_protocol; // low 3 bits select returns, bits 8+ identify the execution protocol
 };
 
 // Immutable, compiler-derived native ABI shapes. Kind uses ECMA element types;

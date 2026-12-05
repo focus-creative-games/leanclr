@@ -2,6 +2,7 @@
 #include "managed_layouts.h"
 #include "interp/machine_state.h"
 #include <algorithm>
+#include "utils/scope_guard.h"
 #include <thread>
 #include <chrono>
 #include "vm/runtime.h"
@@ -25,7 +26,6 @@ namespace vm
 {
 static RtThread* main_thread = nullptr;
 static int32_t get_next_thread_id();
-static thread_local int32_t g_priority = static_cast<int32_t>(ThreadPriority::Normal);
 
 void visit_monitor_roots(gc::GcVisitObjectRoot, void*);
 static std::condition_variable_any stopped;
@@ -50,7 +50,7 @@ RtThread* Thread::get_main_thread()
 
 bool Thread::is_vm_thread(RtThread* thread)
 {
-    return true;
+    return std::any_of(attached.begin(), attached.end(), [&](auto* c) { return c->thread == thread; });
 }
 
 void Thread::setup_internal_thread(RtThread* thread)
@@ -66,6 +66,7 @@ void Thread::setup_internal_thread(RtThread* thread)
 
     internal_thread_obj->state = RtThreadState::Running;
     internal_thread_obj->handle = nullptr;
+    internal_thread_obj->priority = static_cast<int32_t>(ThreadPriority::Normal);
     internal_thread_obj->thread_id = internal_thread_obj->managed_id = get_next_thread_id();
     thread->internal_thread = internal_thread_obj;
 }
@@ -135,6 +136,7 @@ RtResultVoid Thread::construct_internal_thread(RtThread* thread)
     auto native_handle = alloc::GeneralAllocation::malloc_any_zeroed<RtNativeThread>();
 
     internal_thread_obj->handle = native_handle;
+    internal_thread_obj->priority = static_cast<int32_t>(ThreadPriority::Normal);
     internal_thread_obj->thread_id = internal_thread_obj->managed_id = get_next_thread_id();
     internal_thread_obj->state = RtThreadState::Unstarted;
     thread->internal_thread = internal_thread_obj;
@@ -169,6 +171,9 @@ RtResultVoid Thread::free_internal_thread(vm::RtInternalThread* this_thread)
 
 void Thread::sleep(int32_t milliseconds)
 {
+    auto* self = context.thread->internal_thread;
+    set_state(self, RtThreadState::WaitSleepJoin);
+    auto restore = utils::make_scope_exit([&] { clear_state(self, RtThreadState::WaitSleepJoin); });
     NativeScope native;
     if (milliseconds < 0)
     {
@@ -215,14 +220,12 @@ int32_t Thread::get_system_max_stack_size()
 
 int32_t Thread::get_priority_native(RtThread* thread)
 {
-    // thread parameter unused for now
-    return g_priority;
+    return thread->internal_thread->priority;
 }
 
 void Thread::set_priority_native(RtThread* thread, int32_t priority)
 {
-    // thread parameter unused for now
-    g_priority = priority;
+    thread->internal_thread->priority = priority;
 }
 
 void Thread::set_default_affinity_mask(int64_t affinity_mask)
@@ -247,6 +250,9 @@ static int32_t get_next_thread_id()
 
 bool Thread::join(RtThread* thread, int ms)
 {
+    auto* self = context.thread->internal_thread;
+    set_state(self, RtThreadState::WaitSleepJoin);
+    auto restore = utils::make_scope_exit([&] { clear_state(self, RtThreadState::WaitSleepJoin); });
     auto done = [&] { return (int(thread->internal_thread->state) & int(RtThreadState::Stopped)) != 0; };
     if (ms < 0)
     {

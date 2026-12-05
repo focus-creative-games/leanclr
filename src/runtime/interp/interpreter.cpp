@@ -54,6 +54,9 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
         auto eligible = [&]
         {
             auto scalar = [](const metadata::RtTypeSig* t) { return !t->is_by_ref() && t->ele_type == metadata::RtElementType::I4; };
+#if LEANCLR_PGO_PROFILE
+            return false;
+#endif
             if (profile::Profile::is_enabled() || info->exception_clause_count || info->max_stack_object_size > 64 || !vm::Method::is_static(method) ||
                 !scalar(method->return_type))
                 return false;

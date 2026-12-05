@@ -100,6 +100,8 @@ RtResult<bool> SystemThreadingMonitor::monitor_wait(vm::RtObject* monitor, int32
         RET_ERR(RtErr::ArgumentNull);
     if (!vm::Monitor::monitor_test_owner(monitor))
         RET_ERR(RtErr::SynchronizationLock);
+    if (milliseconds_timeout < -1)
+        RET_ERR(RtErr::ArgumentOutOfRange);
     RET_OK(vm::Monitor::monitor_wait(monitor, milliseconds_timeout));
 }
 
@@ -118,6 +120,10 @@ RtResultVoid SystemThreadingMonitor::monitor_try_enter_with_atomic_var(vm::RtObj
 {
     if (!monitor)
         RET_ERR(RtErr::ArgumentNull);
+    if (timeout < -1)
+        RET_ERR(RtErr::ArgumentOutOfRange);
+    if (!lock_taken || *lock_taken)
+        RET_ERR(RtErr::Argument);
     vm::Monitor::monitor_try_enter_with_atomic_var(monitor, timeout, lock_taken);
     RET_VOID_OK();
 }

@@ -1,6 +1,7 @@
 
 #include "public/leanclr.h"
 #include "vm/execution.h"
+#include "vm/gchandle.h"
 #include "vm/rt_thread.h"
 #include "interp/machine_state.h"
 #include "invoker_bridge.h"
@@ -30,6 +31,22 @@ static_assert(alignof(LeanclrStackObject) == alignof(interp::RtStackObject), "Pu
 extern "C"
 {
 #endif
+
+    void* leanclr_retain_object(void* obj)
+    {
+        return vm::context.owns && obj ? vm::GCHandle::new_handle(static_cast<vm::RtObject*>(obj), false) : nullptr;
+    }
+
+    void* leanclr_handle_target(void* h)
+    {
+        return vm::context.owns && h ? vm::GCHandle::get_target(h) : nullptr;
+    }
+
+    void leanclr_release_handle(void* h)
+    {
+        if (vm::context.owns && h)
+            vm::GCHandle::free_handle(h);
+    }
 
     bool leanclr_attach_thread()
     {

@@ -42,6 +42,11 @@ extern "C"
     LEANCLR_API bool leanclr_detach_thread(void);
     LEANCLR_API bool leanclr_leave_execution(void);
     LEANCLR_API bool leanclr_enter_execution(void);
+    // Opaque strong roots. Use only while attached and owning execution.
+    // Free each handle exactly once before shutdown.
+    LEANCLR_API void* leanclr_retain_object(void* object);
+    LEANCLR_API void* leanclr_handle_target(void* handle);
+    LEANCLR_API void leanclr_release_handle(void* handle);
 
     LEANCLR_API size_t leanclr_get_assembly_count(void);
     LEANCLR_API size_t leanclr_get_assemblies(LeanclrAssembly** out_assemblies, size_t out_assemblies_capacity, LeanclrException** out_exception);
