@@ -45,110 +45,7 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
     alloc::MemPool pool(guessSize, pageSize, utils::MemOp::align_up(guessSize, pageSize));
     Transformer transformer(mod, method, methodBody, pool);
     RET_ERR_ON_FAIL(transformer.transform());
-    auto result = transformer.build_interp_method_info();
-    if (result.is_ok())
-    {
-        auto* info = const_cast<RtInterpMethodInfo*>(result.unwrap());
-        // A closed loop cannot discover new receivers, take addresses or call out.
-        uint8_t mask = 0;
-        bool writer = false, graph = false, deferred = false;
-        auto eligible = [&]
-        {
-            auto scalar = [](const metadata::RtTypeSig* t)
-            {
-                using E = metadata::RtElementType;
-                return !t->is_by_ref() && (t->ele_type == E::I4 || t->ele_type == E::I8 || t->ele_type == E::R4 || t->ele_type == E::R8);
-            };
-#if LEANCLR_PGO_PROFILE
-            return false;
-#endif
-            if (profile::Profile::is_enabled() || info->exception_clause_count || info->max_stack_object_size > 64 || method->generic_method ||
-                method->generic_container || (!scalar(method->return_type) && method->return_type->ele_type != metadata::RtElementType::Void))
-                return false;
-            const unsigned receiver = vm::Method::is_static(method) ? 0 : 1;
-            if (receiver && vm::Class::is_value_type(method->parent))
-                return false;
-            mask = static_cast<uint8_t>(receiver);
-            for (unsigned i = 0; i < method->parameter_count; ++i)
-            {
-                const auto* t = method->parameters[i];
-                if (scalar(t))
-                    continue;
-                if (i + receiver >= 8 || t->is_by_ref() || (t->ele_type != metadata::RtElementType::Class && t->ele_type != metadata::RtElementType::SZArray))
-                    return false;
-                mask |= uint8_t(1u << (i + receiver));
-            }
-            if (!mask && method->return_type->ele_type != metadata::RtElementType::I4)
-                return false;
-            auto* pc = methodBody.code;
-            auto* end = pc + methodBody.code_size;
-            bool loop = false, branch = false;
-            const uint8_t* prefix = pc;
-            while (pc < end)
-            {
-                const il::OpCodeInfo* op = nullptr;
-                size_t size;
-                if (!il::OpCodes::try_decode_opcode_info(pc, end, op) || !il::OpCodes::try_get_opcode_size(pc, end, op, size))
-                    return false;
-                unsigned b = *pc;
-                if (b >= 0x2b && b <= 0x44)
-                {
-                    branch = true;
-                    if ((pc[size - 1] & 0x80) != 0)
-                    {
-                        int64_t delta = static_cast<int8_t>(pc[1]);
-                        if (size == 5)
-                            delta = int64_t(uint32_t(pc[1]) | (uint32_t(pc[2]) << 8) | (uint32_t(pc[3]) << 16) | (uint32_t(pc[4]) << 24)) - (int64_t(1) << 32);
-                        if ((pc + size - prefix) + delta < 0)
-                            return false;
-                        loop = true;
-                    }
-                }
-                else if (!branch && (b == 0x73 || b == 0x8d))
-                {
-                    // Constructors and array allocation remain exclusive. No branch
-                    // may re-enter the prologue after acquiring shared execution.
-                    deferred = graph = true;
-                    prefix = pc + size;
-                }
-                else if ((mask || deferred) && (b == 0x7b || b == 0x7d))
-                {
-                    // Reference loads open the receiver set and require per-object synchronization.
-                    uint32_t token = uint32_t(pc[1]) | (uint32_t(pc[2]) << 8) | (uint32_t(pc[3]) << 16) | (uint32_t(pc[4]) << 24);
-                    if (method->generic_method || method->generic_container)
-                        return false;
-                    auto field = mod->get_field_by_token(metadata::RtToken::decode(token), {}, nullptr);
-                    if (field.is_err() || (field.unwrap()->flags & 0x10))
-                        return false;
-                    auto* type = field.unwrap()->type_sig;
-                    if (!scalar(type))
-                    {
-                        if (type->is_by_ref() || (type->ele_type != metadata::RtElementType::Class && type->ele_type != metadata::RtElementType::SZArray))
-                            return false;
-                        graph = true;
-                    }
-                    writer |= b == 0x7d;
-                }
-                else if ((mask || deferred) && b == 0x9a)
-                    graph = true;
-                else if ((mask || deferred) && (b == 0x14 || b == 0x94 || b == 0x96 || b == 0x98 || b == 0x99 || (b >= 0x9e && b <= 0xa1) || b == 0x8e ||
-                                                (b >= 0x69 && b <= 0x6c) || (b >= 0x21 && b <= 0x23)))
-                    writer |= b >= 0x9e && b <= 0xa1;
-                else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
-                           (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) || (b == 0xfe && pc[1] >= 1 && pc[1] <= 5)))
-                    return false;
-                pc += size;
-            }
-            return loop;
-        };
-        const bool valid = eligible();
-        info->isolated_loop = valid && !mask && !deferred;
-        info->heap_deferred = valid && deferred;
-        info->heap_arguments = valid ? mask : 0;
-        info->heap_writer = writer;
-        info->heap_graph = valid && graph;
-    }
-    return result;
+    return transformer.build_interp_method_info();
 }
 
 RtResult<const RtInterpMethodInfo*> Interpreter::init_interpreter_method(const metadata::RtMethodInfo* method)
@@ -685,9 +582,13 @@ method_start:
     }
     auto branch_offset = [&](int32_t offset)
     {
-        if (offset <= 0 && imi->heap_deferred && vm::context.owns)
-            vm::execution.share(heap);
-        return vm::branch_offset(offset);
+        if (offset <= 0 && LEANCLR_UNLIKELY(vm::execution.requested()))
+        {
+            if (imi->heap_deferred && vm::context.owns)
+                vm::execution.share(heap);
+            vm::service_safepoint();
+        }
+        return offset;
     };
     const bool isolated = imi->isolated_loop && vm::context.owns;
     static thread_local RtStackObject scratch[64];

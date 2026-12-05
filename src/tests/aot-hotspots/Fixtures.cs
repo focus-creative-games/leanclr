@@ -56,8 +56,16 @@ public static class HotspotFixtures
         if (WalkInterpreted(new Link { Next = common }, 1, 20000) != 19999) throw new Exception();
         GC.Collect();
     }
+    public static int Snapshot(int x, int n)
+    {
+        int result = 0;
+        for (int i = 0; i < n; ++i)
+            result += x + (x = i);
+        return result;
+    }
     public static void Graph()
     {
+        if (Snapshot(17, 10) != 98) throw new Exception();
         common = new Link { Values = new int[2] };
         if (common.Accumulate(new double[] { 1.25, 3.5 }) != 4.75) throw new Exception();
         var worker = new System.Threading.Thread(OtherWalker);
