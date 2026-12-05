@@ -199,6 +199,11 @@ class Execution
 
 inline Execution execution;
 inline unsigned workers = 0;
+inline RtThread* timer_scheduler = nullptr;
+inline bool timer_exit = false;
+inline bool timer_wait = false;
+inline std::condition_variable_any service_changed;
+void wake_event_waiters();
 inline int pool_limit = 64;
 int pool_busy();
 bool request_pool_worker();

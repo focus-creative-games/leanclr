@@ -35,7 +35,7 @@ static RtThread* main_thread = nullptr;
 static int32_t get_next_thread_id();
 
 void visit_monitor_roots(gc::GcVisitObjectRoot, void*);
-static std::condition_variable_any stopped;
+static auto& stopped = service_changed;
 
 void register_threading_gc_roots()
 {
@@ -361,16 +361,37 @@ bool request_pool_worker()
 
 bool stop_services()
 {
-    if (workers || attached.size() > 1 + pool_size)
+    if (workers != unsigned(timer_scheduler != nullptr) || attached.size() > 1 + pool_size + workers)
         return false;
-    if (!stopped.wait_for(execution, std::chrono::seconds(1), [] { return !pending && !running; }))
+    if (!stopped.wait_for(execution, std::chrono::seconds(1), [] { return !pending && !running && (!timer_scheduler || timer_wait); }))
         return false;
-    if (workers || attached.size() != 1 + pool_size)
+    if (workers != unsigned(timer_scheduler != nullptr) || attached.size() != 1 + pool_size + workers)
         return false;
     stopping = true;
+    timer_exit = true;
+    if (timer_scheduler)
+        wake_event_waiters();
     pool_changed.notify_all();
-    stopped.wait(execution, [] { return !pool_size; });
+    stopped.wait(execution, [] { return !pool_size && !timer_scheduler; });
     return attached.size() == 1 && !workers;
+}
+
+// Match the exact managed scheduler delegate in the pinned corlib. Never
+// terminate an application thread based on its name or background flag.
+static bool is_timer_scheduler(RtMulticastDelegate* start)
+{
+    auto* target = start->dele.target;
+    if (target && target->klass->image->is_corlib() && !strcmp(target->klass->name, "ThreadHelper"))
+    {
+        auto* field = Class::get_field_for_name(target->klass, "_start", false);
+        if (!field || Field::get_instance_value(field, target, &start).is_err() || !start)
+            return false;
+    }
+    auto* method = start->dele.method;
+    if (!method || !method->parent->image->is_corlib() || strcmp(method->name, "SchedulerThread"))
+        return false;
+    auto* outer = method->parent->declaring_class;
+    return outer && !strcmp(outer->namespaze, "System.Threading") && !strcmp(outer->name, "Timer");
 }
 
 bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
@@ -418,7 +439,12 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
         if (!invoke)
             invoke = Class::get_method_for_name(callback->klass, "Invoke", 1, false);
         if (!invoke || Runtime::invoke_object_arguments_with_run_cctor(invoke, callback, &launch->argument, count).is_err())
-            std::terminate();
+        {
+            if (thread != timer_scheduler || !timer_exit)
+                std::terminate();
+        }
+        if (thread == timer_scheduler)
+            timer_scheduler = nullptr;
         gc::GcRoots::unregister_slot(&launch->callback);
         gc::GcRoots::unregister_slot(&launch->argument);
         gc::GcRoots::unregister_slot(&launch->thread);
@@ -428,7 +454,11 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
         detach(thread);
     };
     if (spawn_worker<+run>(launch))
+    {
+        if (is_timer_scheduler(start))
+            timer_scheduler = thread;
         return true;
+    }
     set_state(internal, RtThreadState::Unstarted);
     --workers;
     gc::GcRoots::unregister_slot(&launch->callback);

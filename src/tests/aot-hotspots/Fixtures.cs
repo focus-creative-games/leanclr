@@ -65,6 +65,18 @@ public static class HotspotFixtures
     }
     public static void Services()
     {
+        using (var signal = new System.Threading.ManualResetEvent(false))
+        using (var timer = new System.Threading.Timer(_ => signal.Set(), null, -1, -1))
+        {
+            if (signal.WaitOne(2) || !timer.Change(5, -1) || !signal.WaitOne(5000)) throw new Exception();
+        }
+        using (var cancel = new System.Threading.CancellationTokenSource())
+        {
+            var delayed = System.Threading.Tasks.Task.Delay(60000, cancel.Token);
+            cancel.Cancel();
+            if (!delayed.IsCanceled) throw new Exception();
+        }
+        if (!System.Threading.Tasks.Task.Delay(5).Wait(5000)) throw new Exception();
         var work = System.Threading.Tasks.Task.Run(() => System.Threading.Thread.CurrentThread.IsThreadPoolThread ? 42 : -1);
         if (!work.Wait(5000) || work.Result != 42) throw new Exception();
     }

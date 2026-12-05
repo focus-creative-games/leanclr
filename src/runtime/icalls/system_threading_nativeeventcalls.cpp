@@ -21,9 +21,17 @@ RtResult<int32_t> SystemThreadingNativeEventCalls::wait_events(intptr_t* handles
     intptr_t ids[64];
     for (int i = 0; i < count; i++)
         ids[i] = handles[i];
+    const bool scheduler = vm::timer_scheduler && vm::context.thread == vm::timer_scheduler;
+    if (scheduler)
+    {
+        vm::timer_wait = true;
+        vm::service_changed.notify_all();
+    }
     int result = 258;
     auto ready = [&]
     {
+        if (scheduler && vm::timer_exit)
+            return true;
         int first = -1;
         bool complete = true;
         for (int i = 0; i < count; i++)
@@ -58,6 +66,12 @@ RtResult<int32_t> SystemThreadingNativeEventCalls::wait_events(intptr_t* handles
         changed.wait(vm::execution, ready);
     else
         changed.wait_for(vm::execution, std::chrono::milliseconds(timeout), ready);
+    if (scheduler)
+    {
+        vm::timer_wait = false;
+        if (vm::timer_exit)
+            RET_ERR(RtErr::NotSupported);
+    }
     if (result < 0)
         RET_ERR(RtErr::NotSupported);
     RET_OK(result);
@@ -210,4 +224,9 @@ utils::Span<vm::InternalCallEntry> SystemThreadingNativeEventCalls::get_internal
 }
 
 } // namespace icalls
+
+void vm::wake_event_waiters()
+{
+    icalls::changed.notify_all();
+}
 } // namespace leanclr
