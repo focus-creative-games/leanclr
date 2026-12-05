@@ -111,6 +111,7 @@ RtThread* Thread::attach_current_thread(RtAppDomain* app_domain)
 void Thread::detach(RtThread* thread)
 {
     assert(thread != nullptr && thread == context.thread);
+    abandon_mutexes();
     free_internal_thread(thread->internal_thread);
     gc::GcRoots::unregister_slot(reinterpret_cast<RtObject**>(&context.thread));
     gc::GcRoots::unregister_slot(reinterpret_cast<RtObject**>(&context.exception));

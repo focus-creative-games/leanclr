@@ -123,6 +123,16 @@ public static class HotspotFixtures
         var all=System.Threading.Tasks.Task.WhenAll(batch);
         if(!all.Wait(5000)) throw new Exception("async timeout");
         for(int i=0;i<batch.Length;++i) if(all.Result[i]!=i+1) throw new Exception("async result");
+        using(var m = new System.Threading.Mutex(true))
+        using(var s = new System.Threading.Semaphore(0, 2))
+        {
+            if(!m.WaitOne(0) || s.WaitOne(1)) throw new Exception();
+            m.ReleaseMutex();
+            if(s.Release(2)!=0 || !System.Threading.WaitHandle.WaitAll(new System.Threading.WaitHandle[]{m,s},0)) throw new Exception();
+            m.ReleaseMutex();
+            m.ReleaseMutex();
+            if(!s.WaitOne(0) || s.WaitOne(0)) throw new Exception();
+        }
         var fault=System.Threading.Tasks.Task.Run((Action)(()=>{throw new InvalidOperationException();}));
         try { fault.Wait(5000); throw new Exception("missing exception"); }
         catch(AggregateException e) { if(!(e.InnerException is InvalidOperationException)) throw; }

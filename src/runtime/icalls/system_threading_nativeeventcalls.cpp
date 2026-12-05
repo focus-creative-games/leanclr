@@ -10,7 +10,69 @@ namespace leanclr
 {
 namespace icalls
 {
-static std::unordered_map<intptr_t, platform::Event> events;
+struct WaitObject : platform::Event
+{
+    using platform::Event::Event;
+
+    enum Kind
+    {
+        EventKind,
+        Mutex,
+        Semaphore
+    } kind = EventKind;
+
+    vm::ThreadContext* owner = nullptr;
+    int count = 0, maximum = 0;
+    bool abandoned = false;
+
+    bool ready() const
+    {
+        if (kind == Mutex)
+            return !owner || owner == &vm::context;
+        return kind == Semaphore ? count > 0 : signaled;
+    }
+
+    bool take()
+    {
+        if (kind == Semaphore)
+            --count;
+        else if (kind == Mutex)
+        {
+            owner = &vm::context;
+            ++count;
+            if (abandoned)
+            {
+                abandoned = false;
+                return true;
+            }
+        }
+        else if (!manual)
+            reset();
+        return false;
+    }
+
+    bool release(int n = 1)
+    {
+        if (kind == Semaphore)
+        {
+            if (n <= 0 || n > maximum - count)
+                return false;
+            count += n;
+        }
+        else if (kind == Mutex)
+        {
+            if (owner != &vm::context)
+                return false;
+            if (!--count)
+                owner = nullptr;
+        }
+        else
+            set();
+        return true;
+    }
+};
+
+static std::unordered_map<intptr_t, WaitObject> events;
 static intptr_t next_event = 1;
 static std::condition_variable_any changed;
 
@@ -20,7 +82,13 @@ RtResult<int32_t> SystemThreadingNativeEventCalls::wait_events(intptr_t* handles
         RET_ERR(RtErr::Argument);
     intptr_t ids[64];
     for (int i = 0; i < count; i++)
+    {
         ids[i] = handles[i];
+        if (all)
+            for (int j = 0; j < i; j++)
+                if (ids[i] == ids[j])
+                    RET_ERR(RtErr::Argument);
+    }
     const bool scheduler = vm::timer_scheduler && vm::context.thread == vm::timer_scheduler;
     if (scheduler)
     {
@@ -42,7 +110,7 @@ RtResult<int32_t> SystemThreadingNativeEventCalls::wait_events(intptr_t* handles
                 result = -1;
                 return true;
             }
-            if (it->second.signaled)
+            if (it->second.ready())
             {
                 if (first < 0)
                     first = i;
@@ -57,8 +125,8 @@ RtResult<int32_t> SystemThreadingNativeEventCalls::wait_events(intptr_t* handles
             if (all || i == first)
             {
                 auto& e = events.at(ids[i]);
-                if (!e.manual)
-                    e.reset();
+                if (e.take() && result < 128)
+                    result = 128 + (all ? 0 : i);
             }
         return true;
     };
@@ -81,7 +149,8 @@ RtResult<int32_t> SystemThreadingNativeEventCalls::signal_wait(intptr_t signal, 
 {
     if (!events.count(signal) || !events.count(wait))
         RET_ERR(RtErr::NotSupported);
-    events.at(signal).set();
+    if (!events.at(signal).release())
+        RET_ERR(RtErr::InvalidOperation);
     changed.notify_all();
     return SystemThreadingNativeEventCalls::wait_events(&wait, 1, false, timeout);
 }
@@ -136,7 +205,7 @@ RtResult<bool> SystemThreadingNativeEventCalls::set_event_internal(intptr_t hand
         RET_OK(false);
     }
     auto it = events.find(handle);
-    if (it == events.end())
+    if (it == events.end() || it->second.kind != WaitObject::EventKind)
         RET_OK(false);
     it->second.set();
     changed.notify_all();
@@ -150,7 +219,7 @@ RtResult<bool> SystemThreadingNativeEventCalls::reset_event_internal(intptr_t ha
         RET_OK(false);
     }
     auto it = events.find(handle);
-    if (it == events.end())
+    if (it == events.end() || it->second.kind != WaitObject::EventKind)
         RET_OK(false);
     it->second.reset();
     RET_OK(true);
@@ -206,9 +275,62 @@ static RtResultVoid close_event_internal_invoker(metadata::RtManagedMethodPointe
     RET_VOID_OK();
 }
 
+template <bool Mutex>
+static RtResultVoid create_sync(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                interp::RtStackObject* r) noexcept
+{
+    if (p[Mutex ? 2 : 3].i32 > 0)
+        RET_ERR(RtErr::NotSupported);
+    if (next_event == INTPTR_MAX)
+        RET_ERR(RtErr::OutOfMemory);
+    if (!Mutex && (p[0].i32 < 0 || p[1].i32 <= 0 || p[0].i32 > p[1].i32))
+        RET_ERR(RtErr::Argument);
+    auto id = next_event++;
+    auto& e = events.try_emplace(id, false, false).first->second;
+    if (Mutex)
+    {
+        e.kind = WaitObject::Mutex;
+        if (p[0].i32)
+            e.take();
+        *EvalStackOp::get_param<bool*>(p, 3) = true;
+    }
+    else
+    {
+        e.kind = WaitObject::Semaphore;
+        e.count = p[0].i32;
+        e.maximum = p[1].i32;
+        *EvalStackOp::get_param<int32_t*>(p, 4) = 0;
+    }
+    EvalStackOp::set_return(r, id);
+    RET_VOID_OK();
+}
+
+template <bool Mutex>
+static RtResultVoid release_sync(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                 interp::RtStackObject* r) noexcept
+{
+    auto it = events.find(EvalStackOp::get_param<intptr_t>(p, 0));
+    r->i32 = 0;
+    if (it != events.end() && it->second.kind == (Mutex ? WaitObject::Mutex : WaitObject::Semaphore))
+    {
+        if (!Mutex)
+            *EvalStackOp::get_param<int32_t*>(p, 2) = it->second.count;
+        if (it->second.release(Mutex ? 1 : p[1].i32))
+        {
+            r->i32 = 1;
+            changed.notify_all();
+        }
+    }
+    RET_VOID_OK();
+}
+
 utils::Span<vm::InternalCallEntry> SystemThreadingNativeEventCalls::get_internal_call_entries() noexcept
 {
     static vm::InternalCallEntry s_entries[] = {
+        {"System.Threading.Mutex::CreateMutex_icall", nullptr, create_sync<true>},
+        {"System.Threading.Mutex::ReleaseMutex_internal", nullptr, release_sync<true>},
+        {"System.Threading.Semaphore::CreateSemaphore_icall", nullptr, create_sync<false>},
+        {"System.Threading.Semaphore::ReleaseSemaphore_internal", nullptr, release_sync<false>},
         {"System.Threading.WaitHandle::Wait_internal", (vm::InternalCallFunction)&wait_events, wait_invoker},
         {"System.Threading.WaitHandle::SignalAndWait_Internal", (vm::InternalCallFunction)&signal_wait, signal_invoker},
         {"System.Threading.NativeEventCalls::CreateEvent_icall(System.Boolean,System.Boolean,System.Char*,System.Int32,System.Int32&)",
@@ -224,6 +346,21 @@ utils::Span<vm::InternalCallEntry> SystemThreadingNativeEventCalls::get_internal
 }
 
 } // namespace icalls
+
+void vm::abandon_mutexes()
+{
+    for (auto& item : icalls::events)
+    {
+        auto& e = item.second;
+        if (e.owner == &context)
+        {
+            e.owner = nullptr;
+            e.count = 0;
+            e.abandoned = true;
+            icalls::changed.notify_all();
+        }
+    }
+}
 
 void vm::wake_event_waiters()
 {
