@@ -35,6 +35,13 @@ extern "C"
 
     LEANCLR_API int32_t leanclr_initialize_runtime(void);
     LEANCLR_API void leanclr_shutdown_runtime(void);
+    // Initialization attaches the owner. Other hosts attach before VM calls.
+    // Pair leave/enter around native waits. Keep objects in GC handles and
+    // do not access managed memory outside execution. Detach before OS exit.
+    LEANCLR_API bool leanclr_attach_thread(void);
+    LEANCLR_API bool leanclr_detach_thread(void);
+    LEANCLR_API bool leanclr_leave_execution(void);
+    LEANCLR_API bool leanclr_enter_execution(void);
 
     LEANCLR_API size_t leanclr_get_assembly_count(void);
     LEANCLR_API size_t leanclr_get_assemblies(LeanclrAssembly** out_assemblies, size_t out_assemblies_capacity, LeanclrException** out_exception);

@@ -14,7 +14,6 @@ namespace leanclr
 {
 namespace codegen
 {
-AotRootScope* AotRootScope::current = nullptr;
 
 void AotRootScope::visit_roots(gc::GcVisitObjectRoot visit, void* userdata)
 {
@@ -31,20 +30,21 @@ void AotRootScope::visit_roots(gc::GcVisitObjectRoot visit, void* userdata)
                 visit(object, userdata);
         }
     };
-    for (auto* scope = current; scope != nullptr; scope = scope->previous)
-    {
-        for (size_t i = 0; i < scope->stable_range_count; ++i)
+    for (auto* c : vm::attached)
+        for (auto* scope = c->roots; scope != nullptr; scope = scope->previous)
         {
-            const auto& range = scope->stable_ranges[i];
-            const void* address = range.address;
-            if (range.indirect)
-                std::memcpy(&address, address, sizeof(address));
-            scan_range(address, range.size);
+            for (size_t i = 0; i < scope->stable_range_count; ++i)
+            {
+                const auto& range = scope->stable_ranges[i];
+                const void* address = range.address;
+                if (range.indirect)
+                    std::memcpy(&address, address, sizeof(address));
+                scan_range(address, range.size);
+            }
+            for (size_t i = 0; i < scope->count; ++i)
+                if (auto* object = gc::GarbageCollector::find_object_containing(reinterpret_cast<const void*>(scope->buffer[i])))
+                    visit(object, userdata);
         }
-        for (size_t i = 0; i < scope->count; ++i)
-            if (auto* object = gc::GarbageCollector::find_object_containing(reinterpret_cast<const void*>(scope->buffer[i])))
-                visit(object, userdata);
-    }
 }
 
 namespace

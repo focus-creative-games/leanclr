@@ -1,3 +1,4 @@
+#include "vm/execution.h"
 #include <cmath>
 #include <limits>
 #include "utils/integer_math.h"
@@ -141,7 +142,16 @@ struct ExceptionFlow
     };
 };
 
-static utils::Vector<ExceptionFlow> s_exception_flows;
+static thread_local utils::Vector<ExceptionFlow> s_exception_flows;
+
+void visit_flow_roots(gc::GcVisitObjectRoot visit, void* data)
+{
+    for (auto* c : vm::attached)
+        if (c->flows)
+            for (auto& f : *static_cast<utils::Vector<ExceptionFlow>*>(c->flows))
+                if (f.throw_flow && f.throw_data.ex)
+                    visit(reinterpret_cast<vm::RtObject*>(f.throw_data.ex), data);
+}
 
 ExceptionFlow* peek_top_exception_flow()
 {
@@ -160,6 +170,7 @@ void push_throw_flow(vm::RtException* ex, InterpFrame* frame, const void* ip)
     data.next_search_clause_idx = 0;
     data.cur_clause = nullptr;
     data.handled = false;
+    vm::context.flows = &s_exception_flows;
     s_exception_flows.push_back(flow);
 }
 
@@ -325,6 +336,7 @@ void push_leave_flow(InterpFrame* frame, const void* src_ip, const void* target_
     data.cur_finally_clause = clause;
     data.next_search_clause_idx = next_search_clause_idx;
     data.remain_finally_clause_count = finally_clause_count;
+    vm::context.flows = &s_exception_flows;
     s_exception_flows.push_back(flow);
 }
 

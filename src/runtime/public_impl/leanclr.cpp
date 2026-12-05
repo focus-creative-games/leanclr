@@ -1,5 +1,8 @@
 
 #include "public/leanclr.h"
+#include "vm/execution.h"
+#include "vm/rt_thread.h"
+#include "interp/machine_state.h"
 #include "invoker_bridge.h"
 
 #include "vm/pinvoke.h"
@@ -27,6 +30,44 @@ static_assert(alignof(LeanclrStackObject) == alignof(interp::RtStackObject), "Pu
 extern "C"
 {
 #endif
+
+    bool leanclr_attach_thread()
+    {
+        if (vm::context.thread)
+            return vm::context.owns;
+        vm::execution.lock();
+        if (vm::Runtime::get_state() != vm::Runtime::State::Running)
+        {
+            vm::execution.unlock();
+            return false;
+        }
+        return vm::Thread::attach_current_thread(nullptr) != nullptr;
+    }
+
+    bool leanclr_detach_thread()
+    {
+        auto& c = vm::context;
+        if (!c.owns || !c.thread || c.thread == vm::Thread::get_main_thread() || c.roots || c.machine->get_frame_stack_top())
+            return false;
+        vm::Thread::detach(c.thread);
+        return true;
+    }
+
+    bool leanclr_leave_execution()
+    {
+        if (!vm::context.owns)
+            return false;
+        vm::execution.unlock();
+        return true;
+    }
+
+    bool leanclr_enter_execution()
+    {
+        if (!vm::context.thread || vm::context.owns)
+            return false;
+        vm::execution.lock();
+        return true;
+    }
 
     int32_t leanclr_initialize_runtime()
     {

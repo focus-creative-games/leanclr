@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "execution.h"
 #include "utils/scope_guard.h"
 #include "host/services.h"
 #include "bcl/adapter.h"
@@ -428,7 +429,7 @@ static RtResult<RtObject*> invoke_without_run_cctor(const metadata::RtMethodInfo
 
 namespace
 {
-Runtime::State runtime_state = Runtime::State::Uninitialized;
+std::atomic<Runtime::State> runtime_state{Runtime::State::Uninitialized};
 }
 
 Runtime::State Runtime::get_state()
@@ -504,8 +505,12 @@ void Runtime::shutdown()
     // A reentrant shutdown during startup must not invalidate the init stack.
     if (runtime_state == State::Initializing || runtime_state == State::Stopped)
         return;
+    if (runtime_state == State::Running && (!context.owns || attached.size() != 1 || context.thread != Thread::get_main_thread()))
+        return;
     Environment::shutdown();
     runtime_state = State::Stopped;
+    if (context.owns)
+        Thread::detach(context.thread);
 }
 
 struct InitializerFailure

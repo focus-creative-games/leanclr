@@ -1,3 +1,4 @@
+#include "vm/execution.h"
 #include "rt_exception.h"
 #include "gc/gc_roots.h"
 #include "stacktrace.h"
@@ -10,11 +11,10 @@ namespace vm
 {
 // Execution state is core-owned; the adapter only creates/inspects managed
 // exception fields and maps CLR error categories to its BCL exception classes.
-static RtException* s_ref_exception = nullptr;
 
 RtException* Exception::get_current_exception()
 {
-    return s_ref_exception;
+    return context.exception;
 }
 
 RtResultVoid Exception::initialize()
@@ -24,18 +24,18 @@ RtResultVoid Exception::initialize()
 
 void register_exception_gc_roots()
 {
-    gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&s_ref_exception));
+    // Registered per attached thread.
 }
 
 void Exception::set_current_exception(RtException* ex)
 {
-    s_ref_exception = ex;
+    context.exception = ex;
 }
 
 RtException* Exception::get_and_clear_current_exception()
 {
-    RtException* ex = s_ref_exception;
-    s_ref_exception = nullptr;
+    RtException* ex = context.exception;
+    context.exception = nullptr;
     return ex;
 }
 

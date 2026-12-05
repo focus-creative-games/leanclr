@@ -1,3 +1,4 @@
+#include "vm/execution.h"
 #include <cstring>
 #include <cstdio>
 #include "machine_state.h"
@@ -20,7 +21,8 @@ IndirectArgumentRoots* IndirectArgumentRoots::current = nullptr;
 
 static void visit_machine_state_roots(gc::GcVisitObjectRoot visit, void* userdata)
 {
-    MachineState::get_global_machine_state().visit_roots(visit, userdata);
+    for (auto* c : vm::attached)
+        c->machine->visit_roots(visit, userdata);
 }
 
 static void visit_object_if_valid(vm::RtObject* obj, gc::GcVisitObjectRoot visit, void* userdata)
@@ -209,6 +211,15 @@ void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) cons
             end = _eval_stack_base + _eval_stack_top;
         visit_interpreter_frame_roots(frame.method != nullptr ? frame.method->interp_data : nullptr, begin, end, visit, userdata);
     }
+}
+
+void MachineState::release()
+{
+    auto& ms = get_global_machine_state();
+    alloc::GeneralAllocation::free(ms._eval_stack_base);
+    alloc::GeneralAllocation::free(ms._frame_stack_base);
+    ms._eval_stack_base = nullptr;
+    ms._frame_stack_base = nullptr;
 }
 
 void MachineState::initialize()

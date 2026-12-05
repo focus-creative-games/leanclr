@@ -235,6 +235,9 @@ static void arena_boundaries()
     std::puts("Arena virgin/recycled/tail/bitmap/quarantine/OOM boundaries passed");
 }
 
+#include "public/leanclr.h"
+#include <thread>
+
 int main(int argc, char** argv)
 {
     require(argc == 2, "Usage: hotspot-tests managed-dir");
@@ -351,5 +354,20 @@ int main(int argc, char** argv)
     gc::GarbageCollector::collect();
     invoke_finalizer_case("VerifyFinalizerReleased");
     std::puts("Reference-array element finalization passed");
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+    require(leanclr_leave_execution(), "owner leaves");
+    std::thread host(
+        [&]
+        {
+            require(leanclr_attach_thread(), "attach");
+            require(leanclr_leave_execution(), "native wait");
+            require(leanclr_enter_execution(), "callback");
+            invoke_finalizer_case("VerifyFinalizerReleased");
+            gc::GarbageCollector::collect();
+            require(leanclr_detach_thread(), "detach");
+        });
+    host.join();
+    require(leanclr_enter_execution(), "owner reenters");
+#endif
     return 0;
 }

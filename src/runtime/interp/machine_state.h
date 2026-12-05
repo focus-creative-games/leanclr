@@ -79,11 +79,12 @@ class MachineState
 {
   public:
     static void initialize();
+    static void release();
     void visit_roots(gc::GcVisitObjectRoot visit, void* userdata) const;
 
     static MachineState& get_global_machine_state()
     {
-        static MachineState machine_state;
+        static thread_local MachineState machine_state;
         return machine_state;
     }
 

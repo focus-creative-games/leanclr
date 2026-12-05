@@ -26,7 +26,10 @@ namespace LeanAOT.ToCpp
                 case Code.Call: case Code.Callvirt: case Code.Calli: case Code.Newobj:
                 case Code.Ldsfld: case Code.Ldsflda: case Code.Stsfld:
                     break;
-                default: return;
+                default:
+                    if (!(instruction.Operand is Instruction target && target.Offset <= instruction.Offset) &&
+                        !(instruction.Operand is IList<Instruction> targets && targets.Any(t => t.Offset <= instruction.Offset))) return;
+                    break;
             }
             _rootSnapshotSeen = true;
             var roots = new List<(string Name, string Type)>();
@@ -36,6 +39,7 @@ namespace LeanAOT.ToCpp
             if (roots.Count != 0)
                 _rootCapacityExpressions.Add(string.Join(" + ", roots.Select(r => $"((sizeof({r.Type}) + sizeof(uintptr_t) - 1) / sizeof(uintptr_t))")));
             _bodyWriter.AddLine($"___aot_roots.assign({{{string.Join(", ", roots.Select(r => $"leanclr::codegen::AotRootRange::from({r.Name})"))}}});");
+            _bodyWriter.AddLine("leanclr::vm::poll();");
         }
 
         private void WriteRootScope()

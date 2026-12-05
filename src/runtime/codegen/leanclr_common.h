@@ -1,3 +1,4 @@
+#include "vm/execution.h"
 #pragma once
 #include "vm/calli.h"
 #include "aot_result.h"
@@ -375,18 +376,17 @@ class AotRootScope
     const AotRootRange* stable_ranges;
     size_t stable_range_count;
     size_t count = 0;
-    static AotRootScope* current;
 
   public:
     AotRootScope(uintptr_t* buffer, size_t capacity, const AotRootRange* stable_ranges, size_t stable_range_count)
-        : previous(current), buffer(buffer), capacity(capacity), stable_ranges(stable_ranges), stable_range_count(stable_range_count)
+        : previous(vm::context.roots), buffer(buffer), capacity(capacity), stable_ranges(stable_ranges), stable_range_count(stable_range_count)
     {
-        current = this;
+        vm::context.roots = this;
     }
 
     ~AotRootScope()
     {
-        current = previous;
+        vm::context.roots = previous;
     }
 
     AotRootScope(const AotRootScope&) = delete;
