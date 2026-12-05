@@ -629,6 +629,23 @@ int main(int argc, char** argv)
         }
     }
 #endif
+#if LEANCLR_GC_MARK_SWEEP
+    using Heap = gc::MarkSweepHeap;
+    auto before = Heap::incremental_fallbacks();
+    require(Heap::begin_incremental(1), "tiny budget");
+    require(Heap::step_incremental(0, 1) == 3, "scratch fallback");
+    require(Heap::begin_incremental(), "begin pressure test");
+    gc::GcPressure::record_external(16 * 1024 * 1024);
+    require(Heap::step_incremental(1, 1) == 3, "pressure fallback");
+    require(Heap::incremental_fallbacks() == before + 2, "fallback counter");
+    require(Heap::begin_incremental(), "begin sliced collection");
+    int slices = 0;
+    while (Heap::incremental_active())
+    {
+        require(++slices < 100000, "bounded progress");
+        require(Heap::step_incremental(10000, 128) != 3, "unexpected fallback");
+    }
+#endif
     vm::Runtime::shutdown();
     require(vm::Runtime::get_state() == vm::Runtime::State::Stopped, "shutdown services");
     return 0;

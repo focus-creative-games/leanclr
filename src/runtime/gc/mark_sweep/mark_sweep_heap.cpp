@@ -4,6 +4,10 @@
 #if LEANCLR_GC_MARK_SWEEP
 
 #include <cstring>
+#include <memory>
+#include <algorithm>
+#include <chrono>
+#include "gc/obj_scanner.h"
 
 #include "alloc/general_allocation.h"
 #include "gc/gc_config.h"
@@ -226,14 +230,24 @@ void MarkSweepHeap::initialize(const Config& config)
     initialize_size_class_pools();
 }
 
+#include "incremental.inc"
+
 void MarkSweepHeap::collect()
 {
     if (s_gc_mode == GCMode::DISABLED)
     {
         return;
     }
+    if (cycle)
+    {
+        ++fallbacks;
+        end_cycle();
+    }
     GcPressure::on_collect();
+    bool was_starting = starting;
+    starting = true;
     GcFinalizer::run_pending_finalizers();
+    starting = was_starting;
 
     GCAliveObjectBitmap alive_object_bitmap;
     GcRoots::foreach_root(alive_object_bitmap);
@@ -292,6 +306,8 @@ int32_t MarkSweepHeap::get_collection_count()
 
 void MarkSweepHeap::set_gc_mode(GCMode mode)
 {
+    if (mode == GCMode::DISABLED && cycle)
+        end_cycle();
     s_gc_mode = mode;
 }
 
@@ -338,6 +354,9 @@ static vm::RtObject* allocate_object_impl(const metadata::RtClass* klass, size_t
 #if LEANCLR_GC_DEBUG
     obj->__sync_block = site != nullptr ? const_cast<GcAllocSite*>(site->intern_site()) : nullptr;
 #endif
+    // A fresh block may reside in an arena not yet swept.
+    if (cycle && cycle->sweeping)
+        cycle->live.mark(obj);
     s_used_bytes += charged_size;
     s_heap_bytes += charged_size;
     GcPressure::on_alloc(aligned_size, s_used_bytes);

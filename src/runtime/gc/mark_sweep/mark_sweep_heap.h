@@ -26,6 +26,11 @@ class MarkSweepHeap
 
     static void initialize(const Config& config);
     static void collect();
+    static bool begin_incremental(size_t scratch_limit = 0);
+    static int step_incremental(uint64_t ns, uint32_t units);
+    static bool incremental_active();
+    static uint64_t incremental_fallbacks();
+    static uint64_t incremental_peak();
     static bool maybe_collect();
     static bool should_collect(bool force);
 
