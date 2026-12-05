@@ -128,8 +128,8 @@ public static class HotspotFixtures
         {
             if(!m.WaitOne(0) || s.WaitOne(1)) throw new Exception();
             m.ReleaseMutex();
-            if(s.Release(2)!=0 || !System.Threading.WaitHandle.WaitAll(new System.Threading.WaitHandle[]{m,s},0)) throw new Exception();
             m.ReleaseMutex();
+            if(s.Release(2)!=0 || !System.Threading.WaitHandle.WaitAll(new System.Threading.WaitHandle[]{m,s},0)) throw new Exception();
             m.ReleaseMutex();
             if(!s.WaitOne(0) || s.WaitOne(0)) throw new Exception();
         }
