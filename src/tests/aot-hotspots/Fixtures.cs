@@ -83,6 +83,46 @@ public static class HotspotFixtures
                 if(zip.ReadByte()!=42 || zip.ReadByte()!=-1) throw new Exception();
         }
     }
+    public static void NetworkProbe()
+    {
+        if (String.IsNullOrEmpty(System.Net.Dns.GetHostName())) throw new Exception("hostname");
+        var addresses = System.Net.Dns.GetHostAddresses("localhost");
+        if (!Array.Exists(addresses, System.Net.IPAddress.IsLoopback)) throw new Exception("localhost");
+    }
+    public static void SocketProbe()
+    {
+        var ep = new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0);
+        using (var listener = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Stream,System.Net.Sockets.ProtocolType.Tcp))
+        using (var client = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Stream,System.Net.Sockets.ProtocolType.Tcp))
+        {
+            listener.Bind(ep);
+            listener.Listen(1);
+            client.Connect(listener.LocalEndPoint);
+            using (var server = listener.Accept())
+            {
+                if (client.Send(new byte[]{42}) != 1) throw new Exception("send");
+                var bytes = new byte[1];
+                if (server.Receive(bytes) != 1 || bytes[0] != 42) throw new Exception("receive");
+                client.Shutdown(System.Net.Sockets.SocketShutdown.Send);
+                if (server.Receive(bytes) != 0) throw new Exception("EOF");
+            }
+        }
+    }
+    public static void CryptoProbe()
+    {
+        byte[] message = System.Text.Encoding.ASCII.GetBytes("abc");
+        using (var digest = System.Security.Cryptography.SHA256.Create())
+            if (BitConverter.ToString(digest.ComputeHash(message)).Replace("-", "") !=
+                "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD") throw new Exception("SHA256");
+        var bytes = new byte[32];
+        using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+        {
+            rng.GetNonZeroBytes(bytes);
+            if (Array.IndexOf(bytes, (byte)0) >= 0) throw new Exception("random");
+        }
+    }
     public static void PlatformProbe()
     {
         using (var self=System.Diagnostics.Process.GetCurrentProcess())
@@ -578,7 +618,7 @@ public static class HotspotFixtures
 
     public static int Main(string[] args) {
         if(args.Length==1 && args[0]=="services"){
-            Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe();
+            Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); CryptoProbe();
             Console.WriteLine("Mono service contracts passed");
             return 0;
         }

@@ -83,6 +83,8 @@ namespace leanclr
 {
 namespace icalls
 {
+utils::Span<vm::InternalCallEntry> dns_internal_calls();
+utils::Span<vm::InternalCallEntry> socket_internal_calls();
 
 template <typename T>
 static void Append(utils::Vector<T>& entries, const utils::Span<T>& sub_entries) noexcept
@@ -168,6 +170,8 @@ void InternalCallStubs::get_internal_call_entries(utils::Vector<vm::InternalCall
     Append(entries, SystemIOMonoIO::get_internal_call_entries());
     Append(entries, SystemTextEncodingHelper::get_internal_call_entries());
     Append(entries, SystemTextNormalization::get_internal_call_entries());
+    Append(entries, dns_internal_calls());
+    Append(entries, socket_internal_calls());
     Append(entries, SystemSecurityCryptographyRNGCryptoServiceProvider::get_internal_call_entries());
     Append(entries, SystemSecuritySecurityManager::get_internal_call_entries());
     Append(entries, LeanCLRProfile::get_internal_call_entries());
