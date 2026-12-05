@@ -49,8 +49,9 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
     if (result.is_ok())
     {
         auto* info = const_cast<RtInterpMethodInfo*>(result.unwrap());
-        // Whitelist only stack-local nonthrowing scalar IL. Do not admit calls,
-        // address taking, memory access or instrumentation outside execution.
+        // A closed loop cannot discover new receivers, take addresses or call out.
+        uint8_t mask = 0;
+        bool writer = false;
         auto eligible = [&]
         {
             auto scalar = [](const metadata::RtTypeSig* t) { return !t->is_by_ref() && t->ele_type == metadata::RtElementType::I4; };
@@ -61,8 +62,14 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
                 !scalar(method->return_type))
                 return false;
             for (unsigned i = 0; i < method->parameter_count; ++i)
-                if (!scalar(method->parameters[i]))
+            {
+                const auto* t = method->parameters[i];
+                if (scalar(t))
+                    continue;
+                if (i >= 8 || t->is_by_ref() || (t->ele_type != metadata::RtElementType::Class && t->ele_type != metadata::RtElementType::SZArray))
                     return false;
+                mask |= uint8_t(1u << i);
+            }
             auto* pc = methodBody.code;
             auto* end = pc + methodBody.code_size;
             bool loop = false;
@@ -75,6 +82,19 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
                 unsigned b = *pc;
                 if (b >= 0x2b && b <= 0x44)
                     loop |= (pc[size - 1] & 0x80) != 0;
+                else if (mask && (b == 0x7b || b == 0x7d))
+                {
+                    // Only scalar field loads can preserve the closed set of receivers.
+                    uint32_t token = uint32_t(pc[1]) | (uint32_t(pc[2]) << 8) | (uint32_t(pc[3]) << 16) | (uint32_t(pc[4]) << 24);
+                    if (method->generic_method || method->generic_container)
+                        return false;
+                    auto field = mod->get_field_by_token(metadata::RtToken::decode(token), {}, nullptr);
+                    if (field.is_err() || !scalar(field.unwrap()->type_sig) || (field.unwrap()->flags & 0x10))
+                        return false;
+                    writer |= b == 0x7d;
+                }
+                else if (mask && (b == 0x94 || b == 0x9e || b == 0x8e || b == 0x69))
+                    writer |= b == 0x9e;
                 else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
                            (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) || (b == 0xfe && pc[1] >= 1 && pc[1] <= 5)))
                     return false;
@@ -82,7 +102,10 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
             }
             return loop;
         };
-        info->isolated_loop = eligible();
+        const bool valid = eligible();
+        info->isolated_loop = valid && !mask;
+        info->heap_arguments = valid ? mask : 0;
+        info->heap_writer = writer;
     }
     return result;
 }
@@ -428,7 +451,7 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
 }
 
 #define RAISE_RUNTIME_ERROR(err)                                                       \
-    if (is_in_filter_check_flow(frame))                                                \
+    if ((vm::end_heap(), is_in_filter_check_flow(frame)))                              \
     {                                                                                  \
         goto unwind_exception_handler;                                                 \
     }                                                                                  \
@@ -440,7 +463,7 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
     }
 
 #define RAISE_RUNTIME_EXCEPTION(ex)                                            \
-    if (is_in_filter_check_flow(frame))                                        \
+    if ((vm::end_heap(), is_in_filter_check_flow(frame)))                      \
     {                                                                          \
         goto unwind_exception_handler;                                         \
     }                                                                          \
@@ -493,6 +516,8 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
     goto method_start;
 
 #define LEAVE_FRAME()                                       \
+    if (imi->heap_arguments)                                \
+        vm::end_heap();                                     \
     if (isolated)                                           \
     {                                                       \
         vm::execution.lock();                               \
@@ -608,6 +633,15 @@ RtResult<const RtStackObject*> Interpreter::execute_impl(const metadata::RtMetho
 method_start:
 {
     const RtInterpMethodInfo* const imi = frame->method->interp_data;
+    const void* objects[8];
+    vm::HeapClaim heap{objects, 0, imi->heap_writer};
+    if (imi->heap_arguments && vm::context.owns)
+    {
+        for (unsigned i = 0; i < 8; ++i)
+            if (imi->heap_arguments & (1u << i))
+                objects[heap.count++] = frame->eval_stack_base[i].cptr;
+        vm::execution.share(heap);
+    }
     const bool isolated = imi->isolated_loop && vm::context.owns;
     static thread_local RtStackObject scratch[64];
     RtStackObject* eval_stack_base = frame->eval_stack_base;

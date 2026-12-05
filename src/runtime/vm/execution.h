@@ -32,6 +32,27 @@ struct RtThread;
 struct ObjectInvokeScope;
 struct RtException;
 
+// Closed heap kernels expose every possible receiver at entry. Claims
+// live on the caller stack and are never acquired piecemeal.
+struct HeapClaim
+{
+    const void* const* objects;
+    size_t count;
+    bool writer;
+    HeapClaim* next = nullptr;
+
+    bool conflicts(const HeapClaim& other) const
+    {
+        if (!writer && !other.writer)
+            return false;
+        for (size_t i = 0; i < count; ++i)
+            for (size_t j = 0; j < other.count; ++j)
+                if (objects[i] && objects[i] == other.objects[j])
+                    return true;
+        return false;
+    }
+};
+
 struct ThreadContext
 {
     RtThread* thread = nullptr;
@@ -45,6 +66,7 @@ struct ThreadContext
     std::unordered_map<const metadata::RtClass*, std::vector<uint8_t>>* statics = nullptr;
     void* flows = nullptr;
     bool owns = false;
+    HeapClaim* heap = nullptr;
     unsigned ticks = 0;
     int64_t allocated = 0;
 };
@@ -60,14 +82,37 @@ class Execution
     std::condition_variable changed;
     uint64_t next = 0, serving = 0;
     std::atomic<unsigned> waiting{0};
+    HeapClaim* active = nullptr;
+
+    void drop(HeapClaim* claim)
+    {
+        auto** link = &active;
+        while (*link != claim)
+            link = &(*link)->next;
+        *link = claim->next;
+        changed.notify_all();
+    }
+
+    bool available(HeapClaim& claim) const
+    {
+        for (auto* p = active; p; p = p->next)
+            if (claim.conflicts(*p))
+                return false;
+        return true;
+    }
 
   public:
     void lock()
     {
         std::unique_lock<std::mutex> l(mutex);
+        if (context.heap)
+        {
+            drop(context.heap);
+            context.heap = nullptr;
+        }
         auto ticket = next++;
         waiting.fetch_add(1, std::memory_order_relaxed);
-        changed.wait(l, [&] { return ticket == serving; });
+        changed.wait(l, [&] { return ticket == serving && !active; });
         waiting.fetch_sub(1, std::memory_order_relaxed);
         context.owns = true;
     }
@@ -80,6 +125,31 @@ class Execution
         changed.notify_all();
     }
 
+    // An exclusive ticket stays at the head until unlock. A compatible
+    // shared ticket advances the queue immediately. GC and VM service
+    // requests drain all readers before touching their published frames.
+    void share(HeapClaim& claim)
+    {
+        std::unique_lock<std::mutex> l(mutex);
+        if (context.owns)
+        {
+            context.owns = false;
+            ++serving;
+            changed.notify_all();
+        }
+        else
+            drop(&claim);
+        auto ticket = next++;
+        waiting.fetch_add(1, std::memory_order_relaxed);
+        changed.wait(l, [&] { return serving == ticket && available(claim); });
+        waiting.fetch_sub(1, std::memory_order_relaxed);
+        context.heap = &claim;
+        claim.next = active;
+        active = &claim;
+        ++serving;
+        changed.notify_all();
+    }
+
     bool requested() const
     {
         return waiting.load(std::memory_order_relaxed) != 0;
@@ -88,6 +158,32 @@ class Execution
 
 inline Execution execution;
 inline unsigned workers = 0;
+
+inline void end_heap()
+{
+    if (context.heap)
+        execution.lock();
+}
+
+class HeapScope
+{
+    HeapClaim claim;
+
+  public:
+    HeapScope(const void* const* objects, size_t count, bool writer) : claim{objects, count, writer}
+    {
+        if (context.owns)
+            execution.share(claim);
+    }
+
+    ~HeapScope()
+    {
+        if (context.heap == &claim)
+            end_heap();
+    }
+
+    HeapScope(const HeapScope&) = delete;
+};
 
 class NativeScope
 {
@@ -135,7 +231,11 @@ void collect_at_safepoint();
 inline void poll()
 {
     if (!context.owns)
+    {
+        if (context.heap && execution.requested() && (++context.ticks & 255) == 0)
+            execution.share(*context.heap);
         return;
+    }
     if (collection_due)
         collect_at_safepoint();
     if (execution.requested() && (++context.ticks & 63) == 0)
