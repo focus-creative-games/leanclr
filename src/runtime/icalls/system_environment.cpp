@@ -288,7 +288,7 @@ RtResult<vm::RtString*> SystemEnvironment::get_machine_config_path() noexcept
 static RtResultVoid get_machine_config_path_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* /*params*/,
                                                     interp::RtStackObject* ret) noexcept
 {
-    vm::RtString* s = vm::String::get_empty_string();
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtString*, s, SystemEnvironment::get_machine_config_path());
     EvalStackOp::set_return(ret, s);
     RET_VOID_OK();
 }
@@ -316,8 +316,7 @@ RtResult<vm::RtString*> SystemEnvironment::get_bundled_machine_config() noexcept
 static RtResultVoid get_bundled_machine_config_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* /*params*/,
                                                        interp::RtStackObject* ret) noexcept
 {
-    vm::RtString* s = vm::String::get_empty_string();
-    EvalStackOp::set_return(ret, s);
+    ret->obj = nullptr;
     RET_VOID_OK();
 }
 
@@ -403,6 +402,10 @@ static vm::InternalCallEntry s_internal_call_entries_system_environment[] = {
     {"System.Environment::GetWindowsFolderPath", (vm::InternalCallFunction)SystemEnvironment::get_windows_folder_path, get_windows_folder_path_invoker},
     {"System.Environment::GetLogicalDrivesInternal", (vm::InternalCallFunction)SystemEnvironment::get_logical_drives_internal,
      get_logical_drives_internal_invoker},
+    {"System.Configuration.DefaultConfig::get_machine_config_path()", nullptr, get_machine_config_path_invoker},
+    {"System.Configuration.DefaultConfig::get_bundled_machine_config()", nullptr, get_bundled_machine_config_invoker},
+    {"System.Configuration.InternalConfigurationHost::get_bundled_machine_config()", nullptr, get_bundled_machine_config_invoker},
+    {"System.Configuration.InternalConfigurationHost::get_bundled_app_config()", nullptr, get_bundled_machine_config_invoker},
     {"System.Environment::GetMachineConfigPath", (vm::InternalCallFunction)SystemEnvironment::get_machine_config_path, get_machine_config_path_invoker},
     {"System.Environment::internalGetHome", (vm::InternalCallFunction)SystemEnvironment::internal_get_home, internal_get_home_invoker},
     {"System.Environment::get_bundled_machine_config", (vm::InternalCallFunction)SystemEnvironment::get_bundled_machine_config,

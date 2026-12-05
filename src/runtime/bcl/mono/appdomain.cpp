@@ -3,6 +3,8 @@
 
 #include "vm/class.h"
 #include "vm/object.h"
+#include "vm/field.h"
+#include "utils/string_builder.h"
 #include "vm/rt_string.h"
 #include "vm/rt_thread.h"
 #include "utils/hashmap.h"
@@ -10,6 +12,7 @@
 #include "metadata/module_def.h"
 #include "vm/settings.h"
 #include "gc/gc_roots.h"
+#include "host/services.h"
 
 namespace leanclr
 {
@@ -31,7 +34,29 @@ static utils::HashMap<utils::Utf16StrWithLen, RtObject*, utils::Utf16StrHasher, 
 RtResult<RtObject*> create_appdomain_setup()
 {
     auto appdomain_setup_class = Class::get_corlib_types().cls_appdomain_setup;
-    return LEANCLR_NEWOBJ_INTERNAL(appdomain_setup_class, "AppDomain::create_appdomain_setup");
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(RtObject*, setup, LEANCLR_NEWOBJ_INTERNAL(appdomain_setup_class, "AppDomain::create_appdomain_setup"));
+    auto* config = Class::get_field_for_name(appdomain_setup_class, "configuration_file", false);
+    if (config)
+    {
+        int32_t argc = 0;
+        const char** argv = nullptr;
+        Settings::get_command_line_arguments(argc, argv);
+        const char* name = argc > 0 && argv[0] && *argv[0] ? argv[0] : Settings::get_domain_name();
+        utils::Utf8StringBuilder path;
+        path.append_cstr(name && *name ? name : "LeanCLR-Domain");
+        path.append_cstr(".config");
+        path.append_char('\0');
+        auto* value = String::create_string_from_utf8cstr(path.get_const_chars());
+        auto* application_base = Class::get_field_for_name(appdomain_setup_class, "application_base", false);
+        const char* cwd = nullptr;
+        if (application_base && !host::Services::query_string(host::StringQuery::CurrentDirectory, nullptr, &cwd) && cwd)
+        {
+            auto* base = String::create_string_from_utf8cstr(cwd);
+            RET_ERR_ON_FAIL(Field::set_instance_value(application_base, setup, &base));
+        }
+        RET_ERR_ON_FAIL(Field::set_instance_value(config, setup, &value));
+    }
+    RET_OK(setup);
 }
 } // namespace
 

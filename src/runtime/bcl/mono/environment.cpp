@@ -210,7 +210,8 @@ RtResult<vm::RtArray*> Environment::get_logical_drives()
 
 RtResult<vm::RtString*> Environment::get_machine_config_path()
 {
-    RETURN_NOT_IMPLEMENTED_ERROR();
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(RtString*, path, get_environment_variable("LEANCLR_MONO_MACHINE_CONFIG"));
+    RET_OK(path ? path : String::get_empty_string());
 }
 
 RtResult<RtString*> Environment::get_home()
