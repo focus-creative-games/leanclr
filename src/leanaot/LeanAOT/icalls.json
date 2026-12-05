@@ -2420,6 +2420,16 @@
     "header": "icalls/system_threading_nativeeventcalls.h"
   },
   {
+    "name": "System.Threading.WaitHandle::Wait_internal",
+    "func": "SystemThreadingNativeEventCalls::wait_events",
+    "header": "icalls/system_threading_nativeeventcalls.h"
+  },
+  {
+    "name": "System.Threading.WaitHandle::SignalAndWait_Internal",
+    "func": "SystemThreadingNativeEventCalls::signal_wait",
+    "header": "icalls/system_threading_nativeeventcalls.h"
+  },
+  {
     "name": "System.Threading.NativeEventCalls::CreateEvent_icall(System.Boolean,System.Boolean,System.Char*,System.Int32,System.Int32&)",
     "func": "SystemThreadingNativeEventCalls::create_event_icall",
     "header": "icalls/system_threading_nativeeventcalls.h"

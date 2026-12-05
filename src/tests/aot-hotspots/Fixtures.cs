@@ -123,6 +123,14 @@ public static class HotspotFixtures
             if (System.Threading.Monitor.Wait(gate, 0)) throw new Exception();
         }
     }
+    [MethodImpl(MethodImplOptions.InternalCall)]
+    static extern void NativeCallback();
+    public static void CallbackProbe()
+    {
+        var live = new Leaf { Value = 73 };
+        NativeCallback();
+        if (live.Value != 73) throw new Exception();
+    }
     static int ready;
     public static void ThreadProbe()
     {

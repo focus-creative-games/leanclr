@@ -14,7 +14,7 @@ static std::unordered_map<intptr_t, platform::Event> events;
 static intptr_t next_event = 1;
 static std::condition_variable_any changed;
 
-static RtResult<int32_t> wait_events(intptr_t* handles, int32_t count, bool all, int32_t timeout) noexcept
+RtResult<int32_t> SystemThreadingNativeEventCalls::wait_events(intptr_t* handles, int32_t count, bool all, int32_t timeout) noexcept
 {
     if (!handles || count <= 0 || count > 64 || timeout < -1)
         RET_ERR(RtErr::Argument);
@@ -63,21 +63,22 @@ static RtResult<int32_t> wait_events(intptr_t* handles, int32_t count, bool all,
     RET_OK(result);
 }
 
-static RtResult<int32_t> signal_wait(intptr_t signal, intptr_t wait, int32_t timeout) noexcept
+RtResult<int32_t> SystemThreadingNativeEventCalls::signal_wait(intptr_t signal, intptr_t wait, int32_t timeout) noexcept
 {
     if (!events.count(signal) || !events.count(wait))
         RET_ERR(RtErr::NotSupported);
     events.at(signal).set();
     changed.notify_all();
-    return wait_events(&wait, 1, false, timeout);
+    return SystemThreadingNativeEventCalls::wait_events(&wait, 1, false, timeout);
 }
 
 static RtResultVoid wait_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
                                  interp::RtStackObject* ret) noexcept
 {
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, r,
-                                            wait_events(EvalStackOp::get_param<intptr_t*>(p, 0), EvalStackOp::get_param<int32_t>(p, 1),
-                                                        EvalStackOp::get_param<bool>(p, 2), EvalStackOp::get_param<int32_t>(p, 3)));
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
+        int32_t, r,
+        SystemThreadingNativeEventCalls::wait_events(EvalStackOp::get_param<intptr_t*>(p, 0), EvalStackOp::get_param<int32_t>(p, 1),
+                                                     EvalStackOp::get_param<bool>(p, 2), EvalStackOp::get_param<int32_t>(p, 3)));
     EvalStackOp::set_return(ret, r);
     RET_VOID_OK();
 }
@@ -85,8 +86,10 @@ static RtResultVoid wait_invoker(metadata::RtManagedMethodPointer, const metadat
 static RtResultVoid signal_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
                                    interp::RtStackObject* ret) noexcept
 {
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
-        int32_t, r, signal_wait(EvalStackOp::get_param<intptr_t>(p, 0), EvalStackOp::get_param<intptr_t>(p, 1), EvalStackOp::get_param<int32_t>(p, 2)));
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, r,
+                                            SystemThreadingNativeEventCalls::signal_wait(EvalStackOp::get_param<intptr_t>(p, 0),
+                                                                                         EvalStackOp::get_param<intptr_t>(p, 1),
+                                                                                         EvalStackOp::get_param<int32_t>(p, 2)));
     EvalStackOp::set_return(ret, r);
     RET_VOID_OK();
 }

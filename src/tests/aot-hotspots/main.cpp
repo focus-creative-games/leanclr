@@ -238,13 +238,45 @@ static void arena_boundaries()
 
 #include "public/leanclr.h"
 #include "metadata/aot_module.h"
+#include "vm/internal_calls.h"
 #include <thread>
 #include <chrono>
 #include <algorithm>
 
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+static const metadata::RtMethodInfo* callback_method;
+static thread_local int depth, callbacks_seen;
+
+static void nested_callback(LeanclrMethodPointer, const LeanclrMethodInfo*, const LeanclrStackObject*, LeanclrStackObject*, LeanclrException** ex)
+{
+    require(leanclr_leave_execution(), "callback leaves");
+    ++callbacks_seen;
+    if (++depth == 1)
+    {
+        require(leanclr_enter_execution(), "callback enters");
+        require(vm::Runtime::invoke_with_run_cctor(callback_method, nullptr, nullptr).is_ok(), "nested callback");
+        require(leanclr_leave_execution(), "nested callback leaves");
+    }
+    else
+    {
+        std::thread collector(
+            []
+            {
+                require(leanclr_attach_thread(), "nested collector attaches");
+                gc::GarbageCollector::collect();
+                require(leanclr_detach_thread(), "nested collector detaches");
+            });
+        collector.join();
+    }
+    --depth;
+    require(leanclr_enter_execution(), "callback returns");
+    *ex = nullptr;
+}
+#endif
 int main(int argc, char** argv)
 {
     require(argc == 2, "Usage: hotspot-tests managed-dir");
+
     library_path = argv[1];
     original_allocators = alloc::GeneralAllocation::get_memory_callbacks();
     auto callbacks = original_allocators;
@@ -261,6 +293,15 @@ int main(int argc, char** argv)
     metadata::RtAotModulesData legacy{mods, 1, nullptr, 0};
     require(metadata::AotModule::register_aot_modules(&legacy).is_err(), "legacy AOT must be rejected");
     vm::Settings::set_aot_modules_data(&g_aot_modules_data);
+#endif
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+    auto native = +[]() noexcept
+    {
+        LeanclrException* ex = nullptr;
+        nested_callback(nullptr, nullptr, nullptr, nullptr, &ex);
+    };
+    leanclr_register_internal_call_func("HotspotFixtures::NativeCallback()", native, nested_callback);
+    vm::InternalCalls::register_lite_internal_call("HotspotFixtures::NativeCallback()", native);
 #endif
     require(vm::Runtime::initialize().is_ok(), "Initialize runtime");
     auto assembly = vm::Assembly::load_by_name("HotspotFixtures");
@@ -368,6 +409,9 @@ int main(int argc, char** argv)
     require(vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "ThreadProbe")->invoker_type == metadata::RtInvokerType::Aot,
             "ThreadProbe must be AOT");
 #endif
+    callback_method = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "CallbackProbe");
+    invoke_finalizer_case("CallbackProbe");
+    require(callbacks_seen == 2 && !depth, "both nested callbacks executed");
     invoke_finalizer_case("PrepareWeak");
     gc::GarbageCollector::collect();
     invoke_finalizer_case("CheckWeak");
