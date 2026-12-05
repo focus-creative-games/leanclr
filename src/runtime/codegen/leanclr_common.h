@@ -342,6 +342,29 @@ namespace leanclr
 {
 namespace codegen
 {
+template <typename T, typename U>
+inline T native_arg(U value) noexcept
+{
+    if constexpr (std::is_same_v<T, U>)
+        return value;
+    else if constexpr (std::is_pointer_v<T> && std::is_pointer_v<U>)
+        return (T)value;
+    else if constexpr (std::is_arithmetic_v<T> && std::is_arithmetic_v<U>)
+        return static_cast<T>(value);
+    else
+    {
+        static_assert(sizeof(T) == sizeof(U) && std::is_trivially_copyable_v<T> && std::is_trivially_copyable_v<U>, "Incompatible native argument");
+        T out;
+        std::memcpy(&out, &value, sizeof(T));
+        return out;
+    }
+}
+
+template <typename R, typename... P, typename... A>
+inline R invoke_native(R (*fn)(P...), A... args) noexcept
+{
+    return fn(native_arg<P>(args)...);
+}
 // Dispatch uses canonical managed argument types. Convert arguments in a
 // typed thunk, never by calling through an incompatible function pointer.
 template <auto F, typename Canonical, typename Exact = decltype(F)>

@@ -261,14 +261,14 @@ namespace LeanAOT.ToCpp
             string funcFullName = $"{namespaceStr}::{entry.Func}";
             if (methodDetail.IsVoidReturn)
             {
-                EmitThrowOnError(inst, $"(({methodDetail.CreateMethodFunctionTypeDefineWithoutName(false)}){funcFullName})({argsStr})");
+                EmitThrowOnError(inst, $"leanclr::codegen::invoke_native(&{funcFullName}{(argsStr.Length == 0 ? "" : ", " + argsStr)})");
             }
             else
             {
                 string relaxRetTypeName = MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(methodDetail.RetType, TypeNameRelaxLevel.AbiRelaxed);
                 _bodyWriter.BeginBlock();
                 _bodyWriter.AddLine($"using __RetType = leanclr::core::function_return<decltype({funcFullName})>::type;");
-                EmitAssignOrThrow(inst, retVar, $"(({methodDetail.CreateOverrideRetTypeRelaxMethodFunctionTypeDefine("", "__RetType")}){funcFullName})({argsStr})");
+                EmitAssignOrThrow(inst, retVar, $"leanclr::codegen::invoke_native(&{funcFullName}{(argsStr.Length == 0 ? "" : ", " + argsStr)})");
                 _bodyWriter.EndBlock();
             }
         }
