@@ -509,9 +509,8 @@ void Runtime::shutdown()
     // A reentrant shutdown during startup must not invalidate the init stack.
     if (runtime_state == State::Initializing || runtime_state == State::Stopped)
         return;
-    if (runtime_state == State::Running &&
-        (!context.owns || context.direct || context.indirect || context.objects || context.roots || context.machine->get_frame_stack_top() || workers ||
-         attached.size() != 1 || context.thread != Thread::get_main_thread()))
+    if (runtime_state == State::Running && (!context.owns || context.direct || context.indirect || context.objects || context.roots ||
+                                            context.machine->get_frame_stack_top() || context.thread != Thread::get_main_thread() || !stop_services()))
         return;
     Environment::shutdown();
     runtime_state = State::Stopped;

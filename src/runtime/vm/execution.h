@@ -199,6 +199,10 @@ class Execution
 
 inline Execution execution;
 inline unsigned workers = 0;
+inline int pool_limit = 64;
+int pool_busy();
+bool request_pool_worker();
+bool stop_services();
 
 inline void touch_object(const void* obj)
 {

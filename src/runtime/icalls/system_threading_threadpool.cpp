@@ -1,4 +1,5 @@
 #include <iterator>
+#include "vm/execution.h"
 #include "bcl/mono/managed_layouts.h"
 #include "system_threading_threadpool.h"
 
@@ -8,15 +9,17 @@ namespace icalls
 {
 namespace
 {
-// Logical thread-pool sizing for a single-threaded runtime: holds echo of last Set* only.
+
 int32_t g_min_worker = 1;
 int32_t g_min_completion_port = 1;
-int32_t g_max_worker = 32767;
+int& g_max_worker = vm::pool_limit;
 int32_t g_max_completion_port = 1000;
 } // namespace
 
 RtResult<bool> SystemThreadingThreadPool::set_min_threads_native(int32_t worker_threads, int32_t completion_port_threads) noexcept
 {
+    if (worker_threads <= 0 || completion_port_threads <= 0 || worker_threads > g_max_worker || completion_port_threads > g_max_completion_port)
+        RET_OK(false);
     g_min_worker = worker_threads;
     g_min_completion_port = completion_port_threads;
     RET_OK(true);
@@ -35,6 +38,9 @@ static RtResultVoid set_min_threads_native_invoker(metadata::RtManagedMethodPoin
 
 RtResult<bool> SystemThreadingThreadPool::set_max_threads_native(int32_t worker_threads, int32_t completion_port_threads) noexcept
 {
+    if (worker_threads < g_min_worker || completion_port_threads < g_min_completion_port || worker_threads < vm::pool_busy() || worker_threads > 32767 ||
+        completion_port_threads > 32767)
+        RET_OK(false);
     g_max_worker = worker_threads;
     g_max_completion_port = completion_port_threads;
     RET_OK(true);
@@ -89,9 +95,8 @@ static RtResultVoid get_max_threads_native_invoker(metadata::RtManagedMethodPoin
 
 RtResultVoid SystemThreadingThreadPool::get_available_threads_native(int32_t* worker_threads, int32_t* completion_port_threads) noexcept
 {
-    // Pretend the pool is idle: available == configured max (no actual parallel work).
     if (worker_threads != nullptr)
-        *worker_threads = g_max_worker;
+        *worker_threads = g_max_worker - vm::pool_busy();
     if (completion_port_threads != nullptr)
         *completion_port_threads = g_max_completion_port;
     RET_VOID_OK();
@@ -106,7 +111,76 @@ static RtResultVoid get_available_threads_native_invoker(metadata::RtManagedMeth
     return SystemThreadingThreadPool::get_available_threads_native(w, c);
 }
 
+static RtResult<bool> RequestWorkerThread() noexcept
+{
+    if (!vm::request_pool_worker())
+        RET_ERR(RtErr::NotSupported);
+    RET_OK(true);
+}
+
+static RtResultVoid invoke_RequestWorkerThread(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                               interp::RtStackObject* r) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, value, RequestWorkerThread());
+    EvalStackOp::set_return(r, int32_t(value));
+    RET_VOID_OK();
+}
+
+static RtResult<bool> NotifyWorkItemComplete() noexcept
+{
+    RET_OK(true);
+}
+
+static RtResultVoid invoke_NotifyWorkItemComplete(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                                  interp::RtStackObject* r) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, value, NotifyWorkItemComplete());
+    EvalStackOp::set_return(r, int32_t(value));
+    RET_VOID_OK();
+}
+
+static RtResultVoid InitializeVMTp(bool* tracking) noexcept
+{
+    *tracking = false;
+    RET_VOID_OK();
+}
+
+static RtResultVoid invoke_InitializeVMTp(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                          interp::RtStackObject* r) noexcept
+{
+    return InitializeVMTp(EvalStackOp::get_param<bool*>(p, 0));
+}
+
+static RtResultVoid NotifyWorkItemQueued() noexcept
+{
+    RET_VOID_OK();
+}
+
+static RtResultVoid invoke_NotifyWorkItemQueued(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                                interp::RtStackObject* r) noexcept
+{
+    return NotifyWorkItemQueued();
+}
+
+static RtResultVoid NotifyWorkItemProgressNative() noexcept
+{
+    RET_VOID_OK();
+}
+
+static RtResultVoid invoke_NotifyWorkItemProgressNative(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                                        interp::RtStackObject* r) noexcept
+{
+    return NotifyWorkItemProgressNative();
+}
+
 static vm::InternalCallEntry s_internal_call_entries_system_threading_threadpool[] = {
+    {"System.Threading.ThreadPool::RequestWorkerThread()", (vm::InternalCallFunction)&RequestWorkerThread, invoke_RequestWorkerThread},
+    {"System.Threading.ThreadPool::NotifyWorkItemComplete()", (vm::InternalCallFunction)&NotifyWorkItemComplete, invoke_NotifyWorkItemComplete},
+    {"System.Threading.ThreadPool::InitializeVMTp(System.Boolean&)", (vm::InternalCallFunction)&InitializeVMTp, invoke_InitializeVMTp},
+    {"System.Threading.ThreadPool::NotifyWorkItemQueued()", (vm::InternalCallFunction)&NotifyWorkItemQueued, invoke_NotifyWorkItemQueued},
+    {"System.Threading.ThreadPool::NotifyWorkItemProgressNative()", (vm::InternalCallFunction)&NotifyWorkItemProgressNative,
+     invoke_NotifyWorkItemProgressNative},
+
     {"System.Threading.ThreadPool::SetMinThreadsNative(System.Int32,System.Int32)",
      (vm::InternalCallFunction)&SystemThreadingThreadPool::set_min_threads_native, set_min_threads_native_invoker},
     {"System.Threading.ThreadPool::SetMaxThreadsNative(System.Int32,System.Int32)",

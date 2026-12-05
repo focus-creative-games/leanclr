@@ -63,6 +63,11 @@ public static class HotspotFixtures
             result += x + (x = i);
         return result;
     }
+    public static void Services()
+    {
+        var work = System.Threading.Tasks.Task.Run(() => System.Threading.Thread.CurrentThread.IsThreadPoolThread ? 42 : -1);
+        if (!work.Wait(5000) || work.Result != 42) throw new Exception();
+    }
     public static void Graph()
     {
         if (Snapshot(17, 10) != 98) throw new Exception();

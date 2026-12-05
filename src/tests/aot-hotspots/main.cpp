@@ -420,6 +420,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("ThreadProbe");
     invoke_finalizer_case("Stress");
     invoke_finalizer_case("Graph");
+    invoke_finalizer_case("Services");
     auto* walker = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "WalkInterpreted");
     require(walker->invoker_type == metadata::RtInvokerType::Interpreter && walker->interp_data && walker->interp_data->heap_graph, "mixed graph walker");
     for (const char* name : {"Walk", "HeapKernel"})
@@ -587,5 +588,7 @@ int main(int argc, char** argv)
         std::printf("FullGC used %lld p50 %.3f p99 %.3f max %.3f ms\n", static_cast<long long>(gc::GarbageCollector::get_used_size()), ms[49], ms[98], ms[99]);
     }
 #endif
+    vm::Runtime::shutdown();
+    require(vm::Runtime::get_state() == vm::Runtime::State::Stopped, "shutdown services");
     return 0;
 }

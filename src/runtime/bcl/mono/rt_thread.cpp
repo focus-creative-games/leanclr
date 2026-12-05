@@ -11,6 +11,8 @@
 #endif
 #include <chrono>
 #include "vm/runtime.h"
+#include "metadata/module_def.h"
+#include "vm/field.h"
 
 #include "vm/rt_managed_types.h"
 #include "vm/rt_thread.h"
@@ -268,6 +270,109 @@ bool Thread::join(RtThread* thread, int ms)
     return stopped.wait_for(execution, std::chrono::milliseconds(ms), done);
 }
 
+template <void (*run)(void*)>
+static bool spawn_worker(void* launch)
+{
+    // Report OS thread creation failure even in C++ exception-free builds.
+#if defined(_WIN32)
+    if (_beginthread(run, 0, launch) != static_cast<uintptr_t>(-1))
+        return true;
+#elif defined(__unix__) || defined(__APPLE__) || defined(__EMSCRIPTEN_PTHREADS__)
+    pthread_attr_t attr;
+    if (pthread_attr_init(&attr) == 0)
+    {
+        pthread_t handle;
+
+        bool started = pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED) == 0 && pthread_create(
+                                                                                               &handle, &attr,
+                                                                                               [](void* data) -> void*
+                                                                                               {
+                                                                                                   run(data);
+                                                                                                   return nullptr;
+                                                                                               },
+                                                                                               launch) == 0;
+        pthread_attr_destroy(&attr);
+        if (started)
+            return true;
+    }
+#else
+    (void)run;
+#endif
+    return false;
+}
+
+// Dispatch and accounting run with exclusive VM execution. The managed queue
+// owns the work items, execution contexts and work-stealing queues.
+static unsigned pool_size, running, pending;
+static const metadata::RtMethodInfo* dispatch;
+static std::condition_variable_any pool_changed;
+static bool stopping;
+
+int pool_busy()
+{
+    return static_cast<int>(running);
+}
+
+static void pool_worker(void*)
+{
+    auto* thread = Thread::attach_current_thread(nullptr);
+    thread->internal_thread->threadpool_thread = true;
+    Thread::set_state(thread->internal_thread, RtThreadState::Background);
+    while (true)
+    {
+        if (!pool_changed.wait_for(execution, std::chrono::seconds(30), [] { return stopping || (pending && running < unsigned(pool_limit)); }) || stopping)
+            break;
+        --pending;
+        ++running;
+        if (Runtime::invoke_object_arguments_with_run_cctor(dispatch, nullptr, nullptr, 0).is_err())
+            std::terminate();
+        --running;
+        stopped.notify_all();
+    }
+    --pool_size;
+    stopped.notify_all();
+    Thread::detach(thread);
+}
+
+bool request_pool_worker()
+{
+    if (stopping)
+        return false;
+    if (!dispatch)
+    {
+        auto k = metadata::RtModuleDef::get_corlib_module()->get_class_by_name("System.Threading.ThreadPoolWorkQueue", false, true);
+        if (k.is_err() || Class::initialize_methods(k.unwrap()).is_err())
+            return false;
+        dispatch = Class::get_method_for_name(k.unwrap(), "Dispatch", 0, false);
+        if (!dispatch)
+            return false;
+    }
+    if (pool_size < unsigned(pool_limit) && running + pending >= pool_size)
+    {
+        if (spawn_worker<pool_worker>(nullptr))
+            ++pool_size;
+        else if (!pool_size)
+            return false;
+    }
+    ++pending;
+    pool_changed.notify_one();
+    return true;
+}
+
+bool stop_services()
+{
+    if (workers || attached.size() > 1 + pool_size)
+        return false;
+    if (!stopped.wait_for(execution, std::chrono::seconds(1), [] { return !pending && !running; }))
+        return false;
+    if (workers || attached.size() != 1 + pool_size)
+        return false;
+    stopping = true;
+    pool_changed.notify_all();
+    stopped.wait(execution, [] { return !pool_size; });
+    return attached.size() == 1 && !workers;
+}
+
 bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
 {
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
@@ -322,31 +427,8 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
         stopped.notify_all();
         detach(thread);
     };
-    // Report OS thread creation failure even in C++ exception-free builds.
-#if defined(_WIN32)
-    if (_beginthread(run, 0, launch) != static_cast<uintptr_t>(-1))
+    if (spawn_worker<+run>(launch))
         return true;
-#elif defined(__unix__) || defined(__APPLE__) || defined(__EMSCRIPTEN_PTHREADS__)
-    pthread_attr_t attr;
-    if (pthread_attr_init(&attr) == 0)
-    {
-        pthread_t handle;
-
-        bool started = pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED) == 0 && pthread_create(
-                                                                                               &handle, &attr,
-                                                                                               [](void* data) -> void*
-                                                                                               {
-                                                                                                   run(data);
-                                                                                                   return nullptr;
-                                                                                               },
-                                                                                               launch) == 0;
-        pthread_attr_destroy(&attr);
-        if (started)
-            return true;
-    }
-#else
-    (void)run;
-#endif
     set_state(internal, RtThreadState::Unstarted);
     --workers;
     gc::GcRoots::unregister_slot(&launch->callback);
