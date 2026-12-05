@@ -5,6 +5,20 @@ public static class HotspotFixtures
 {
     static object gate = new object();
     [System.ThreadStatic] static Leaf local;
+    public static int HeapKernel(Leaf node, int[] data, int count)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            int n = node.Value;
+            node.Value = (n ^ (n >> 5)) + (i & 31);
+            data[i & 31] = node.Value;
+        }
+        return data[(count - 1) & 31];
+    }
+    public static int HeapWork(int count)
+    {
+        return HeapKernel(new Leaf { Value = 1 }, new int[32], count);
+    }
     public static int Compute(int count)
     {
         int x = 1;

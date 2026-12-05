@@ -459,6 +459,34 @@ int main(int argc, char** argv)
     auto end = Clock::now();
     std::printf("Compute %d serial %.3f ms parallel %.3f ms\n", count, std::chrono::duration<double, std::milli>(middle - start).count(),
                 std::chrono::duration<double, std::milli>(end - middle).count());
+    auto* heap = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "HeapWork");
+    const int work = std::getenv("LEANCLR_THREAD_BENCH") ? (compute->invoker_type == metadata::RtInvokerType::Aot ? 8000000 : 1000000) : 5000;
+    auto kernel = [&](const metadata::RtMethodInfo* method)
+    {
+        const void* args[] = {&work};
+        auto result = vm::Runtime::invoke_with_run_cctor(method, nullptr, args);
+        require(result.is_ok(), "heap invocation");
+        return *reinterpret_cast<int32_t*>(result.unwrap() + 1);
+    };
+    int check = kernel(compute);
+    require(kernel(heap) == check, "heap warmup");
+    start = Clock::now();
+    require(kernel(heap) == check && kernel(heap) == check, "heap serial");
+    middle = Clock::now();
+    std::thread concurrent(
+        [&]
+        {
+            require(leanclr_attach_thread(), "heap attach");
+            require(kernel(heap) == check, "heap worker");
+            require(leanclr_detach_thread(), "heap detach");
+        });
+    require(kernel(heap) == check, "heap owner");
+    leanclr_leave_execution();
+    concurrent.join();
+    leanclr_enter_execution();
+    end = Clock::now();
+    std::printf("Heap %d serial %.3f ms parallel %.3f ms\n", work, std::chrono::duration<double, std::milli>(middle - start).count(),
+                std::chrono::duration<double, std::milli>(end - middle).count());
     const void* native_args[] = {&count};
     auto boxed = vm::Runtime::invoke_with_run_cctor(compute, nullptr, native_args);
     require(boxed.is_ok(), "native box");
