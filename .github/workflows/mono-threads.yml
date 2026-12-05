@@ -16,6 +16,7 @@ jobs:
           - {os: windows-2022, args: '--all-protocols'}
           - {os: ubuntu-24.04, args: '--sanitizers address,undefined'}
           - {os: ubuntu-24.04, args: '--sanitizers thread'}
+          - {os: ubuntu-24.04-arm, args: '--sanitizers address,undefined'}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +47,16 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
           TSAN_OPTIONS: halt_on_error=1
       - run: ctest --test-dir out/aot-hotspots/build -C Release --repeat until-fail:10 --output-on-failure
+      - run: python scripts/test/mono-soak.py --seconds 10
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          TSAN_OPTIONS: halt_on_error=1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mono-soak-${{ runner.arch }}-${{ strategy.job-index }}
+          path: out/mono-soak
+          if-no-files-found: ignore
       - if: runner.os == 'Windows'
         run: ./scripts/test/mono-inventory.ps1
       - name: Annotate sanitizer diagnostics
