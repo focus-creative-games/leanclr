@@ -1,0 +1,180 @@
+Field loop: LdLocI8 LdLocI8 LdfldI4 LdcI4I4 MulI4 LdLocI4 AddI4 StfldI4 LdLocI4 LdcI4I2 AddI4 StLocI4 LdLocI4 LdLocI4 BltI4
+Float64 loop: LdLocI8 LdcI8I8 MulR8 LdLocI4 LdcI4I2 AndI4 ConvR8I4 AddR8 StLocI8 LdLocI4 LdcI4I2 AddI4 StLocI4 LdLocI4 LdLocI4 BltI4
+
+LdLocI8
+04a92c  0fb74304                   movzx eax, word ptr [rbx + 4]
+04a930  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04a934  498b0cce                   mov rcx, qword ptr [r14 + rcx*8]
+04a938  49890cc6                   mov qword ptr [r14 + rax*8], rcx
+04a93c  e967350000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+LdfldI4
+04c5fe  0fb74302                   movzx eax, word ptr [rbx + 2]
+04c602  498b04c6                   mov rax, qword ptr [r14 + rax*8]
+04c606  4885c0                     test rax, rax
+04c609  0f84e7250000               je 0x4ebf6
+04c60f  0fb74b06                   movzx ecx, word ptr [rbx + 6]
+04c613  8b0408                     mov eax, dword ptr [rax + rcx]
+04c616  e985180000                 jmp 0x4dea0
+04dea0  0fb74b04                   movzx ecx, word ptr [rbx + 4]
+04dea4  418904ce                   mov dword ptr [r14 + rcx*8], eax
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+LdcI4I4
+04a999  0fb74302                   movzx eax, word ptr [rbx + 2]
+04a99d  8b4b04                     mov ecx, dword ptr [rbx + 4]
+04a9a0  41890cc6                   mov dword ptr [r14 + rax*8], ecx
+04a9a4  e9ff340000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+MulI4
+04b3d0  0fb74306                   movzx eax, word ptr [rbx + 6]
+04b3d4  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04b3d8  0fb75304                   movzx edx, word ptr [rbx + 4]
+04b3dc  418b0cce                   mov ecx, dword ptr [r14 + rcx*8]
+04b3e0  410faf0cd6                 imul ecx, dword ptr [r14 + rdx*8]
+04b3e5  41890cc6                   mov dword ptr [r14 + rax*8], ecx
+04b3e9  e9ba2a0000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+LdLocI4
+04a917  0fb74304                   movzx eax, word ptr [rbx + 4]
+04a91b  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04a91f  418b0cce                   mov ecx, dword ptr [r14 + rcx*8]
+04a923  41890cc6                   mov dword ptr [r14 + rax*8], ecx
+04a927  e97c350000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+AddI4
+04b2d0  0fb74306                   movzx eax, word ptr [rbx + 6]
+04b2d4  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04b2d8  0fb75304                   movzx edx, word ptr [rbx + 4]
+04b2dc  418b0cce                   mov ecx, dword ptr [r14 + rcx*8]
+04b2e0  41030cd6                   add ecx, dword ptr [r14 + rdx*8]
+04b2e4  41890cc6                   mov dword ptr [r14 + rax*8], ecx
+04b2e8  e9bb2b0000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+StfldI4
+04c77e  0fb74302                   movzx eax, word ptr [rbx + 2]
+04c782  498b04c6                   mov rax, qword ptr [r14 + rax*8]
+04c786  4885c0                     test rax, rax
+04c789  0f8467240000               je 0x4ebf6
+04c78f  0fb74b04                   movzx ecx, word ptr [rbx + 4]
+04c793  418b0cce                   mov ecx, dword ptr [r14 + rcx*8]
+04c797  0fb75306                   movzx edx, word ptr [rbx + 6]
+04c79b  890c10                     mov dword ptr [rax + rdx], ecx
+04c79e  e905170000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+LdcI4I2
+04a988  0fb74304                   movzx eax, word ptr [rbx + 4]
+04a98c  0fbf4b02                   movsx ecx, word ptr [rbx + 2]
+04a990  41890cc6                   mov dword ptr [r14 + rax*8], ecx
+04a994  e90f350000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+StLocI4
+04a917  0fb74304                   movzx eax, word ptr [rbx + 4]
+04a91b  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04a91f  418b0cce                   mov ecx, dword ptr [r14 + rcx*8]
+04a923  41890cc6                   mov dword ptr [r14 + rax*8], ecx
+04a927  e97c350000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+BltI4
+04ae00  0fb74302                   movzx eax, word ptr [rbx + 2]
+04ae04  0fb74b04                   movzx ecx, word ptr [rbx + 4]
+04ae08  418b14c6                   mov edx, dword ptr [r14 + rax*8]
+04ae0c  b80c000000                 mov eax, 0xc
+04ae11  413b14ce                   cmp edx, dword ptr [r14 + rcx*8]
+04ae15  7d04                       jge 0x4ae1b
+04ae17  48634308                   movsxd rax, dword ptr [rbx + 8]
+04ae1b  4801c3                     add rbx, rax
+04ae1e  0fb703                     movzx eax, word ptr [rbx]
+04ae21  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+LdcI8I8
+04a9d0  0fb74302                   movzx eax, word ptr [rbx + 2]
+04a9d4  488b4b04                   mov rcx, qword ptr [rbx + 4]
+04a9d8  49890cc6                   mov qword ptr [r14 + rax*8], rcx
+04a9dc  4883c30c                   add rbx, 0xc
+04a9e0  0fb703                     movzx eax, word ptr [rbx]
+04a9e3  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+MulR8
+04b42f  0fb74306                   movzx eax, word ptr [rbx + 6]
+04b433  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04b437  0fb75304                   movzx edx, word ptr [rbx + 4]
+04b43b  f2410f1004ce               movsd xmm0, qword ptr [r14 + rcx*8]
+04b441  f2410f5904d6               mulsd xmm0, qword ptr [r14 + rdx*8]
+04b447  f2410f1104c6               movsd qword ptr [r14 + rax*8], xmm0
+04b44d  e9562a0000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+AndI4
+04b733  0fb74306                   movzx eax, word ptr [rbx + 6]
+04b737  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04b73b  0fb75304                   movzx edx, word ptr [rbx + 4]
+04b73f  418b14d6                   mov edx, dword ptr [r14 + rdx*8]
+04b743  412314ce                   and edx, dword ptr [r14 + rcx*8]
+04b747  418914c6                   mov dword ptr [r14 + rax*8], edx
+04b74b  e958270000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+ConvR8I4
+04d8ee  0fb74302                   movzx eax, word ptr [rbx + 2]
+04d8f2  0f57c0                     xorps xmm0, xmm0
+04d8f5  f2410f2a04c6               cvtsi2sd xmm0, dword ptr [r14 + rax*8]
+04d8fb  0f1f440000                 nop dword ptr [rax + rax]
+04d900  0fb74304                   movzx eax, word ptr [rbx + 4]
+04d904  f2410f1104c6               movsd qword ptr [r14 + rax*8], xmm0
+04d90a  e999050000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+AddR8
+04b32d  0fb74306                   movzx eax, word ptr [rbx + 6]
+04b331  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04b335  0fb75304                   movzx edx, word ptr [rbx + 4]
+04b339  f2410f1004ce               movsd xmm0, qword ptr [r14 + rcx*8]
+04b33f  f2410f5804d6               addsd xmm0, qword ptr [r14 + rdx*8]
+04b345  f2410f1104c6               movsd qword ptr [r14 + rax*8], xmm0
+04b34b  e9582b0000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]
+
+StLocI8
+04a92c  0fb74304                   movzx eax, word ptr [rbx + 4]
+04a930  0fb74b02                   movzx ecx, word ptr [rbx + 2]
+04a934  498b0cce                   mov rcx, qword ptr [r14 + rcx*8]
+04a938  49890cc6                   mov qword ptr [r14 + rax*8], rcx
+04a93c  e967350000                 jmp 0x4dea8
+04dea8  4883c308                   add rbx, 8
+04deac  0fb703                     movzx eax, word ptr [rbx]
+04deaf  41ff64c500                 jmp qword ptr [r13 + rax*8]

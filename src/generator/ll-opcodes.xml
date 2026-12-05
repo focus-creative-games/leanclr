@@ -1,10 +1,16 @@
 <llopcodes>
+    <!-- Each opcode may set an integer priority. Missing or blank means 10000.
+         Lower values get lower opcode numbers. Ties follow definition order.
+         Layout tiers: 0 very hot, 100 hot, 1000 medium, 10000 rare.
+         Static IR census thresholds are 50%, 90%, 99% cumulative coverage.
+         See scripts/benchmarks/opcode_census.py and docs/performance/opcode-layout-win64.md.
+         All tiers share a single dispatch table. -->
     <opcode name="Illegal" />
     <opcode name="Nop" />
     <opcode name="ProfileAddCost">
         <param name="cost" type="u32" arg="i4" arg_kind="const" />
     </opcode>
-    <opcode name="InitLocals">
+    <opcode name="InitLocals" priority="100">
         <param name="offset" arg="locals_offset" arg_kind="stack_const" />
         <param name="size" type="u16" arg="size" arg_kind="const" />
     </opcode>
@@ -14,40 +20,40 @@
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
     <opcode name="LdLocI1" base="LdLoc" variant="i1" />
-    <opcode name="LdLocU1" base="LdLoc" variant="u1" />
+    <opcode name="LdLocU1" priority="100" base="LdLoc" variant="u1" />
     <opcode name="LdLocI2" base="LdLoc" variant="i2" />
-    <opcode name="LdLocU2" base="LdLoc" variant="u2" />
-    <opcode name="LdLocI4" base="LdLoc" variant="i4" />
-    <opcode name="LdLocI8" base="LdLoc" variant="i8" />
-    <opcode name="LdLocAny" base="LdLoc" variant="any" size_param="1" />
+    <opcode name="LdLocU2" priority="100" base="LdLoc" variant="u2" />
+    <opcode name="LdLocI4" priority="0" base="LdLoc" variant="i4" />
+    <opcode name="LdLocI8" priority="0" base="LdLoc" variant="i8" />
+    <opcode name="LdLocAny" priority="100" base="LdLoc" variant="any" size_param="1" />
     <tplopcode name="LdLoca">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdLoca" base="LdLoca" />
+    <opcode name="LdLoca" priority="100" base="LdLoca" />
     <tplopcode name="StLoc">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StLocI1" base="StLoc" variant="i1" />
-    <opcode name="StLocI2" base="StLoc" variant="i2" />
-    <opcode name="StLocI4" base="StLoc" variant="i4" />
-    <opcode name="StLocI8" base="StLoc" variant="i8" />
-    <opcode name="StLocAny" base="StLoc" variant="any" size_param="1" />
+    <opcode name="StLocI1" priority="100" base="StLoc" variant="i1" />
+    <opcode name="StLocI2" priority="1000" base="StLoc" variant="i2" />
+    <opcode name="StLocI4" priority="100" base="StLoc" variant="i4" />
+    <opcode name="StLocI8" priority="100" base="StLoc" variant="i8" />
+    <opcode name="StLocAny" priority="100" base="StLoc" variant="any" size_param="1" />
     <tplopcode name="LdNull">
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdNull" base="LdNull" />
+    <opcode name="LdNull" priority="100" base="LdNull" />
     <tplopcode name="LdcI4I2">
         <param name="value" type="i16" arg="i2" arg_kind="const" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdcI4I2" base="LdcI4I2" />
+    <opcode name="LdcI4I2" priority="0" base="LdcI4I2" />
     <tplopcode name="LdcI4I4">
         <param name="value" type="i32" arg="i4" arg_kind="const" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdcI4I4" base="LdcI4I4" />
+    <opcode name="LdcI4I4" priority="100" base="LdcI4I4" />
     <tplopcode name="LdcI8I2">
         <param name="value" type="i16" arg="i2" arg_kind="const" />
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -63,35 +69,35 @@
         <param name="value_high" type="i32" arg="i8_high" arg_kind="const" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdcI8I8" base="LdcI8I8" />
+    <opcode name="LdcI8I8" priority="1000" base="LdcI8I8" />
     <tplopcode name="LdStr">
         <param name="str_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdStr" base="LdStr" />
+    <opcode name="LdStr" priority="100" base="LdStr" />
     <tplopcode name="Br">
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="Br" base="Br" />
+    <opcode name="Br" priority="100" base="Br" />
     <tplopcode name="BrTrue">
         <param name="condition" arg="src" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BrTrueI4" base="BrTrue" />
-    <opcode name="BrTrueI8" base="BrTrue" />
+    <opcode name="BrTrueI4" priority="100" base="BrTrue" />
+    <opcode name="BrTrueI8" priority="100" base="BrTrue" />
     <tplopcode name="BrFalse">
         <param name="condition" arg="src" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BrFalseI4" base="BrFalse" />
-    <opcode name="BrFalseI8" base="BrFalse" />
+    <opcode name="BrFalseI4" priority="100" base="BrFalse" />
+    <opcode name="BrFalseI8" priority="100" base="BrFalse" />
     <tplopcode name="Beq">
         <param name="arg1" arg="arg1" arg_kind="stack" />
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BeqI4" base="Beq" variant="i4" />
-    <opcode name="BeqI8" base="Beq" variant="i8" />
+    <opcode name="BeqI4" priority="100" base="Beq" variant="i4" />
+    <opcode name="BeqI8" priority="1000" base="Beq" variant="i8" />
     <opcode name="BeqR4" base="Beq" variant="r4" />
     <opcode name="BeqR8" base="Beq" variant="r8" />
     <tplopcode name="Bge">
@@ -99,7 +105,7 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BgeI4" base="Bge" variant="i4" />
+    <opcode name="BgeI4" priority="1000" base="Bge" variant="i4" />
     <opcode name="BgeI8" base="Bge" variant="i8" />
     <opcode name="BgeR4" base="Bge" variant="r4" />
     <opcode name="BgeR8" base="Bge" variant="r8" />
@@ -108,7 +114,7 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BgtI4" base="Bgt" variant="i4" />
+    <opcode name="BgtI4" priority="1000" base="Bgt" variant="i4" />
     <opcode name="BgtI8" base="Bgt" variant="i8" />
     <opcode name="BgtR4" base="Bgt" variant="r4" />
     <opcode name="BgtR8" base="Bgt" variant="r8" />
@@ -117,8 +123,8 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BleI4" base="Ble" variant="i4" />
-    <opcode name="BleI8" base="Ble" variant="i8" />
+    <opcode name="BleI4" priority="1000" base="Ble" variant="i4" />
+    <opcode name="BleI8" priority="1000" base="Ble" variant="i8" />
     <opcode name="BleR4" base="Ble" variant="r4" />
     <opcode name="BleR8" base="Ble" variant="r8" />
     <tplopcode name="Blt">
@@ -126,7 +132,7 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BltI4" base="Blt" variant="i4" />
+    <opcode name="BltI4" priority="100" base="Blt" variant="i4" />
     <opcode name="BltI8" base="Blt" variant="i8" />
     <opcode name="BltR4" base="Blt" variant="r4" />
     <opcode name="BltR8" base="Blt" variant="r8" />
@@ -135,8 +141,8 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BneUnI4" base="BneUn" variant="i4" />
-    <opcode name="BneUnI8" base="BneUn" variant="i8" />
+    <opcode name="BneUnI4" priority="100" base="BneUn" variant="i4" />
+    <opcode name="BneUnI8" priority="1000" base="BneUn" variant="i8" />
     <opcode name="BneUnR4" base="BneUn" variant="r4" />
     <opcode name="BneUnR8" base="BneUn" variant="r8" />
     <tplopcode name="BgeUn">
@@ -144,7 +150,7 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BgeUnI4" base="BgeUn" variant="i4" />
+    <opcode name="BgeUnI4" priority="1000" base="BgeUn" variant="i4" />
     <opcode name="BgeUnI8" base="BgeUn" variant="i8" />
     <opcode name="BgeUnR4" base="BgeUn" variant="r4" />
     <opcode name="BgeUnR8" base="BgeUn" variant="r8" />
@@ -153,7 +159,7 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="BgtUnI4" base="BgtUn" variant="i4" />
+    <opcode name="BgtUnI4" priority="1000" base="BgtUn" variant="i4" />
     <opcode name="BgtUnI8" base="BgtUn" variant="i8" />
     <opcode name="BgtUnR4" base="BgtUn" variant="r4" />
     <opcode name="BgtUnR8" base="BgtUn" variant="r8" />
@@ -175,7 +181,7 @@
     <opcode name="BltUnI8" base="BltUn" variant="i8" />
     <opcode name="BltUnR4" base="BltUn" variant="r4" />
     <opcode name="BltUnR8" base="BltUn" variant="r8" />
-    <opcode name="Switch">
+    <opcode name="Switch" priority="1000">
         <param name="index" arg="arg1" arg_kind="stack" />
         <param name="num_targets" type="u32" arg="num_targets" arg_kind="const" />
     </opcode>
@@ -188,7 +194,7 @@
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdIndU1" base="LdIndU1" />
+    <opcode name="LdIndU1" priority="1000" base="LdIndU1" />
     <tplopcode name="LdIndI2">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -199,42 +205,42 @@
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdIndU2" base="LdIndU2" />
+    <opcode name="LdIndU2" priority="1000" base="LdIndU2" />
     <opcode name="LdIndU2Unaligned" base="LdIndU2" />
     <tplopcode name="LdIndI4">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdIndI4" base="LdIndI4" />
+    <opcode name="LdIndI4" priority="1000" base="LdIndI4" />
     <opcode name="LdIndI4Unaligned" base="LdIndI4" />
     <tplopcode name="LdIndI8">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdIndI8" base="LdIndI8" />
+    <opcode name="LdIndI8" priority="1000" base="LdIndI8" />
     <opcode name="LdIndI8Unaligned" base="LdIndI8" />
     <tplopcode name="StIndI1">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StIndI1" base="StIndI1" />
+    <opcode name="StIndI1" priority="1000" base="StIndI1" />
     <tplopcode name="StIndI2">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StIndI2" base="StIndI2" />
+    <opcode name="StIndI2" priority="1000" base="StIndI2" />
     <opcode name="StIndI2Unaligned" base="StIndI2" />
     <tplopcode name="StIndI4">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StIndI4" base="StIndI4" />
+    <opcode name="StIndI4" priority="1000" base="StIndI4" />
     <opcode name="StIndI4Unaligned" base="StIndI4" />
     <tplopcode name="StIndI8">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StIndI8" base="StIndI8" />
+    <opcode name="StIndI8" priority="1000" base="StIndI8" />
     <opcode name="StIndI8Unaligned" base="StIndI8" />
     <opcode name="StIndI8I4" base="StIndI8" />
     <opcode name="StIndI8I4Unaligned" base="StIndI8" />
@@ -245,8 +251,8 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="AddI4" base="Add" variant="i4" />
-    <opcode name="AddI8" base="Add" variant="i8" />
+    <opcode name="AddI4" priority="100" base="Add" variant="i4" />
+    <opcode name="AddI8" priority="100" base="Add" variant="i8" />
     <opcode name="AddR4" base="Add" variant="r4" />
     <opcode name="AddR8" base="Add" variant="r8" />
     <tplopcode name="Sub">
@@ -254,8 +260,8 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="SubI4" base="Sub" variant="i4" />
-    <opcode name="SubI8" base="Sub" variant="i8" />
+    <opcode name="SubI4" priority="100" base="Sub" variant="i4" />
+    <opcode name="SubI8" priority="1000" base="Sub" variant="i8" />
     <opcode name="SubR4" base="Sub" variant="r4" />
     <opcode name="SubR8" base="Sub" variant="r8" />
     <tplopcode name="Mul">
@@ -263,8 +269,8 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="MulI4" base="Mul" variant="i4" />
-    <opcode name="MulI8" base="Mul" variant="i8" />
+    <opcode name="MulI4" priority="1000" base="Mul" variant="i4" />
+    <opcode name="MulI8" priority="1000" base="Mul" variant="i8" />
     <opcode name="MulR4" base="Mul" variant="r4" />
     <opcode name="MulR8" base="Mul" variant="r8" />
     <tplopcode name="Div">
@@ -272,8 +278,8 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="DivI4" base="Div" variant="i4" />
-    <opcode name="DivI8" base="Div" variant="i8" />
+    <opcode name="DivI4" priority="1000" base="Div" variant="i4" />
+    <opcode name="DivI8" priority="1000" base="Div" variant="i8" />
     <opcode name="DivR4" base="Div" variant="r4" />
     <opcode name="DivR8" base="Div" variant="r8" />
     <tplopcode name="DivUn">
@@ -288,7 +294,7 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="RemI4" base="Rem" variant="i4" />
+    <opcode name="RemI4" priority="1000" base="Rem" variant="i4" />
     <opcode name="RemI8" base="Rem" variant="i8" />
     <opcode name="RemR4" base="Rem" variant="r4" />
     <opcode name="RemR8" base="Rem" variant="r8" />
@@ -304,43 +310,43 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="AndI4" base="And" variant="i4" />
-    <opcode name="AndI8" base="And" variant="i8" />
+    <opcode name="AndI4" priority="100" base="And" variant="i4" />
+    <opcode name="AndI8" priority="1000" base="And" variant="i8" />
     <tplopcode name="Or">
         <param name="arg1" arg="arg1" arg_kind="stack" />
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="OrI4" base="Or" variant="i4" />
+    <opcode name="OrI4" priority="1000" base="Or" variant="i4" />
     <opcode name="OrI8" base="Or" variant="i8" />
     <tplopcode name="Xor">
         <param name="arg1" arg="arg1" arg_kind="stack" />
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="XorI4" base="Xor" variant="i4" />
+    <opcode name="XorI4" priority="1000" base="Xor" variant="i4" />
     <opcode name="XorI8" base="Xor" variant="i8" />
     <tplopcode name="Shl">
         <param name="arg1" arg="arg1" arg_kind="stack" />
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ShlI4" base="Shl" variant="i4" />
+    <opcode name="ShlI4" priority="1000" base="Shl" variant="i4" />
     <opcode name="ShlI8" base="Shl" variant="i8" />
     <tplopcode name="Shr">
         <param name="arg1" arg="arg1" arg_kind="stack" />
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ShrI4" base="Shr" variant="i4" />
+    <opcode name="ShrI4" priority="1000" base="Shr" variant="i4" />
     <opcode name="ShrI8" base="Shr" variant="i8" />
     <tplopcode name="ShrUn">
         <param name="arg1" arg="arg1" arg_kind="stack" />
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ShrUnI4" base="ShrUn" variant="i4" />
-    <opcode name="ShrUnI8" base="ShrUn" variant="i8" />
+    <opcode name="ShrUnI4" priority="1000" base="ShrUn" variant="i4" />
+    <opcode name="ShrUnI8" priority="1000" base="ShrUn" variant="i8" />
     <tplopcode name="Neg">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -409,7 +415,7 @@
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ConvU1I4" base="ConvU1" />
+    <opcode name="ConvU1I4" priority="1000" base="ConvU1" />
     <opcode name="ConvU1I8" base="ConvU1" />
     <opcode name="ConvU1R4" base="ConvU1" />
     <opcode name="ConvU1R8" base="ConvU1" />
@@ -425,7 +431,7 @@
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ConvU2I4" base="ConvU2" />
+    <opcode name="ConvU2I4" priority="1000" base="ConvU2" />
     <opcode name="ConvU2I8" base="ConvU2" />
     <opcode name="ConvU2R4" base="ConvU2" />
     <opcode name="ConvU2R8" base="ConvU2" />
@@ -433,21 +439,21 @@
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ConvI4I8" base="ConvI4" />
+    <opcode name="ConvI4I8" priority="1000" base="ConvI4" />
     <opcode name="ConvI4R4" base="ConvI4" />
     <opcode name="ConvI4R8" base="ConvI4" />
     <tplopcode name="ConvU4">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ConvU4I8" base="ConvU4" />
+    <opcode name="ConvU4I8" priority="1000" base="ConvU4" />
     <opcode name="ConvU4R4" base="ConvU4" />
     <opcode name="ConvU4R8" base="ConvU4" />
     <tplopcode name="ConvI8">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ConvI8I4" base="ConvI8" />
+    <opcode name="ConvI8I4" priority="100" base="ConvI8" />
     <opcode name="ConvI8U4" base="ConvU8" />
     <opcode name="ConvI8R4" base="ConvI8" />
     <opcode name="ConvI8R8" base="ConvI8" />
@@ -455,7 +461,7 @@
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="ConvU8I4" base="ConvU8" />
+    <opcode name="ConvU8I4" priority="1000" base="ConvU8" />
      same to ConvI8U4
 
     <opcode name="ConvU8R4" base="ConvU8" />
@@ -600,7 +606,7 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="CeqI4" base="Ceq" variant="i4" />
+    <opcode name="CeqI4" priority="1000" base="Ceq" variant="i4" />
     <opcode name="CeqI8" base="Ceq" variant="i8" />
     <opcode name="CeqR4" base="Ceq" variant="r4" />
     <opcode name="CeqR8" base="Ceq" variant="r8" />
@@ -618,7 +624,7 @@
         <param name="arg2" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="CgtUnI4" base="CgtUn" variant="i4" />
+    <opcode name="CgtUnI4" priority="1000" base="CgtUn" variant="i4" />
     <opcode name="CgtUnI8" base="CgtUn" variant="i8" />
     <opcode name="CgtUnR4" base="CgtUn" variant="r4" />
     <opcode name="CgtUnR8" base="CgtUn" variant="r8" />
@@ -663,7 +669,7 @@
         <param name="addr" arg="src" arg_kind="stack" />
         <param name="size" arg="size" arg_kind="const" />
     </tplopcode>
-    <opcode name="InitObjAny" base="InitObjAny" />
+    <opcode name="InitObjAny" priority="1000" base="InitObjAny" />
     <tplopcode name="CpObjI1">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -703,19 +709,19 @@
         <param name="obj" arg="src" arg_kind="stack" />
         <param name="klass_idx" arg="resolved_data_index" arg_kind="resolved_data" />
     </tplopcode>
-    <opcode name="CastClass" base="CastClass" />
+    <opcode name="CastClass" priority="1000" base="CastClass" />
     <tplopcode name="IsInst">
         <param name="obj" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
         <param name="klass_idx" arg="resolved_data_index" arg_kind="resolved_data" />
     </tplopcode>
-    <opcode name="IsInst" base="IsInst" />
+    <opcode name="IsInst" priority="1000" base="IsInst" />
     <tplopcode name="Box">
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
         <param name="klass_idx" arg="resolved_data_index" arg_kind="resolved_data" />
     </tplopcode>
-    <opcode name="Box" base="Box" />
+    <opcode name="Box" priority="1000" base="Box" />
     <tplopcode name="Unbox">
         <param name="obj" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -727,25 +733,25 @@
         <param name="dst" arg="dst" arg_kind="stack" />
         <param name="klass_idx" arg="resolved_data_index" arg_kind="resolved_data" />
     </tplopcode>
-    <opcode name="UnboxAny" base="UnboxAny" />
+    <opcode name="UnboxAny" priority="1000" base="UnboxAny" />
     <tplopcode name="NewArr">
         <param name="length" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
         <param name="arr_klass_idx" arg="resolved_data_index" arg_kind="resolved_data" />
     </tplopcode>
-    <opcode name="NewArr" base="NewArr" />
+    <opcode name="NewArr" priority="100" base="NewArr" />
     <tplopcode name="LdLen">
         <param name="arr" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdLen" base="LdLen" />
+    <opcode name="LdLen" priority="100" base="LdLen" />
     <tplopcode name="Ldelema">
         <param name="arr" arg="arg1" arg_kind="stack" />
         <param name="index" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
         <param name="ele_klass_idx" arg="resolved_data_index" arg_kind="resolved_data" />
     </tplopcode>
-    <opcode name="Ldelema" base="Ldelema" />
+    <opcode name="Ldelema" priority="1000" base="Ldelema" />
     <opcode name="LdelemaReadOnly">
         <param name="arr" arg="arg1" arg_kind="stack" />
         <param name="index" arg="arg2" arg_kind="stack" />
@@ -762,7 +768,7 @@
         <param name="index" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdelemU1" base="LdelemU1" />
+    <opcode name="LdelemU1" priority="1000" base="LdelemU1" />
     <tplopcode name="LdelemI2">
         <param name="arr" arg="arg1" arg_kind="stack" />
         <param name="index" arg="arg2" arg_kind="stack" />
@@ -780,7 +786,7 @@
         <param name="index" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdelemI4" base="LdelemI4" />
+    <opcode name="LdelemI4" priority="1000" base="LdelemI4" />
     <tplopcode name="LdelemI8">
         <param name="arr" arg="arg1" arg_kind="stack" />
         <param name="index" arg="arg2" arg_kind="stack" />
@@ -810,7 +816,7 @@
         <param name="index" arg="arg2" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdelemRef" base="LdelemRef" />
+    <opcode name="LdelemRef" priority="1000" base="LdelemRef" />
     <tplopcode name="LdelemAnyRef">
         <param name="arr" arg="arg1" arg_kind="stack" />
         <param name="index" arg="arg2" arg_kind="stack" />
@@ -831,7 +837,7 @@
         <param name="index" arg="arg2" arg_kind="stack" />
         <param name="value" arg="arg3" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StelemI1" base="StelemI1" />
+    <opcode name="StelemI1" priority="1000" base="StelemI1" />
     <tplopcode name="StelemI2">
         <param name="arr" arg="arg1" arg_kind="stack" />
         <param name="index" arg="arg2" arg_kind="stack" />
@@ -843,7 +849,7 @@
         <param name="index" arg="arg2" arg_kind="stack" />
         <param name="value" arg="arg3" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StelemI4" base="StelemI4" />
+    <opcode name="StelemI4" priority="1000" base="StelemI4" />
     <tplopcode name="StelemI8">
         <param name="arr" arg="arg1" arg_kind="stack" />
         <param name="index" arg="arg2" arg_kind="stack" />
@@ -873,7 +879,7 @@
         <param name="index" arg="arg2" arg_kind="stack" />
         <param name="value" arg="arg3" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StelemRef" base="StelemRef" />
+    <opcode name="StelemRef" priority="1000" base="StelemRef" />
     <tplopcode name="StelemAnyRef">
         <param name="arr" arg="arg1" arg_kind="stack" />
         <param name="index" arg="arg2" arg_kind="stack" />
@@ -888,7 +894,7 @@
         <param name="ele_klass_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="ele_size" arg="element_size" arg_kind="const" />
     </tplopcode>
-    <opcode name="StelemAnyVal" base="StelemAnyVal" />
+    <opcode name="StelemAnyVal" priority="1000" base="StelemAnyVal" />
     <opcode name="MkRefAny">
         <param name="addr" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -903,7 +909,7 @@
         <param name="src" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </opcode>
-    <opcode name="LdToken">
+    <opcode name="LdToken" priority="1000">
         <param name="dst" arg="dst" arg_kind="stack" />
         <param name="token_idx" arg="resolved_data_index" arg_kind="resolved_data" />
     </opcode>
@@ -930,7 +936,7 @@
         <param name="dst" arg="dst" arg_kind="stack" />
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
     </tplopcode>
-    <opcode name="Ldftn" base="Ldftn" />
+    <opcode name="Ldftn" priority="1000" base="Ldftn" />
     <tplopcode name="Ldvirtftn">
         <param name="obj" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -944,18 +950,18 @@
     </tplopcode>
     <opcode name="LdfldI1" base="Ldfld" />
     <opcode name="LdfldI1_L" base="Ldfld" />
-    <opcode name="LdfldU1" base="Ldfld" />
+    <opcode name="LdfldU1" priority="1000" base="Ldfld" />
     <opcode name="LdfldU1_L" base="Ldfld" />
     <opcode name="LdfldI2" base="Ldfld" />
     <opcode name="LdfldI2_L" base="Ldfld" />
     <opcode name="LdfldI2Unaligned" base="Ldfld" />
-    <opcode name="LdfldU2" base="Ldfld" />
+    <opcode name="LdfldU2" priority="1000" base="Ldfld" />
     <opcode name="LdfldU2_L" base="Ldfld" />
     <opcode name="LdfldU2Unaligned" base="Ldfld" />
-    <opcode name="LdfldI4" base="Ldfld" />
+    <opcode name="LdfldI4" priority="100" base="Ldfld" />
     <opcode name="LdfldI4_L" base="Ldfld" />
     <opcode name="LdfldI4Unaligned" base="Ldfld" />
-    <opcode name="LdfldI8" base="Ldfld" />
+    <opcode name="LdfldI8" priority="0" base="Ldfld" />
     <opcode name="LdfldI8_L" base="Ldfld" />
     <opcode name="LdfldI8Unaligned" base="Ldfld" />
     <tplopcode name="LdfldAny">
@@ -964,7 +970,7 @@
         <param name="offset" arg="field_offset" arg_kind="field_offset" />
         <param name="size" arg="field_size" arg_kind="field_offset" />
     </tplopcode>
-    <opcode name="LdfldAny" base="LdfldAny" />
+    <opcode name="LdfldAny" priority="1000" base="LdfldAny" />
     <opcode name="LdfldAny_L" base="LdfldAny" />
     <tplopcode name="Ldvfld">
         <param name="obj" arg="src" arg_kind="stack" />
@@ -981,10 +987,10 @@
     <opcode name="LdvfldU2" base="Ldvfld" />
     <opcode name="LdvfldU2_L" base="Ldvfld" />
     <opcode name="LdvfldU2Unaligned" base="Ldvfld" />
-    <opcode name="LdvfldI4" base="Ldvfld" />
+    <opcode name="LdvfldI4" priority="1000" base="Ldvfld" />
     <opcode name="LdvfldI4_L" base="Ldvfld" />
     <opcode name="LdvfldI4Unaligned" base="Ldvfld" />
-    <opcode name="LdvfldI8" base="Ldvfld" />
+    <opcode name="LdvfldI8" priority="1000" base="Ldvfld" />
     <opcode name="LdvfldI8_L" base="Ldvfld" />
     <opcode name="LdvfldI8Unaligned" base="Ldvfld" />
     <tplopcode name="LdvfldAny">
@@ -993,29 +999,29 @@
         <param name="offset" arg="field_offset" arg_kind="field_offset" />
         <param name="size" arg="field_size" arg_kind="field_offset" />
     </tplopcode>
-    <opcode name="LdvfldAny" base="LdvfldAny" />
+    <opcode name="LdvfldAny" priority="1000" base="LdvfldAny" />
     <opcode name="LdvfldAny_L" base="LdvfldAny" />
     <tplopcode name="Ldflda">
         <param name="obj" arg="src" arg_kind="stack" />
         <param name="dst" arg="dst" arg_kind="stack" />
         <param name="offset" arg="field_offset" arg_kind="field_offset" />
     </tplopcode>
-    <opcode name="Ldflda" base="Ldflda" />
+    <opcode name="Ldflda" priority="100" base="Ldflda" />
     <opcode name="Ldflda_L" base="Ldflda" />
     <tplopcode name="Stfld">
         <param name="obj" arg="arg1" arg_kind="stack" />
         <param name="value" arg="arg2" arg_kind="stack" />
         <param name="offset" arg="field_offset" arg_kind="field_offset" />
     </tplopcode>
-    <opcode name="StfldI1" base="Stfld" />
+    <opcode name="StfldI1" priority="1000" base="Stfld" />
     <opcode name="StfldI1_L" base="Stfld" />
-    <opcode name="StfldI2" base="Stfld" />
+    <opcode name="StfldI2" priority="1000" base="Stfld" />
     <opcode name="StfldI2_L" base="Stfld" />
     <opcode name="StfldI2Unaligned" base="Stfld" />
-    <opcode name="StfldI4" base="Stfld" />
+    <opcode name="StfldI4" priority="100" base="Stfld" />
     <opcode name="StfldI4_L" base="Stfld" />
     <opcode name="StfldI4Unaligned" base="Stfld" />
-    <opcode name="StfldI8" base="Stfld" />
+    <opcode name="StfldI8" priority="100" base="Stfld" />
     <opcode name="StfldI8_L" base="Stfld" />
     <opcode name="StfldI8Unaligned" base="Stfld" />
     <tplopcode name="StfldAny">
@@ -1024,7 +1030,7 @@
         <param name="offset" arg="field_offset" arg_kind="field_offset" />
         <param name="size" arg="field_size" arg_kind="field_offset" />
     </tplopcode>
-    <opcode name="StfldAny" base="StfldAny" />
+    <opcode name="StfldAny" priority="1000" base="StfldAny" />
     <opcode name="StfldAny_L" base="StfldAny" />
     <tplopcode name="Ldsfld">
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -1035,13 +1041,13 @@
     <opcode name="LdsfldI2" base="Ldsfld" />
     <opcode name="LdsfldU2" base="Ldsfld" />
     <opcode name="LdsfldI4" base="Ldsfld" />
-    <opcode name="LdsfldI8" base="Ldsfld" />
+    <opcode name="LdsfldI8" priority="100" base="Ldsfld" />
     <tplopcode name="LdsfldAny">
         <param name="field_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="size" arg="field_size" arg_kind="field_offset" />
         <param name="dst" arg="dst" arg_kind="stack" />
     </tplopcode>
-    <opcode name="LdsfldAny" base="LdsfldAny" />
+    <opcode name="LdsfldAny" priority="1000" base="LdsfldAny" />
     <tplopcode name="Ldsflda">
         <param name="field_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="dst" arg="dst" arg_kind="stack" />
@@ -1059,38 +1065,38 @@
     <opcode name="StsfldI1" base="Stsfld" />
     <opcode name="StsfldI2" base="Stsfld" />
     <opcode name="StsfldI4" base="Stsfld" />
-    <opcode name="StsfldI8" base="Stsfld" />
+    <opcode name="StsfldI8" priority="1000" base="Stsfld" />
     <tplopcode name="StsfldAny">
         <param name="field_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="size" arg="field_size" arg_kind="field_offset" />
         <param name="value" arg="arg1" arg_kind="stack" />
     </tplopcode>
-    <opcode name="StsfldAny" base="StsfldAny" />
+    <opcode name="StsfldAny" priority="1000" base="StsfldAny" />
     <tplopcode name="RetVoid" />
-    <opcode name="RetVoid" base="RetVoid" />
+    <opcode name="RetVoid" priority="100" base="RetVoid" />
     <tplopcode name="Ret">
         <param name="src" arg="src" arg_kind="stack" />
     </tplopcode>
-    <opcode name="RetI4" base="Ret" variant="i4" />
-    <opcode name="RetI8" base="Ret" variant="i8" />
-    <opcode name="RetAny" base="Ret" variant="any" size_param="1" />
+    <opcode name="RetI4" priority="100" base="Ret" variant="i4" />
+    <opcode name="RetI8" priority="100" base="Ret" variant="i8" />
+    <opcode name="RetAny" priority="1000" base="Ret" variant="any" size_param="1" />
     <tplopcode name="RetNop" />
-    <opcode name="RetNop" base="RetNop" />
+    <opcode name="RetNop" priority="1000" base="RetNop" />
     <tplopcode name="CallInterp">
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="frame_base" arg="frame_base" arg_kind="stack_const" />
     </tplopcode>
-    <opcode name="CallInterp" base="CallInterp" />
+    <opcode name="CallInterp" priority="0" base="CallInterp" />
     <tplopcode name="CallVirtInterp">
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="frame_base" arg="frame_base" arg_kind="stack_const" />
     </tplopcode>
-    <opcode name="CallVirtInterp" base="CallVirtInterp" />
+    <opcode name="CallVirtInterp" priority="100" base="CallVirtInterp" />
     <tplopcode name="CallInternalCall">
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="frame_base" arg="frame_base" arg_kind="stack_const" />
     </tplopcode>
-    <opcode name="CallInternalCall" base="CallInternalCall" />
+    <opcode name="CallInternalCall" priority="1000" base="CallInternalCall" />
     <tplopcode name="CallPInvoke">
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="frame_base" arg="frame_base" arg_kind="stack_const" />
@@ -1099,7 +1105,7 @@
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="frame_base" arg="frame_base" arg_kind="stack_const" />
     </tplopcode>
-    <opcode name="CallIntrinsic" base="CallIntrinsic" />
+    <opcode name="CallIntrinsic" priority="100" base="CallIntrinsic" />
     <opcode name="CallPInvoke" base="CallPInvoke" />
     <tplopcode name="CallAot">
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
@@ -1134,8 +1140,8 @@
         <param name="frame_base" arg="frame_base" arg_kind="stack_const" />
         <param name="total_params_stack_object_size" arg="total_params_stack_object_size" arg_kind="const" />
     </tplopcode>
-    <opcode name="NewObjInterp" base="NewObjInterp" />
-    <opcode name="NewValueTypeInterp" base="NewObjInterp" />
+    <opcode name="NewObjInterp" priority="100" base="NewObjInterp" />
+    <opcode name="NewValueTypeInterp" priority="1000" base="NewObjInterp" />
     <tplopcode name="NewObjInternalCall">
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="invoker_idx" arg="invoker_idx" arg_kind="invoker_idx" />
@@ -1147,7 +1153,7 @@
         <param name="invoker_idx" arg="invoker_idx" arg_kind="invoker_idx" />
         <param name="frame_base" arg="frame_base" arg_kind="stack_const" />
     </tplopcode>
-    <opcode name="NewObjIntrinsic" base="NewObjIntrinsic" />
+    <opcode name="NewObjIntrinsic" priority="1000" base="NewObjIntrinsic" />
     <tplopcode name="NewObjAot">
         <param name="method_idx" arg="resolved_data_index" arg_kind="resolved_data" />
         <param name="frame_base" arg="frame_base" arg_kind="stack_const" />
@@ -1158,7 +1164,7 @@
     <tplopcode name="Throw">
         <param name="ex" arg="src" arg_kind="stack" />
     </tplopcode>
-    <opcode name="Throw" base="Throw" />
+    <opcode name="Throw" priority="100" base="Throw" />
     <tplopcode name="Rethrow">
 
 
@@ -1169,7 +1175,7 @@
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
         <param name="finally_clauses_count" type="u8" arg="finally_clauses_count" arg_kind="const" />
     </tplopcode>
-    <opcode name="LeaveTryWithFinally" base="LeaveTryWithFinally" />
+    <opcode name="LeaveTryWithFinally" priority="1000" base="LeaveTryWithFinally" />
     <tplopcode name="LeaveCatchWithFinally">
         <param name="first_finally_clause_index" arg="first_finally_clause_index" arg_kind="exception_clause_index" />
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
@@ -1179,13 +1185,13 @@
     <tplopcode name="LeaveCatchWithoutFinally">
         <param name="target_offset" arg="branch_target_offset" arg_kind="target" />
     </tplopcode>
-    <opcode name="LeaveCatchWithoutFinally" base="LeaveCatchWithoutFinally" />
+    <opcode name="LeaveCatchWithoutFinally" priority="1000" base="LeaveCatchWithoutFinally" />
     <tplopcode name="EndFilter">
         <param name="cond" arg="src" arg_kind="stack" />
     </tplopcode>
     <opcode name="EndFilter" base="EndFilter" />
     <tplopcode name="EndFinally" />
-    <opcode name="EndFinally" base="EndFinally" />
+    <opcode name="EndFinally" priority="1000" base="EndFinally" />
     <tplopcode name="EndFault" />
     <opcode name="EndFault" base="EndFault" />
     <opcode name="GetEnumLongHashCode">

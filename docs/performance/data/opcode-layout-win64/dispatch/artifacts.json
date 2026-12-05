@@ -1,0 +1,34 @@
+{
+  "clang-before": {
+    "bytes": 826368,
+    "sha256": "85783a3c3ea9d34fb62c599a6f76cf64f240b2bb708eacd28b3b0a86cadccef2"
+  },
+  "clang-sorted": {
+    "bytes": 824832,
+    "sha256": "a12590a7d7e0d963a34c74c6c1a519b5e975b6bc4f7682c5d85416556581ba5a"
+  },
+  "clang": {
+    "bytes": 830976,
+    "sha256": "59e100798c94c1f6479192b7255d5aed3d3099281ca42b964a2bae95e785aad7"
+  },
+  "msvc-before": {
+    "bytes": 870400,
+    "sha256": "6dd0e21cd1cba61b430f73406a23659e6d8dfb8771a18ef56f5ffbb6914be2cb"
+  },
+  "msvc-sorted": {
+    "bytes": 869376,
+    "sha256": "ec1500b34d269aec6d1f0eac8830c229fa032b642282b96587bfc75453ec69bb"
+  },
+  "msvc": {
+    "bytes": 869376,
+    "sha256": "f3b0e1caaab074f2c53b940c48798d3cd6886e5cd969f1bb947ef6f66092f32d"
+  },
+  "clang-table": {
+    "bytes": 824320,
+    "sha256": "da91e51e0faf456d7e48088f81baf69699903a761dc89497963d1b566e82c4a9"
+  },
+  "AotBaseline.dll": {
+    "bytes": 9728,
+    "sha256": "586a76d1bbfe32c00a81ad84538be300a7db2d9aa2229beb56f4c4d1258ebf5c"
+  }
+}
