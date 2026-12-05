@@ -43,9 +43,25 @@ void register_all_gc_roots()
     metadata::register_modules_gc_roots();
 }
 
+void service_safepoint()
+{
+    if (!context.owns)
+    {
+        if (context.heap && execution.requested() && (++context.ticks & 255) == 0)
+            execution.share(*context.heap);
+        return;
+    }
+    if (collection_due)
+        collect_at_safepoint();
+    if (execution.requested() && (++context.ticks & 63) == 0)
+    {
+        NativeScope yield;
+    }
+}
+
 void collect_at_safepoint()
 {
-    collection_due = false;
+    schedule_collection(false);
     if (s_mode == gc::GCMode::ENABLED && Runtime::get_state() == Runtime::State::Running)
         gc::GarbageCollector::maybe_collect();
 }

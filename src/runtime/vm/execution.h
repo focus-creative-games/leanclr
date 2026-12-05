@@ -32,6 +32,10 @@ struct RtThread;
 struct ObjectInvokeScope;
 struct RtException;
 
+// Counts queued VM tickets, contested graph locks and one pending GC.
+// One relaxed load suffices on uncontended loop backedges.
+inline std::atomic<unsigned> pending_requests{0};
+
 // Closed heap kernels expose every possible receiver at entry. Claims
 // live on the caller stack and are never acquired piecemeal.
 struct HeapClaim
@@ -61,7 +65,12 @@ struct HeapClaim
         if (target == stripe)
             return;
         release_object();
-        target->lock();
+        if (!target->try_lock())
+        {
+            pending_requests.fetch_add(1, std::memory_order_relaxed);
+            target->lock();
+            pending_requests.fetch_sub(1, std::memory_order_relaxed);
+        }
         stripe = target;
     }
 
@@ -112,7 +121,7 @@ class Execution
     std::mutex mutex;
     std::condition_variable changed;
     uint64_t next = 0, serving = 0;
-    std::atomic<unsigned> waiting{0};
+
     HeapClaim* active = nullptr;
 
     void drop(HeapClaim* claim)
@@ -143,9 +152,9 @@ class Execution
             context.heap = nullptr;
         }
         auto ticket = next++;
-        waiting.fetch_add(1, std::memory_order_relaxed);
+        pending_requests.fetch_add(1, std::memory_order_relaxed);
         changed.wait(l, [&] { return ticket == serving && !active; });
-        waiting.fetch_sub(1, std::memory_order_relaxed);
+        pending_requests.fetch_sub(1, std::memory_order_relaxed);
         context.owns = true;
     }
 
@@ -172,9 +181,9 @@ class Execution
         else
             drop(&claim);
         auto ticket = next++;
-        waiting.fetch_add(1, std::memory_order_relaxed);
+        pending_requests.fetch_add(1, std::memory_order_relaxed);
         changed.wait(l, [&] { return serving == ticket && available(claim); });
-        waiting.fetch_sub(1, std::memory_order_relaxed);
+        pending_requests.fetch_sub(1, std::memory_order_relaxed);
         context.heap = &claim;
         claim.next = active;
         active = &claim;
@@ -184,7 +193,7 @@ class Execution
 
     bool requested() const
     {
-        return waiting.load(std::memory_order_relaxed) != 0;
+        return pending_requests.load(std::memory_order_relaxed) != 0;
     }
 };
 
@@ -266,20 +275,23 @@ class CallbackScope
 inline bool collection_due = false;
 void collect_at_safepoint();
 
+inline void schedule_collection(bool due)
+{
+    if (collection_due == due)
+        return;
+    collection_due = due;
+    if (due)
+        pending_requests.fetch_add(1, std::memory_order_relaxed);
+    else
+        pending_requests.fetch_sub(1, std::memory_order_relaxed);
+}
+
+void service_safepoint();
+
 inline void poll()
 {
-    if (!context.owns)
-    {
-        if (context.heap && execution.requested() && (++context.ticks & 255) == 0)
-            execution.share(*context.heap);
-        return;
-    }
-    if (collection_due)
-        collect_at_safepoint();
-    if (execution.requested() && (++context.ticks & 63) == 0)
-    {
-        NativeScope yield;
-    }
+    if (execution.requested())
+        service_safepoint();
 }
 
 inline int32_t branch_offset(int32_t offset)
