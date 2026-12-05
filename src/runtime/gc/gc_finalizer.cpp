@@ -11,6 +11,7 @@
 #include "vm/class.h"
 #include "vm/method.h"
 #include "vm/runtime.h"
+#include "interp/interp_defs.h"
 
 namespace leanclr
 {
@@ -130,7 +131,11 @@ void GcFinalizer::run_pending_finalizers()
         assert(vm::Class::has_finalizer(obj->klass));
 
         const metadata::RtMethodInfo* finalizer = vm::Class::get_finalizer(obj->klass);
-        auto ret = vm::Runtime::invoke_object_arguments_with_run_cctor(finalizer, obj, nullptr, 0);
+        // Class::get_finalizer already selected the implementation on this
+        // object's vtable. Do not dispatch the inherited override again.
+        interp::RtStackObject receiver{};
+        receiver.obj = obj;
+        auto ret = vm::Runtime::invoke_stackobject_arguments_without_run_cctor(finalizer, &receiver, nullptr);
         if (ret.is_err())
         {
             host::Services::logf(host::LogLevel::Error, "Failed to invoke finalizer, klass: %s.%s\n", obj->klass->namespaze, obj->klass->name);
