@@ -19,7 +19,17 @@ public static class HotspotFixtures
     {
         return HeapKernel(new Leaf { Value = 1 }, new int[32], count);
     }
-    public class Link { public Link Next; public int[] Values; }
+    public class Link
+    {
+        public Link Next;
+        public int[] Values;
+        public double Sum;
+        public double Accumulate(double[] a)
+        {
+            for (int i = 0; i < a.Length; ++i) Sum = Sum + a[i];
+            return Sum;
+        }
+    }
     public static int Walk(Link root, int slot, int count)
     {
         for (int i = 0; i < count; ++i)
@@ -29,15 +39,21 @@ public static class HotspotFixtures
         }
         return root.Next.Values[slot];
     }
+    public static int WalkInterpreted(Link root, int slot, int count)
+    {
+        for (int i = 0; i < count; ++i) root.Next.Values[slot] = i;
+        return root.Next.Values[slot];
+    }
     static Link common;
     static void OtherWalker()
     {
-        if (Walk(new Link { Next = common }, 1, 20000) != 19999) throw new Exception();
+        if (WalkInterpreted(new Link { Next = common }, 1, 20000) != 19999) throw new Exception();
         GC.Collect();
     }
     public static void Graph()
     {
         common = new Link { Values = new int[2] };
+        if (common.Accumulate(new double[] { 1.25, 3.5 }) != 4.75) throw new Exception();
         var worker = new System.Threading.Thread(OtherWalker);
         worker.Start();
         if (Walk(new Link { Next = common }, 0, 20000) != 19999 ||

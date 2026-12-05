@@ -24,11 +24,12 @@ namespace LeanAOT.ToCpp
         private bool IsIsolatedLoop()
         {
             var m = _method.MethodDef;
-            if (_globalConfig.EnableProfileInstrumentation || !m.IsStatic || m.Body.HasExceptionHandlers ||
-                m.ReturnType.ElementType != ElementType.I4 ||
-                m.Parameters.Any(p => p.Type.ElementType is not (ElementType.I4 or ElementType.Class or ElementType.SZArray)) ||
-                m.Body.Variables.Any(v => v.Type.ElementType is not (ElementType.I4 or ElementType.Class or ElementType.SZArray))) return false;
-            bool heap = m.Parameters.Any(p => p.Type.ElementType != ElementType.I4);
+            if (_globalConfig.EnableProfileInstrumentation || (!m.IsStatic && m.DeclaringType.IsValueType) || m.Body.HasExceptionHandlers ||
+                m.ReturnType.ElementType is not (ElementType.I4 or ElementType.I8 or ElementType.R4 or ElementType.R8 or ElementType.Void) ||
+                m.Parameters.Any(p => p.Type.ElementType is not (ElementType.I4 or ElementType.I8 or ElementType.R4 or ElementType.R8 or ElementType.Class or ElementType.SZArray)) ||
+                m.Body.Variables.Any(v => v.Type.ElementType is not (ElementType.I4 or ElementType.I8 or ElementType.R4 or ElementType.R8 or ElementType.Class or ElementType.SZArray))) return false;
+            bool heap = m.Parameters.Any(p => NeedsRootType(p.Type));
+            if (!heap && m.ReturnType.ElementType != ElementType.I4) return false;
             if (heap && (_method.IsGeneric || m.Parameters.Count > 8)) return false;
             bool loop = false;
             foreach (var inst in m.Body.Instructions)
@@ -39,13 +40,13 @@ namespace LeanAOT.ToCpp
                 else if (heap && b is 0x7b or 0x7d)
                 {
                     var field = _metadataService.GetFieldDetail((IField)inst.Operand).FieldBase;
-                    if (field.IsStatic || field.FieldType.ElementType is not (ElementType.I4 or ElementType.Class or ElementType.SZArray)) return false;
-                    _heapGraph |= field.FieldType.ElementType != ElementType.I4;
+                    if (field.IsStatic || field.FieldType.ElementType is not (ElementType.I4 or ElementType.I8 or ElementType.R4 or ElementType.R8 or ElementType.Class or ElementType.SZArray)) return false;
+                    _heapGraph |= NeedsRootType(field.FieldType);
                     _heapWriter |= b == 0x7d;
                 }
                 else if (heap && b == 0x9a) _heapGraph = true;
-                else if (heap && b is 0x14 or 0x94 or 0x9e or 0x8e or 0x69)
-                    _heapWriter |= b == 0x9e;
+                else if (heap && b is 0x14 or 0x94 or 0x96 or 0x98 or 0x99 or (>= 0x9e and <= 0xa1) or 0x8e or (>= 0x69 and <= 0x6c) or (>= 0x21 and <= 0x23))
+                    _heapWriter |= b is >= 0x9e and <= 0xa1;
                 else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 ||
                     (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
                     (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) ||

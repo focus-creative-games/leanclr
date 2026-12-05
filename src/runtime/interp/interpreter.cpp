@@ -54,22 +54,32 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
         bool writer = false, graph = false;
         auto eligible = [&]
         {
-            auto scalar = [](const metadata::RtTypeSig* t) { return !t->is_by_ref() && t->ele_type == metadata::RtElementType::I4; };
+            auto scalar = [](const metadata::RtTypeSig* t)
+            {
+                using E = metadata::RtElementType;
+                return !t->is_by_ref() && (t->ele_type == E::I4 || t->ele_type == E::I8 || t->ele_type == E::R4 || t->ele_type == E::R8);
+            };
 #if LEANCLR_PGO_PROFILE
             return false;
 #endif
-            if (profile::Profile::is_enabled() || info->exception_clause_count || info->max_stack_object_size > 64 || !vm::Method::is_static(method) ||
-                !scalar(method->return_type))
+            if (profile::Profile::is_enabled() || info->exception_clause_count || info->max_stack_object_size > 64 || method->generic_method ||
+                method->generic_container || (!scalar(method->return_type) && method->return_type->ele_type != metadata::RtElementType::Void))
                 return false;
+            const unsigned receiver = vm::Method::is_static(method) ? 0 : 1;
+            if (receiver && vm::Class::is_value_type(method->parent))
+                return false;
+            mask = static_cast<uint8_t>(receiver);
             for (unsigned i = 0; i < method->parameter_count; ++i)
             {
                 const auto* t = method->parameters[i];
                 if (scalar(t))
                     continue;
-                if (i >= 8 || t->is_by_ref() || (t->ele_type != metadata::RtElementType::Class && t->ele_type != metadata::RtElementType::SZArray))
+                if (i + receiver >= 8 || t->is_by_ref() || (t->ele_type != metadata::RtElementType::Class && t->ele_type != metadata::RtElementType::SZArray))
                     return false;
-                mask |= uint8_t(1u << i);
+                mask |= uint8_t(1u << (i + receiver));
             }
+            if (!mask && method->return_type->ele_type != metadata::RtElementType::I4)
+                return false;
             auto* pc = methodBody.code;
             auto* end = pc + methodBody.code_size;
             bool loop = false;
@@ -102,8 +112,9 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
                 }
                 else if (mask && b == 0x9a)
                     graph = true;
-                else if (mask && (b == 0x14 || b == 0x94 || b == 0x9e || b == 0x8e || b == 0x69))
-                    writer |= b == 0x9e;
+                else if (mask && (b == 0x14 || b == 0x94 || b == 0x96 || b == 0x98 || b == 0x99 || (b >= 0x9e && b <= 0xa1) || b == 0x8e ||
+                                  (b >= 0x69 && b <= 0x6c) || (b >= 0x21 && b <= 0x23)))
+                    writer |= b >= 0x9e && b <= 0xa1;
                 else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
                            (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) || (b == 0xfe && pc[1] >= 1 && pc[1] <= 5)))
                     return false;

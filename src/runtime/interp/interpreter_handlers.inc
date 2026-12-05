@@ -1875,6 +1875,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdelemI8)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -1911,6 +1913,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdelemR4)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -1929,6 +1933,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdelemR8)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2070,6 +2076,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StelemI8)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2106,6 +2114,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StelemR4)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2124,6 +2134,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StelemR8)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
