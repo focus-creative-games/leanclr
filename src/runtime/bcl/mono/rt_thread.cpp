@@ -310,7 +310,6 @@ static bool spawn_worker(void* launch)
 static unsigned pool_size, running, pending;
 static const metadata::RtMethodInfo* dispatch;
 static std::condition_variable_any pool_changed;
-static bool stopping;
 
 int pool_busy()
 {
@@ -343,11 +342,13 @@ static void pool_worker(void*)
     Thread::set_state(thread->internal_thread, RtThreadState::Background);
     while (true)
     {
-        if (!pool_changed.wait_for(execution, std::chrono::seconds(30), [] { return stopping || (pending && running < unsigned(pool_limit)); }) || stopping)
+        if (!pool_changed.wait_for(execution, std::chrono::seconds(30), [] { return services_stopping || (pending && running < unsigned(pool_limit)); }) ||
+            services_stopping)
             break;
         --pending;
         ++running;
-        if (Runtime::invoke_object_arguments_with_run_cctor(dispatch, nullptr, nullptr, 0).is_err())
+        interp::RtStackObject result{};
+        if (Runtime::invoke_stackobject_arguments_with_run_cctor(dispatch, nullptr, &result).is_err())
             unhandled_worker_exception();
         --running;
         stopped.notify_all();
@@ -357,9 +358,22 @@ static void pool_worker(void*)
     Thread::detach(thread);
 }
 
+void resize_pool(int limit)
+{
+    pool_limit = limit;
+    while (pool_size < unsigned(limit) && pool_size < running + pending)
+    {
+        if (!spawn_worker<pool_worker>(nullptr))
+            break;
+        ++pool_size;
+    }
+    if (pending)
+        pool_changed.notify_all();
+}
+
 bool request_pool_worker()
 {
-    if (stopping)
+    if (services_stopping)
         return false;
     if (!dispatch)
     {
@@ -390,8 +404,8 @@ bool stop_services()
         return false;
     if (workers != unsigned(timer_scheduler != nullptr) || attached.size() != 1 + pool_size + workers)
         return false;
-    stopping = true;
-    timer_exit = true;
+    services_stopping = true;
+
     if (timer_scheduler)
         wake_event_waiters();
     pool_changed.notify_all();
@@ -463,7 +477,7 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
             invoke = Class::get_method_for_name(callback->klass, "Invoke", 1, false);
         if (!invoke || Runtime::invoke_object_arguments_with_run_cctor(invoke, callback, &launch->argument, count).is_err())
         {
-            if (thread != timer_scheduler || !timer_exit)
+            if (thread != timer_scheduler || !services_stopping)
                 unhandled_worker_exception();
         }
         if (thread == timer_scheduler)

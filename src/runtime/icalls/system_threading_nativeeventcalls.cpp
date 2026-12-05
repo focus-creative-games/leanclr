@@ -98,7 +98,7 @@ RtResult<int32_t> SystemThreadingNativeEventCalls::wait_events(intptr_t* handles
     int result = 258;
     auto ready = [&]
     {
-        if (scheduler && vm::timer_exit)
+        if (scheduler && vm::services_stopping)
             return true;
         int first = -1;
         bool complete = true;
@@ -137,7 +137,7 @@ RtResult<int32_t> SystemThreadingNativeEventCalls::wait_events(intptr_t* handles
     if (scheduler)
     {
         vm::timer_wait = false;
-        if (vm::timer_exit)
+        if (vm::services_stopping)
             RET_ERR(RtErr::NotSupported);
     }
     if (result < 0)

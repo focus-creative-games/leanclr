@@ -41,7 +41,7 @@ RtResult<bool> SystemThreadingThreadPool::set_max_threads_native(int32_t worker_
     if (worker_threads < g_min_worker || completion_port_threads < g_min_completion_port || worker_threads < vm::pool_busy() || worker_threads > 32767 ||
         completion_port_threads > 32767)
         RET_OK(false);
-    g_max_worker = worker_threads;
+    vm::resize_pool(worker_threads);
     g_max_completion_port = completion_port_threads;
     RET_OK(true);
 }

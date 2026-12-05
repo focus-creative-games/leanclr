@@ -55,7 +55,7 @@ extern "C"
         if (vm::context.thread)
             return vm::context.owns;
         vm::execution.lock();
-        if (vm::Runtime::get_state() != vm::Runtime::State::Running)
+        if (vm::services_stopping || vm::Runtime::get_state() != vm::Runtime::State::Running)
         {
             vm::execution.unlock();
             return false;
