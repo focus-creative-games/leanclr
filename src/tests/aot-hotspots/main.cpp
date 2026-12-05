@@ -738,6 +738,112 @@ int main(int argc, char** argv)
     drain();
     invoke_finalizer_case("VerifyFinalizerReleased");
 
+    if (const char* duration = std::getenv("LEANCLR_SOAK_SECONDS"))
+    {
+        using Clock = std::chrono::steady_clock;
+        char* last = nullptr;
+        const auto seconds = std::strtol(duration, &last, 10);
+        require(*duration && !*last && seconds > 0 && seconds <= 7 * 86400, "invalid soak duration");
+        const char* mode = std::getenv("LEANCLR_SOAK_GC");
+        require(mode && (std::strcmp(mode, "full") == 0 || std::strcmp(mode, "incremental") == 0), "invalid soak GC");
+        const bool incremental = std::strcmp(mode, "incremental") == 0;
+        vm::GC::set_mode(gc::GCMode::MANUAL);
+        auto start = Clock::now();
+        auto deadline = start + std::chrono::seconds(seconds);
+        auto checkpoint = start;
+        uint64_t cycles = 0;
+        auto seed = uint32_t{0x4fa91f27};
+        auto named = [&](const char* name) { run_gc_case(method_for(name)); };
+        auto* graph = method_for("Graph");
+        auto* prepare = method_for("PrepareSlices");
+        auto* check_weak = method_for("CheckWeak");
+        auto* snapshot = method_for("SnapshotCommit");
+        auto* verify = method_for("VerifySlices");
+        int64_t warm_heap = 0;
+        int64_t warm_rss = 0;
+        const auto fallback_start = Heap::incremental_fallbacks();
+        for (;;)
+        {
+            run_gc_case(graph);
+            run_gc_case(prepare);
+            auto array = vm::Runtime::invoke_with_run_cctor(method_for("NativeGcTarget"), nullptr, nullptr);
+            require(array.is_ok(), "soak array");
+            auto* handle = leanclr_retain_object(array.unwrap());
+            require(handle != nullptr, "soak root");
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            bool copied = false;
+            auto update = [&]
+            {
+                run_gc_case(mutate);
+                auto leaf = vm::Runtime::invoke_with_run_cctor(native_value, nullptr, nullptr);
+                require(leaf.is_ok(), "soak native mutation");
+                auto* array = static_cast<vm::RtArray*>(leanclr_handle_target(handle));
+                vm::Array::get_array_data_start_as<vm::RtObject*>(array)[123] = leaf.unwrap();
+            };
+            for (unsigned i = 0; i < 3; ++i)
+                update();
+            if (incremental)
+            {
+                require(leanclr_gc_begin(0), "start soak cycle");
+                for (unsigned slice = 0; Heap::incremental_active(); ++slice)
+                {
+                    require(slice < 4096, "soak GC convergence");
+                    const auto state = leanclr_gc_step(100000, 256 + seed % 2048);
+                    require(state >= 0 && state != 3, "unexpected soak fallback");
+                    if (!copied && state == 2)
+                    {
+                        run_gc_case(snapshot);
+                        copied = true;
+                    }
+                    if (state)
+                        update();
+                }
+                require(copied, "incremental cycle must commit");
+            }
+            else
+            {
+                run_gc_case(snapshot);
+                Heap::collect();
+            }
+            run_gc_case(verify);
+            leanclr_release_handle(handle);
+            ++cycles;
+            const auto now = Clock::now();
+            if (cycles == 1 || now >= checkpoint || now >= deadline)
+            {
+                // Network and thread-pool workloads run at each checkpoint.
+                named("Services");
+#ifndef __EMSCRIPTEN__
+                named("SocketProbe");
+                named("DatagramProbe");
+                named("HttpProbe");
+#endif
+                Heap::collect();
+                Heap::collect();
+                run_gc_case(check_weak);
+                const auto used = Heap::get_used_size();
+                int64_t rss = 0;
+                host::Services::query_integer(host::IntegerQuery::WorkingSet, &rss);
+                const auto elapsed = std::chrono::duration<double>(now - start).count();
+                if (!warm_heap || elapsed < 30)
+                {
+                    warm_heap = std::max(warm_heap, used);
+                    warm_rss = std::max(warm_rss, rss);
+                }
+                require(used <= warm_heap + 4 * 1024 * 1024, "soak managed heap growth");
+                require(!rss || rss <= warm_rss + 64 * 1024 * 1024, "soak process memory growth");
+                require(vm::workers == unsigned(vm::timer_scheduler != nullptr), "soak leaked managed worker");
+                std::printf("SOAK %s elapsed %.3f cycles %llu heap %lld rss %lld fallbacks %llu\n", mode, elapsed, static_cast<unsigned long long>(cycles),
+                            static_cast<long long>(used), static_cast<long long>(rss),
+                            static_cast<unsigned long long>(Heap::incremental_fallbacks() - fallback_start));
+                checkpoint = now + std::chrono::seconds(10);
+            }
+            if (now >= deadline)
+                break;
+        }
+    }
     if (const char* mode = std::getenv("LEANCLR_GC_BENCH"))
     {
         using Clock = std::chrono::steady_clock;
