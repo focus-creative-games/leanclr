@@ -118,6 +118,23 @@ public static class HotspotFixtures
             }
         }
     }
+    public static void DatagramProbe()
+    {
+        using (var sender=new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Dgram,System.Net.Sockets.ProtocolType.Udp))
+        using (var receiver=new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Dgram,System.Net.Sockets.ProtocolType.Udp))
+        {
+            sender.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback,0));
+            receiver.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback,0));
+            receiver.ReceiveTimeout=5000;
+            if(sender.SendTo(new byte[]{19,42},receiver.LocalEndPoint)!=2) throw new Exception("UDP send");
+            System.Net.EndPoint origin=new System.Net.IPEndPoint(System.Net.IPAddress.Any,0);
+            byte[] bytes=new byte[2];
+            if(receiver.ReceiveFrom(bytes,ref origin)!=2 || bytes[0]!=19 || bytes[1]!=42 || !sender.LocalEndPoint.Equals(origin))
+                throw new Exception("UDP payload or source");
+        }
+    }
     public static void HttpProbe()
     {
         using (var listener=new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
@@ -665,7 +682,7 @@ public static class HotspotFixtures
 
     public static int Main(string[] args) {
         if(args.Length==1 && args[0]=="services"){
-            Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); CryptoProbe(); HttpProbe();
+            Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe();
             Console.WriteLine("Mono service contracts passed");
             return 0;
         }

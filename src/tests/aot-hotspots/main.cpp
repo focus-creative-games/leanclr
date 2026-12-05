@@ -462,6 +462,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("CompressionProbe");
     invoke_finalizer_case("NetworkProbe");
     invoke_finalizer_case("SocketProbe");
+    invoke_finalizer_case("DatagramProbe");
     invoke_finalizer_case("CryptoProbe");
     invoke_finalizer_case("HttpProbe");
 #endif

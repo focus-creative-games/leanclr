@@ -191,12 +191,12 @@ static bool unpack(vm::RtObject* object, sockaddr_storage& address, Length& leng
     return true;
 }
 
-static RtResult<vm::RtObject*> pack(const metadata::RtMethodInfo* method, const sockaddr_storage& address)
+static RtResult<vm::RtObject*> pack(const metadata::RtClass* klass, const sockaddr_storage& address)
 {
     const int32_t family = runtime_family(address.ss_family);
     if (!family)
         RET_ERR(RtErr::NotSupported);
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, vm::Class::get_class_from_typesig(method->return_type));
+
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, result, LEANCLR_NEWOBJ_INTERNAL(klass, "SocketAddress"));
     int32_t size = family == 2 ? 16 : 28;
     const auto* ctor = vm::Class::get_method_for_name(klass, ".ctor", 2, false);
@@ -338,7 +338,10 @@ static RtResultVoid socket_call(metadata::RtManagedMethodPointer, const metadata
             status = op == Op::Local ? getsockname(s, p, &n) : getpeername(s, p, &n);
             ret->obj = nullptr;
             if (!status)
-                UNWRAP_OR_RET_ERR_ON_FAIL(ret->obj, pack(method, addr));
+            {
+                DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, vm::Class::get_class_from_typesig(method->return_type));
+                UNWRAP_OR_RET_ERR_ON_FAIL(ret->obj, pack(klass, addr));
+            }
         }
         else if constexpr (op == Op::Send || op == Op::Receive)
         {
@@ -785,9 +788,54 @@ static RtResultVoid win32_error_message(metadata::RtManagedMethodPointer, const 
     RET_VOID_OK();
 }
 #endif
+template <bool Receiving>
+static RtResultVoid datagram(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto handle = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
+    char* data = static_cast<char*>(args[1].ptr);
+    int count = args[2].i32, flags = args[3].i32;
+    auto** result = Receiving ? EvalStackOp::get_param<vm::RtObject**>(args, 4) : nullptr;
+    auto* endpoint = Receiving ? *result : args[4].obj;
+    auto* err = EvalStackOp::get_param<int32_t*>(args, 5);
+    sockaddr_storage address{};
+    Length size = sizeof(address);
+    if (count < 0 || (!data && count) || (flags & ~7) || !endpoint || (!Receiving && !unpack(endpoint, address, size)))
+    {
+        *err = 10022;
+        ret->i32 = 0;
+        RET_VOID_OK();
+    }
+    int status, failure = 0;
+    {
+        vm::NativeScope release;
+        if constexpr (Receiving)
+            status = static_cast<int>(recvfrom(handle, data, count, flags, reinterpret_cast<sockaddr*>(&address), &size));
+        else
+            status = static_cast<int>(sendto(handle, data, count, flags, reinterpret_cast<const sockaddr*>(&address), size));
+        if (status < 0)
+            failure = error();
+    }
+    *err = failure;
+    if constexpr (Receiving)
+        if (!failure)
+            UNWRAP_OR_RET_ERR_ON_FAIL(*result, pack(endpoint->klass, address));
+    ret->i32 = status < 0 ? 0 : status;
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
 utils::Span<vm::InternalCallEntry> socket_internal_calls()
 {
     static vm::InternalCallEntry entries[] = {
+        {"System.Net.Sockets.Socket::SendTo_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Net.SocketAddress,System.Int32&"
+         ",System.Boolean)",
+         nullptr, datagram<false>},
+        {"System.Net.Sockets.Socket::ReceiveFrom_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Net.SocketAddress&,System."
+         "Int32&,System.Boolean)",
+         nullptr, datagram<true>},
 #if !LEANCLR_PLATFORM_PORTABLE && LEANCLR_PLATFORM_WIN
         {"System.ComponentModel.Win32Exception::GetErrorMessage(System.Int32)", nullptr, win32_error_message},
 #endif
