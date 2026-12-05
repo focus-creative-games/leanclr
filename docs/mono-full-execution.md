@@ -43,7 +43,7 @@ each arena. The allocator can reuse all free space. Concurrency depends
 on the workload. Locks may collide and pause time has no hard bound.
 
 Thread priority is recorded without changing OS scheduling. Interruption,
-abort, named synchronization primitives and incremental GC are outside
+abort and named synchronization primitives are outside
 the validated subset.
 
 ## Mono platform services (M3)
@@ -82,6 +82,76 @@ Protocol v2 stores version 2 above the low byte of the module protocol
 word. The low three bits select the return ABI. Older versions are
 rejected. Indirect calls use canonical typed entries. Host icalls need a
 matching typed lite entry for direct AOT and an interpreter invoker.
+
+## Incremental mark and sweep (M4)
+
+Full GC remains the default. Incremental collection is opt-in on the same
+non-moving heap. Zero GC does not implement it. No AOT protocol change
+is needed. Hosts can call leanclr_gc_begin once and leanclr_gc_step on
+successive frames. See public/leanclr.h for status codes. Stats report
+cumulative full fallbacks and the current or last cycle's peak page bytes.
+Keep exclusive execution for each call and leave execution between slices
+if other threads need to run. The host must continue stepping or request
+full GC. Disabling GC cancels the cycle. Explicit GC.Collect stays synchronous.
+
+The delayed write barrier records the address and value of each strong
+reference as it is scanned. Dense reference arrays use contiguous snapshots
+and scan at most 128 elements per work item. Before sweep the collector
+enumerates roots again and compares all recorded slots, including nulls.
+If a changed target extends the frontier, marking resumes and validation
+repeats. Stable addresses and exclusive VM execution during validation
+are essential. The journal covers changes by interpreter, generated code,
+reflection, atomic exchange, interior pointers and native bulk stores.
+Foreign writes outside the host execution contract remain invalid.
+
+Marking may retain floating garbage until the next cycle. New allocations
+during marking are traced through roots and edges. After the reachability
+decision, weak handles are cleared before any mutator resumes and new
+allocations are protected through the remaining sweep. Small arenas are
+swept backwards. Large-object candidates are frozen before sweep.
+Ephemerons and finalizer promotion preserve full GC ordering.
+
+Time and work budgets are soft. One object, one array chunk, one arena
+or one large-object release can exceed the budget. Root enumeration,
+pending finalizers, the final journal comparison, ephemeron closure and
+bitmap destruction are indivisible. Final comparison is linear in scanned
+references. Pressure, insufficient journal/frontier storage or eight
+unsuccessful remarks force full GC. The 16 MiB default page budget excludes
+the mark bitmap, fixed cycle state and allocator overhead.
+
+### Reproduction and measurements
+
+Build the default hotspot fixture. Run verbose Release CTest with
+LEANCLR_GC_BENCH=full and then inc in separate processes. Alternate the
+order for seven pairs. Each process warms up then runs 100 cycles on
+131072 retained leaves with 4096 replacements per cycle. The managed
+soft limit is 8 MiB, the allocation threshold 512 KiB. Scheduling is
+manual. Full collects at the end of each cycle. Incremental begins at
+the start and steps after each 32 updates with a 2048-unit budget.
+Throughput includes the workload, GC and measurement overhead. Timings
+exclude acquiring execution. Process peak includes setup and test fixtures.
+
+Windows x64 Release, i5-13600KF, 8980d2df. Medians of seven process
+results. Times in ms, memory in MiB. Cycle P99 takes the longest pause
+of each cycle before calculating the percentile.
+
+| Backend | Mode | Pause P50 | P95 | P99 | Cycle P99 | GC total | Million updates/s | Managed peak | Process peak |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| LeanAOT | Full | 0.4672 | 0.5039 | 0.5493 | 0.5493 | 47.30 | 6.755 | 4.182 | 33.41 |
+| LeanAOT | Incremental | 0.0045 | 0.0114 | 0.0505 | 0.1300 | 67.59 | 5.014 | 4.246 | 38.09 |
+| Interpreter | Full | 0.4519 | 0.4933 | 0.5242 | 0.5242 | 45.84 | 5.077 | 4.182 | 33.25 |
+| Interpreter | Incremental | 0.0044 | 0.0107 | 0.0505 | 0.1339 | 66.51 | 4.012 | 4.247 | 38.00 |
+
+Incremental pages peaked at 1.059 MiB. No timed cycle fell back.
+P99 journal and root recheck cost per cycle was 0.0885/0.0906 ms
+and weak/finalizer closure 0.0014/0.0018 ms for AOT/interpreter.
+
+The separate LEANCLR_THREAD_BENCH=1 test retains 10000 leaves and
+runs three workers. Median P99 request-to-release latency was
+0.311/0.325 ms for full GC and 0.234/0.224 ms per incremental step.
+Acquiring execution accounted for P99 of 0.187/0.200 and
+0.180/0.204 ms respectively. These measurements do not bound
+scheduler latency, finalizer execution or large graph pauses.
 
 ## Verification
 
