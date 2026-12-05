@@ -83,6 +83,44 @@ word. The low three bits select the return ABI. Older versions are
 rejected. Indirect calls use canonical typed entries. Host icalls need a
 matching typed lite entry for direct AOT and an interpreter invoker.
 
+## Mono BCL compatibility (M5)
+
+The compatibility fixture runs the same managed assertions in upstream
+Mono 6.12.0.199 on Linux and in LeanCLR with the target BCL assemblies.
+The local Windows reference is Unity's Mono 6.13.0. The LeanCLR fixture
+exercises both interpreter and generated application code with an
+interpreted BCL.
+
+| API area | Verified contract | Remaining differences |
+|---|---|---|
+| DNS | Local hostname and localhost address resolution | Aliases are empty. Reverse DNS and resolver-specific failures need a wider matrix. |
+| TCP | IPv4 loopback, asynchronous accept and receive, GC during pending I/O, read timeout polling, half-close | IPv6 has native address conversion but no reference round trip. Some socket flags, vectored I/O, cancellation of already blocking syscalls, socket duplication, and general socket options remain open. |
+| UDP | Loopback payload, source endpoint and receive timeout configuration | Multicast, broadcast behavior and IPv6 are unverified. |
+| HTTP | Direct local HTTP with HttpWebRequest and explicit proxy disable | HTTPS, certificate validation, proxy discovery, HTTP authentication, and pooling under load require dedicated tests and bindings. |
+| Cryptography | SHA-256, HMAC-SHA256, AES-128 known answers and nonzero random bytes | Native TLS providers, certificate stores and platform key management are open. |
+| Dynamic code | Mono executes a DynamicMethod. LeanCLR reports NotSupportedException, which can be wrapped during static initialization. | Reflection.Emit, DynamicMethod and dependent libraries that require runtime code generation are unsupported. |
+| External dependencies | Missing native and internal bindings report a managed error on the tested paths. | AppDomain creation and remoting, COM, registry, UI/web browser libraries, external process control and other native dependencies remain incomplete. |
+
+Native networking is enabled for Windows and POSIX native builds. The
+portable host and Wasm profiles require host-specific networking support.
+Hosts must dispose sockets and finish outstanding callbacks before
+shutdown. The IO selector batches readiness checks and releases VM
+execution while blocked. The managed Mono work queue runs completions.
+
+Set LEANCLR_MONO_MACHINE_CONFIG to the target Mono machine.config if the
+application uses System.Configuration, such as for WebRequest prefixes.
+The test fixture supplies a small config for its direct loopback HTTP
+case. No external network, proxy, trust store, or machine-specific
+configuration is needed for this test.
+
+The Windows BCL name inventory at b72985ea reports 1556 unmatched
+internal-call declarations, including 1339 in Mono.WebBrowser.dll,
+119 in mscorlib.dll and 45 in System.dll. The inventory counts names
+in the vendored assemblies. It also includes the facades and can miss
+runtime or interpreter-provided bindings. It therefore serves as a
+review queue and does not measure working APIs. Native imports require
+separate signature, platform and end-to-end checks.
+
 ## Incremental mark and sweep (M4)
 
 Full GC remains the default. Incremental collection is opt-in on the same
