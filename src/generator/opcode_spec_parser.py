@@ -91,9 +91,13 @@ def get_type_size(type_str):
         case _:
             raise NotImplementedError(f"type {type_str!r} is not supported")
 
+DEFAULT_OPCODE_PRIORITY = 10000
+
+
 class LowLevelOpcode:
-    def __init__(self, name, params, variant, addr_mode):
+    def __init__(self, name, params, variant, addr_mode, priority=DEFAULT_OPCODE_PRIORITY):
         self.name = name
+        self.priority = priority
         self.params = params
         self.variant = variant
         self.addr_mode = addr_mode
@@ -148,6 +152,8 @@ def compile_low_level_opcodes(low_level_opcodes):
         raise ValueError("Opcode count exceeds the uint16_t instruction space")
     if len({op.name for op in low_level_opcodes}) != len(low_level_opcodes):
         raise ValueError("Duplicate instruction name")
+    # Stable sorting preserves XML definition order for equal priorities.
+    low_level_opcodes.sort(key=lambda opcode: opcode.priority)
     for code, opcode in enumerate(low_level_opcodes):
         opcode.set_code(code)
         opcode.compile()
@@ -185,7 +191,12 @@ def parse_low_level_opcodes(xml_root):
         param_size_type_str = opcode_elem.get('size_param')
         if param_size_type_str is not None and param_size_type_str == '1':
             params.append(OpcodeParam("size", None, "size", "size"))
-        opcode = LowLevelOpcode(name, params, variant, addr_mode)
+        raw_priority = opcode_elem.get('priority', '').strip()
+        try:
+            priority = int(raw_priority) if raw_priority else DEFAULT_OPCODE_PRIORITY
+        except ValueError as exc:
+            raise ValueError(f"Invalid priority {raw_priority!r} for opcode '{name}'") from exc
+        opcode = LowLevelOpcode(name, params, variant, addr_mode, priority)
         low_level_opcodes.append(opcode)
     return compile_low_level_opcodes(low_level_opcodes)
 

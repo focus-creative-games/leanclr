@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import opcode_spec_parser
 
@@ -108,6 +109,36 @@ def gen_computed_goto_labels_region(opcodes):
                      [f"        &&LABEL_{op.name}," for op in opcodes] + ["    };"])
 
 
+def order_handlers(opcodes, source):
+    """Move whole hand-written cases, including immediately preceding comments."""
+    header, separator, body = source.partition("\n\n")
+    if not separator or not all(line.startswith("//") for line in header.splitlines()):
+        raise ValueError("Expected a handler file header followed by a blank line")
+    blocks = {}
+    pending = []
+    name = None
+    for line in body.splitlines(keepends=True):
+        token = line.strip()
+        begin = re.fullmatch(r"LEANCLR_CASE_BEGIN(?:_LITE)?\((\w+)\)", token)
+        if begin:
+            if name is not None or begin[1] in blocks:
+                raise ValueError(f"Nested or duplicate handler: {begin[1]}")
+            name = begin[1]
+        elif name is None and token and not token.startswith("//"):
+            raise ValueError(f"Unexpected text outside handler: {token}")
+        pending.append(line)
+        if token in ("LEANCLR_CASE_END()", "LEANCLR_CASE_END_LITE()"):
+            blocks[name] = "".join(pending).strip("\n")
+            pending = []
+            name = None
+    if name is not None or "".join(pending).strip():
+        raise ValueError("Unterminated handler or trailing text")
+    mismatch = blocks.keys() ^ {op.name for op in opcodes}
+    if mismatch:
+        raise ValueError(f"Handler/opcode mismatch: {sorted(mismatch)}")
+    return header + separator + "\n\n".join(blocks[op.name] for op in opcodes) + "\n"
+
+
 def generate_includes(opcodes, output_dir):
     definitions = (
         "enum class OpCodeEnum : uint16_t\n{\n"
@@ -147,9 +178,16 @@ def generate_includes(opcodes, output_dir):
 
 
 if __name__ == "__main__":
-    import sys
-    if len(sys.argv) != 3:
-        sys.exit("Usage: gen_low_level_opcodes.py <opcodes.xml> <output_directory>")
-    xml, output_dir = sys.argv[1:]
-    opcodes = opcode_spec_parser.parse_low_level_opcode_file(xml)
-    generate_includes(opcodes, output_dir)
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("xml", type=Path)
+    parser.add_argument("output_dir", type=Path)
+    parser.add_argument("--handlers", type=Path, help="Reorder the hand-written cases in place")
+    args = parser.parse_args()
+    opcodes = opcode_spec_parser.parse_low_level_opcode_file(args.xml)
+    if args.handlers:
+        source = args.handlers.read_text(encoding="utf-8")
+        ordered = order_handlers(opcodes, source)
+        if ordered != source:
+            args.handlers.write_text(ordered, encoding="utf-8", newline="\n")
+    generate_includes(opcodes, args.output_dir)

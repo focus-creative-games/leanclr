@@ -508,7 +508,19 @@ T* get_static_field_address(const metadata::RtFieldInfo* field)
 // Instructions and switch payloads are four-byte aligned; opcodes are always 16 bits.
 #define LEANCLR_READ_OPCODE() (*reinterpret_cast<const uint16_t*>(ip))
 #if LEANCLR_USE_COMPUTED_GOTO_DISPATCHER
+#if defined(__clang__) && defined(_WIN32) && defined(__x86_64__)
+// Clang can fold hundreds of handler tails into the same indirect jump.
+// Give each site a distinct compiler-only input after fetching the next
+// opcode. This keeps the fetch local without a fence or a runtime counter.
+#define LEANCLR_SWITCH()                                      \
+    {                                                         \
+        const size_t next = LEANCLR_READ_OPCODE();            \
+        __asm__ volatile("" : : "r"(next), "i"(__COUNTER__)); \
+        goto* instruction_labels[next];                       \
+    }
+#else
 #define LEANCLR_SWITCH() goto* instruction_labels[LEANCLR_READ_OPCODE()];
+#endif
 #define LEANCLR_CASE_BEGIN(code) \
     LABEL_##code:                \
     {                            \
@@ -516,12 +528,12 @@ T* get_static_field_address(const metadata::RtFieldInfo* field)
 #define LEANCLR_CASE_BEGIN_LITE(code) \
     LABEL_##code:                     \
     {
-#define LEANCLR_CASE_END()                           \
-    ip = reinterpret_cast<const uint8_t*>(ir + 1);   \
-    goto* instruction_labels[LEANCLR_READ_OPCODE()]; \
+#define LEANCLR_CASE_END()                         \
+    ip = reinterpret_cast<const uint8_t*>(ir + 1); \
+    LEANCLR_SWITCH()                               \
     }
-#define LEANCLR_CASE_END_LITE()                      \
-    goto* instruction_labels[LEANCLR_READ_OPCODE()]; \
+#define LEANCLR_CASE_END_LITE() \
+    LEANCLR_SWITCH()            \
     }
 #else
 #define LEANCLR_SWITCH() switch (static_cast<ll::OpCodeEnum>(LEANCLR_READ_OPCODE()))
