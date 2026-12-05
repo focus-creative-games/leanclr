@@ -360,6 +360,9 @@ int main(int argc, char** argv)
     require(vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "ThreadProbe")->invoker_type == metadata::RtInvokerType::Aot,
             "ThreadProbe must be AOT");
 #endif
+    invoke_finalizer_case("PrepareWeak");
+    gc::GarbageCollector::collect();
+    invoke_finalizer_case("CheckWeak");
     invoke_finalizer_case("ThreadProbe");
     const auto* compute = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "Compute");
     int count = 100000;

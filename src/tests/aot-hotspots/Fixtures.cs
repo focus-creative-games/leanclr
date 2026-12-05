@@ -11,6 +11,26 @@ public static class HotspotFixtures
         for (int i = 0; i < count; i++) x = (x ^ (x >> 5)) + (i & 31);
         return x;
     }
+    static ConditionalWeakTable<object, object> table;
+    static object key;
+    static WeakReference dead;
+    public static void PrepareWeak()
+    {
+        table = new ConditionalWeakTable<object, object>();
+        key = new object();
+        var next = new object();
+        table.Add(key, next);
+        table.Add(next, new Leaf { Value = 68 });
+        var cycle = new object();
+        table.Add(cycle, new object[] { cycle });
+        dead = new WeakReference(cycle);
+    }
+    public static void CheckWeak()
+    {
+        object next, value;
+        if (dead.IsAlive || !table.TryGetValue(key, out next) ||
+            !table.TryGetValue(next, out value) || ((Leaf)value).Value != 68) throw new Exception();
+    }
     static int ready;
     public static void ThreadProbe()
     {

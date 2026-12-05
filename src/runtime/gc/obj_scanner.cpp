@@ -8,6 +8,7 @@
 #include "vm/rt_array.h"
 
 #include "vm/execution.h"
+#include "gc/gc_roots.h"
 
 namespace leanclr
 {
@@ -134,6 +135,8 @@ void ObjScanner::scan_normal_object(vm::RtObject* obj)
 
 void ObjScanner::scan_array_object(vm::RtArray* obj)
 {
+    if (GcRoots::is_ephemeron_array(obj))
+        return;
     assert(vm::Class::get_has_references(obj->klass));
     const metadata::RtClass* element_class = obj->klass->element_class;
     if (vm::Class::is_reference_type(element_class))

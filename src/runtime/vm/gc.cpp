@@ -56,7 +56,7 @@ vm::RtObject* GC::get_ephemeron_tombstone()
 
 void GC::register_ephemeron_array(vm::RtObject* arr)
 {
-    (void)arr;
+    gc::GcRoots::register_ephemerons(arr);
 }
 
 int32_t GC::get_collection_count(int32_t generation)

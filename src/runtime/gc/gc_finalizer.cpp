@@ -2,6 +2,10 @@
 #include "gc/gc_finalizer.h"
 
 #include "gc/obj_scanner.h"
+#include "gc/gc_roots.h"
+#include <algorithm>
+#include "vm/execution.h"
+#include "utils/scope_guard.h"
 #include "utils/hashmap.h"
 #include "utils/rt_vector.h"
 #include "vm/class.h"
@@ -82,6 +86,37 @@ void GcFinalizer::run_pending_finalizers()
     utils::Vector<vm::RtObject*> pending(s_freachable);
     s_freachable.clear();
 
+    // Managed finalizers can block, yield or collect recursively.
+    struct Batch
+    {
+        utils::Vector<vm::RtObject*>* items;
+        vm::RtException* saved;
+    };
+
+    static std::vector<Batch*> active;
+    static bool registered = false;
+    if (!registered)
+    {
+        GcRoots::register_visit_object_roots(
+            [](GcVisitObjectRoot visit, void* data)
+            {
+                for (auto* batch : active)
+                {
+                    visit(reinterpret_cast<vm::RtObject*>(batch->saved), data);
+                    for (auto* obj : *batch->items)
+                        visit(obj, data);
+                }
+            });
+        registered = true;
+    }
+    Batch batch{&pending, vm::context.exception};
+    active.push_back(&batch);
+    auto cleanup = utils::make_scope_exit(
+        [&]
+        {
+            active.erase(std::find(active.begin(), active.end(), &batch));
+            vm::context.exception = batch.saved;
+        });
     for (vm::RtObject* obj : pending)
     {
         auto it = get_s_registry().find(obj);

@@ -230,9 +230,11 @@ void MarkSweepHeap::collect()
 
     GCAliveObjectBitmap alive_object_bitmap;
     GcRoots::foreach_root(alive_object_bitmap);
+    GcRoots::trace_ephemerons(alive_object_bitmap, false);
     // Short weak handles cannot observe promotion solely for finalization.
     vm::GCHandle::sweep_weak_handles(is_object_alive, &alive_object_bitmap, false);
     GcFinalizer::promote_unreachable(alive_object_bitmap);
+    GcRoots::trace_ephemerons(alive_object_bitmap, true);
 
     int64_t freed_bytes = 0;
     sweep_small_objects(alive_object_bitmap, freed_bytes);
