@@ -104,13 +104,16 @@ public static class HotspotFixtures
         string dir = "leanclr-" + Guid.NewGuid().ToString("N");
         System.IO.Directory.CreateDirectory(dir);
         string path = System.IO.Path.Combine(dir, "data.txt");
-        try
+        if (!System.IO.Directory.Exists(dir)) throw new Exception("missing after create: " + dir);
         {
             System.IO.File.WriteAllText(path, "test");
             if (!System.IO.File.Exists(path) || System.IO.File.ReadAllText(path) != "test" ||
                 System.IO.Directory.GetFiles(dir).Length != 1) throw new Exception();
         }
-        finally { System.IO.File.Delete(path); System.IO.Directory.Delete(dir); }
+        System.IO.File.Delete(path);
+        System.IO.File.Delete(path);
+        System.IO.Directory.Delete(dir);
+        if(System.IO.Directory.Exists(dir)) throw new Exception("directory not removed");
     }
     static async System.Threading.Tasks.Task<int> Resume(int x)
     {

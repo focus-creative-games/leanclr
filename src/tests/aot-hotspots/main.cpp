@@ -2,6 +2,8 @@
 #include "bcl/mono/managed_layouts.h"
 #include "vm/rt_exception.h"
 #include "vm/rt_array.h"
+#include "vm/rt_string.h"
+#include "utils/string_builder.h"
 #include "host/services.h"
 #include "alloc/general_allocation.h"
 #include "metadata/module_def.h"
@@ -403,6 +405,11 @@ int main(int argc, char** argv)
             if (ex)
             {
                 std::fprintf(stderr, "Exception %s\n", ex->klass->name);
+                if (ex->message)
+                {
+                    utils::Utf8StringBuilder message(vm::String::get_chars_ptr(ex->message), vm::String::get_length(ex->message));
+                    std::fprintf(stderr, "Exception message %s\n", message.get_const_chars());
+                }
                 for (int i = 0; ex->trace_ips && i < vm::Array::get_array_length(ex->trace_ips); ++i)
                 {
                     auto* f = vm::Array::get_array_data_at<vm::RtStackFrame*>(ex->trace_ips, i);
