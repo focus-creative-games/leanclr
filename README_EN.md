@@ -75,7 +75,7 @@ Unity, Godot and Unreal Engine host adapters live in independent repositories an
 | **P/Invoke** | ✅ Complete | Supports manual registration and LeanAOT-generated P/Invoke wrappers |
 | **Garbage Collection** | ✅ Complete | Precise Mark-Sweep full GC |
 | **AOT Compiler** | ✅ Complete | IL → C++ transpilation supported |
-| **Multi-threading** | 📋 Planned | Threads, synchronization and GC coordination; all current compositions are single-threaded |
+| **Multi-threading** | Experimental | Cooperative execution, synchronization and cross-thread full GC on mono-full |
 
 ### Stability
 
@@ -92,11 +92,11 @@ Runtime branches follow **BCL × capability level**. Hosts and engines are adapt
 | Branch | Purpose | Status |
 | --- | --- | --- |
 | `mono-minimal` | Portable, minimal Mono BCL scope | Renamed from `core`; default checkout of the main clone |
-| `mono-full` | Development target for broader Mono platform and threading support | Renamed from `mono`; multithreading is not implemented yet |
+| `mono-full` | Mono BCL and extended platform services | Experimental cooperative threading |
 | `coreclr-minimal` | Minimal .NET 10 CoreCLR BCL scope | Renamed from `coreclr-net10`; acceptance follows the support inventory |
 | `coreclr-full` | Broader CoreCLR capability target | Not created; no placeholder branch |
 
-Full describes a development target, not complete BCL compatibility or implemented multithreading. The two Mono branches currently share the same runtime baseline. Synchronize applicable VM, GC, generic, interpreter and AOT fixes across runtime branches instead of copying the core for each host.
+Full BCL compatibility is in development. Shared heap access is serialized. Eligible arithmetic loops can execute in parallel. Hosts must release execution before blocking. See the [thread and GC contract](docs/mono-full-execution.md).
 
 ## Architecture and build compositions
 
@@ -107,7 +107,7 @@ Branch scope and host providers are separate dimensions. PORTABLE, NATIVE and CU
 | CMake preset | BCL | Host | Threading |
 | --- | --- | --- | --- |
 | `mono-minimal` | Mono | C/C++ library services without Windows/POSIX SDK dependencies | Single |
-| `mono-full` / `mono-native` | Mono | Existing native services; Full is a development target, not complete API coverage | Single |
+| `mono-full` / `mono-native` | Mono | Existing native services; Full is a development target, not complete API coverage | Cooperative |
 | `mono-custom` | Mono | Application-supplied allocation, clocks, I/O and other services | Single |
 
 `mono-native` remains a compatible preset, not a retained branch. CoreCLR configuration lives on `coreclr-minimal`; `CORECLR_NET10` and tool profile `coreclr-net10` identify the BCL version and retain their names.

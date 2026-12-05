@@ -75,7 +75,7 @@ Unity、Godot、Unreal Engine 的宿主适配在独立仓库维护，通过 Lean
 | **P/Invoke** | ✅ 完成 | 支持手动注册及使用LeanAOT自动生成P/Invoke包装函数 |
 | **垃圾回收** | ✅ 完成 | 准确式 Mark-Sweep 全量 GC |
 | **AOT 编译器** | ✅ 完成 | 已支持 IL → C++ 转译 |
-| **多线程** | 📋 规划中 | 线程、同步原语及 GC 协作，当前两种宿主配置均为单线程 |
+| **多线程** | 试用 | mono-full 支持协作式执行、同步和跨线程全量 GC |
 
 ### 稳定性
 
@@ -92,11 +92,11 @@ LeanCLR 的运行时分支按 **BCL × 能力级别** 命名，宿主和引擎�
 | 分支 | 定位 | 当前状态 |
 |------|------|----------|
 | `mono-minimal` | Mono BCL，精简、可移植的能力范围 | 由原 `core` 改名；主 clone 的默认 checkout |
-| `mono-full` | Mono BCL，扩展平台 API 与线程能力的开发目标 | 由原 `mono` 改名；多线程仍待实现 |
+| `mono-full` | Mono BCL，扩展平台服务 | 协作式多线程试用版 |
 | `coreclr-minimal` | .NET 10 CoreCLR BCL，精简支持范围 | 由 `coreclr-net10` 改名；按支持清单验收 |
 | `coreclr-full` | CoreCLR BCL，扩展能力目标 | 尚未创建，不用空分支占位 |
 
-`full` 表示开发定位，不表示已经完整兼容全部 BCL 或实现多线程。两个 Mono 分支当前共享同一运行时基线。语言、GC、泛型、解释器和 AOT 等公共修复应在各相关运行时分支同步，避免为宿主复制核心。
+完整 BCL 兼容仍在开发中。共享堆访问由执行锁串行化，符合条件的纯计算循环可以并行。宿主阻塞前必须退出托管执行。详见 [线程与 GC 约定](docs/mono-full-execution.md)。
 
 ## 架构与构建配置
 
@@ -107,7 +107,7 @@ LeanCLR 的运行时分支按 **BCL × 能力级别** 命名，宿主和引擎�
 | CMake 预设 | BCL | 宿主能力 | 线程模型 |
 |------|-----|----------|----------|
 | `mono-minimal` | Mono | 标准 C/C++ 库宿主，无 Windows/POSIX SDK 依赖 | 单线程 |
-| `mono-full` / `mono-native` | Mono | 当前原生平台服务；Full 为开发目标，API 以已实现范围为准 | 单线程 |
+| `mono-full` / `mono-native` | Mono | 当前原生平台服务；Full 为开发目标，API 以已实现范围为准 | 协作式多线程 |
 | `mono-custom` | Mono | 应用注入内存、时钟、I/O 等服务 | 单线程 |
 
 `mono-native` 是兼容的构建预设，不是保留分支。CoreCLR BCL 的配置位于 `coreclr-minimal` 分支；`CORECLR_NET10` 和工具 profile `coreclr-net10` 是 BCL 版本标识，不随分支改名。
