@@ -237,6 +237,7 @@ static void arena_boundaries()
 
 #include "public/leanclr.h"
 #include <thread>
+#include <chrono>
 
 int main(int argc, char** argv)
 {
@@ -360,6 +361,41 @@ int main(int argc, char** argv)
             "ThreadProbe must be AOT");
 #endif
     invoke_finalizer_case("ThreadProbe");
+    const auto* compute = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "Compute");
+    int count = 100000;
+    if (std::getenv("LEANCLR_THREAD_BENCH"))
+        count = compute->invoker_type == metadata::RtInvokerType::Aot ? 80000000 : 2000000;
+    auto run = [&]
+    {
+        const void* args[] = {&count};
+        auto r = vm::Runtime::invoke_with_run_cctor(compute, nullptr, args);
+        require(r.is_ok(), "Compute");
+        return *reinterpret_cast<int32_t*>(r.unwrap() + 1);
+    };
+    int expected = run();
+#ifdef HOTSPOT_AOT
+    require(compute->invoker_type == metadata::RtInvokerType::Aot, "Compute must be AOT");
+#else
+    require(compute->interp_data->isolated_loop, "Compute must be isolated");
+#endif
+    using Clock = std::chrono::steady_clock;
+    auto start = Clock::now();
+    require(run() == expected && run() == expected, "serial result");
+    auto middle = Clock::now();
+    std::thread parallel(
+        [&]
+        {
+            require(leanclr_attach_thread(), "parallel attach");
+            require(run() == expected, "parallel result");
+            require(leanclr_detach_thread(), "parallel detach");
+        });
+    require(run() == expected, "main result");
+    leanclr_leave_execution();
+    parallel.join();
+    leanclr_enter_execution();
+    auto end = Clock::now();
+    std::printf("Compute %d serial %.3f ms parallel %.3f ms\n", count, std::chrono::duration<double, std::milli>(middle - start).count(),
+                std::chrono::duration<double, std::milli>(end - middle).count());
     require(leanclr_leave_execution(), "owner leaves");
     std::thread host(
         [&]

@@ -93,6 +93,7 @@ struct RtInterpMethodInfo
     uint16_t max_stack_object_size;
     uint8_t exception_clause_count;
     bool init_locals;
+    bool isolated_loop;
     uint32_t code_size;
     const RtInterpResumeEntry* exception_resume_entries;
     uint32_t exception_resume_entry_count;

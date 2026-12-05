@@ -19,8 +19,31 @@ namespace LeanAOT.ToCpp
             };
         }
 
+        private bool? _isolatedLoop;
+        private bool IsIsolatedLoop()
+        {
+            var m = _method.MethodDef;
+            if (_globalConfig.EnableProfileInstrumentation || !m.IsStatic || m.Body.HasExceptionHandlers ||
+                m.ReturnType.ElementType != ElementType.I4 ||
+                m.Parameters.Any(p => p.Type.ElementType != ElementType.I4) ||
+                m.Body.Variables.Any(v => v.Type.ElementType != ElementType.I4)) return false;
+            bool loop = false;
+            foreach (var inst in m.Body.Instructions)
+            {
+                int b = (ushort)inst.OpCode.Value;
+                if (b >= 0x2b && b <= 0x44)
+                    loop |= inst.Operand is Instruction target && target.Offset <= inst.Offset;
+                else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 ||
+                    (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
+                    (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) ||
+                    (b >= 0xfe01 && b <= 0xfe05))) return false;
+            }
+            return loop;
+        }
+
         private void WriteRootSnapshot(Instruction instruction)
         {
+            if (_isolatedLoop ??= IsIsolatedLoop()) return;
             switch (instruction.OpCode.Code)
             {
                 case Code.Call: case Code.Callvirt: case Code.Calli: case Code.Newobj:
@@ -44,6 +67,8 @@ namespace LeanAOT.ToCpp
 
         private void WriteRootScope()
         {
+            if (_isolatedLoop == true)
+                _localsWriter.AddLine("leanclr::vm::NativeScope ___isolated;");
             if (!_rootSnapshotSeen) return;
             var stable = _parameterVariables.Where(p => NeedsRootType(p.Type)).Select(p => (Name: GetParameterName(p), p.Type))
                 .Concat(_localVariables.Where(l => NeedsRootType(l.Type)).Select(l => (Name: GetLocalName(l), l.Type))).ToList();

@@ -4,6 +4,7 @@
 #include "utils/integer_math.h"
 
 #include "interpreter.h"
+#include "il_opcodes.h"
 #include "vm/class.h"
 #include "metadata/module_def.h"
 #include "metadata/aot_module.h"
@@ -44,7 +45,43 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
     alloc::MemPool pool(guessSize, pageSize, utils::MemOp::align_up(guessSize, pageSize));
     Transformer transformer(mod, method, methodBody, pool);
     RET_ERR_ON_FAIL(transformer.transform());
-    return transformer.build_interp_method_info();
+    auto result = transformer.build_interp_method_info();
+    if (result.is_ok())
+    {
+        auto* info = const_cast<RtInterpMethodInfo*>(result.unwrap());
+        // Whitelist only stack-local nonthrowing scalar IL. Do not admit calls,
+        // address taking, memory access or instrumentation outside execution.
+        auto eligible = [&]
+        {
+            auto scalar = [](const metadata::RtTypeSig* t) { return !t->is_by_ref() && t->ele_type == metadata::RtElementType::I4; };
+            if (profile::Profile::is_enabled() || info->exception_clause_count || info->max_stack_object_size > 64 || !vm::Method::is_static(method) ||
+                !scalar(method->return_type))
+                return false;
+            for (unsigned i = 0; i < method->parameter_count; ++i)
+                if (!scalar(method->parameters[i]))
+                    return false;
+            auto* pc = methodBody.code;
+            auto* end = pc + methodBody.code_size;
+            bool loop = false;
+            while (pc < end)
+            {
+                const il::OpCodeInfo* op = nullptr;
+                size_t size;
+                if (!il::OpCodes::try_decode_opcode_info(pc, end, op) || !il::OpCodes::try_get_opcode_size(pc, end, op, size))
+                    return false;
+                unsigned b = *pc;
+                if (b >= 0x2b && b <= 0x44)
+                    loop |= (pc[size - 1] & 0x80) != 0;
+                else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
+                           (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) || (b == 0xfe && pc[1] >= 1 && pc[1] <= 5)))
+                    return false;
+                pc += size;
+            }
+            return loop;
+        };
+        info->isolated_loop = eligible();
+    }
+    return result;
 }
 
 RtResult<const RtInterpMethodInfo*> Interpreter::init_interpreter_method(const metadata::RtMethodInfo* method)
@@ -452,13 +489,18 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
     ip = frame->ip;                                                                                               \
     goto method_start;
 
-#define LEAVE_FRAME()                  \
-    frame = ms.leave_frame(sp, frame); \
-    if (!frame)                        \
-    {                                  \
-        goto end_loop;                 \
-    }                                  \
-    ip = frame->ip;                    \
+#define LEAVE_FRAME()                                       \
+    if (imi->isolated_loop)                                 \
+    {                                                       \
+        vm::execution.lock();                               \
+        frame->eval_stack_base->i32 = eval_stack_base->i32; \
+    }                                                       \
+    frame = ms.leave_frame(sp, frame);                      \
+    if (!frame)                                             \
+    {                                                       \
+        goto end_loop;                                      \
+    }                                                       \
+    ip = frame->ip;                                         \
     goto method_start;
 
 template <typename T>
@@ -562,8 +604,16 @@ RtResult<const RtStackObject*> Interpreter::execute_impl(const metadata::RtMetho
 
 method_start:
 {
-    RtStackObject* const eval_stack_base = frame->eval_stack_base;
     const RtInterpMethodInfo* const imi = frame->method->interp_data;
+    static thread_local RtStackObject scratch[64];
+    RtStackObject* eval_stack_base = frame->eval_stack_base;
+    if (imi->isolated_loop)
+    {
+        // Keep the published frame immutable for collectors on other threads.
+        std::memcpy(scratch, eval_stack_base, imi->max_stack_object_size * sizeof(RtStackObject));
+        eval_stack_base = scratch;
+        vm::execution.unlock();
+    }
     // loop_start:
     while (true)
     {

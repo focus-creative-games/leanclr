@@ -5,6 +5,12 @@ public static class HotspotFixtures
 {
     static object gate = new object();
     [System.ThreadStatic] static Leaf local;
+    public static int Compute(int count)
+    {
+        int x = 1;
+        for (int i = 0; i < count; i++) x = (x ^ (x >> 5)) + (i & 31);
+        return x;
+    }
     static int ready;
     public static void ThreadProbe()
     {
