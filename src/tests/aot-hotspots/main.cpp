@@ -1,6 +1,7 @@
 #include "codegen/leanclr_common.h"
 #include "bcl/mono/managed_layouts.h"
 #include "vm/rt_exception.h"
+#include "interp/eval_stack_op.h"
 #include "vm/rt_array.h"
 #include "vm/rt_string.h"
 #include "utils/string_builder.h"
@@ -279,6 +280,14 @@ static void nested_callback(LeanclrMethodPointer, const LeanclrMethodInfo*, cons
 int main(int argc, char** argv)
 {
     std::setbuf(stdout, nullptr);
+    interp::RtStackObject dirty{};
+    dirty.i32 = -1;
+    interp::EvalStackOp::set_return(&dirty, false);
+    require(dirty.i32 == 0, "zero extend boolean");
+    interp::EvalStackOp::set_return(&dirty, int8_t(-2));
+    require(dirty.i32 == -2, "sign extend byte");
+    interp::EvalStackOp::set_return(&dirty, uint16_t(65535));
+    require(dirty.i32 == 65535, "zero extend char");
     require(argc == 2, "Usage: hotspot-tests managed-dir");
 
     library_path = argv[1];

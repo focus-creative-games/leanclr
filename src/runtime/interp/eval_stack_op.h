@@ -1,4 +1,5 @@
 #pragma once
+#include <type_traits>
 
 #include "interp_defs.h"
 
@@ -32,7 +33,12 @@ class EvalStackOp
     template <typename T>
     static void set_return(RtStackObject* ret, const T& value)
     {
-        *reinterpret_cast<T*>(ret) = value;
+        // CLI evaluation slots widen narrow integer results. A byte store
+        // alone leaves stale high bits when a call reuses an argument slot.
+        if constexpr ((std::is_integral_v<T> || std::is_enum_v<T>) && sizeof(T) < sizeof(int32_t))
+            ret->i32 = static_cast<int32_t>(value);
+        else
+            *reinterpret_cast<T*>(ret) = value;
     }
 };
 

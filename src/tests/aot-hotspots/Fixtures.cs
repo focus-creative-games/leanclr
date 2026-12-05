@@ -101,6 +101,9 @@ public static class HotspotFixtures
     }
     public static void FileProbe()
     {
+        if (!System.IO.Path.IsPathRooted("/test")) throw new Exception("root separator " + System.IO.Path.DirectorySeparatorChar);
+        var full = System.IO.Path.GetFullPath("leanclr-name/data.txt");
+        if(!System.IO.Path.IsPathRooted(full) || System.IO.Path.GetFullPath(full)!=full) throw new Exception("double root "+full);
         string dir = "leanclr-" + Guid.NewGuid().ToString("N");
         System.IO.Directory.CreateDirectory(dir);
         string path = System.IO.Path.Combine(dir, "data.txt");
