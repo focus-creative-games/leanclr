@@ -26,6 +26,7 @@ jobs:
             10.0.x
       - if: runner.os == 'Linux'
         run: |
+          mkdir -p out/reference
           docker run -d --name reference -v "$PWD:$PWD" -w "$PWD" debian:trixie-slim sleep infinity
           docker exec reference sh -ec '
             apt-get update -qq
