@@ -44,6 +44,10 @@ jobs:
         if: failure() && runner.os == 'Linux'
         shell: bash
         run: |
+          latest=$(ls -t out/aot-hotspots/*.log | head -1)
+          if test -n "$latest"; then
+            tail -25 "$latest" | cut -c1-260 | sed 's/^/::error::/' || true
+          fi
           log=out/aot-hotspots/build/Testing/Temporary/LastTest.log
           if test -f "$log"; then
             grep -E 'Probe|Exception|Services|shutdown services|runtime error:|SUMMARY:|ERROR:|WARNING: ThreadSanitizer|Direct leak|#[0-3] ' "$log" | head -24 | sed 's/^/::error::/' || true

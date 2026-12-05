@@ -110,8 +110,23 @@ public static class HotspotFixtures
         }
         finally { System.IO.File.Delete(path); System.IO.Directory.Delete(dir); }
     }
+    static async System.Threading.Tasks.Task<int> Resume(int x)
+    {
+        await System.Threading.Tasks.Task.Delay(10).ConfigureAwait(false);
+        return x + 1;
+    }
     public static void Services()
     {
+        System.Threading.Tasks.Task<int>[] batch=new System.Threading.Tasks.Task<int>[8];
+        for(int i=0;i<batch.Length;++i) batch[i]=Resume(i);
+        GC.Collect();
+        var all=System.Threading.Tasks.Task.WhenAll(batch);
+        if(!all.Wait(5000)) throw new Exception("async timeout");
+        for(int i=0;i<batch.Length;++i) if(all.Result[i]!=i+1) throw new Exception("async result");
+        var fault=System.Threading.Tasks.Task.Run((Action)(()=>{throw new InvalidOperationException();}));
+        try { fault.Wait(5000); throw new Exception("missing exception"); }
+        catch(AggregateException e) { if(!(e.InnerException is InvalidOperationException)) throw; }
+
         using (var signal = new System.Threading.ManualResetEvent(false))
         using (var timer = new System.Threading.Timer(_ => signal.Set(), null, -1, -1))
         {
