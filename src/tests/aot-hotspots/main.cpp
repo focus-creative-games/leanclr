@@ -3,6 +3,7 @@
 #include "vm/rt_exception.h"
 #include "interp/eval_stack_op.h"
 #include "vm/rt_array.h"
+#include "vm/gc.h"
 #include "vm/rt_string.h"
 #include "utils/string_builder.h"
 #include "host/services.h"
@@ -644,6 +645,98 @@ int main(int argc, char** argv)
     {
         require(++slices < 100000, "bounded progress");
         require(Heap::step_incremental(10000, 128) != 3, "unexpected fallback");
+    }
+    invoke_finalizer_case("PrepareSlices");
+    auto method_for = [&](const char* name)
+    {
+        auto* m = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), name);
+        require(m != nullptr, name);
+        return m;
+    };
+    auto run_gc_case = [](const metadata::RtMethodInfo* m) { require(vm::Runtime::invoke_with_run_cctor(m, nullptr, nullptr).is_ok(), m->name); };
+    auto* mutate = method_for("MutateSlice");
+#ifdef HOTSPOT_AOT
+    require(mutate->invoker_type == metadata::RtInvokerType::Aot, "AOT slice mutation");
+#endif
+    require(leanclr_gc_begin(0) && !leanclr_gc_begin(0), "single active cycle");
+    bool sweep = false;
+    for (unsigned i = 0;; ++i)
+    {
+        require(i < 2000, "mutation convergence");
+        auto state = leanclr_gc_step(0, 128);
+        if (state == 0)
+            break;
+        require(state == 1 || state == 2, "mutation fallback");
+        sweep |= state == 2;
+        run_gc_case(mutate);
+    }
+    require(sweep && Heap::incremental_fallbacks() == before + 2, "completed sweep");
+    invoke_finalizer_case("VerifySlices");
+    Heap::collect();
+    invoke_finalizer_case("VerifySlices");
+
+    if (const char* mode = std::getenv("LEANCLR_GC_BENCH"))
+    {
+        using Clock = std::chrono::steady_clock;
+        bool sliced = std::strcmp(mode, "inc") == 0;
+        require(sliced || std::strcmp(mode, "full") == 0, "invalid GC benchmark mode");
+        vm::GC::set_mode(gc::GCMode::MANUAL);
+        invoke_finalizer_case("PrepareGcBench");
+        auto* batch = method_for("GcBenchBatch");
+#ifdef HOTSPOT_AOT
+        require(batch->invoker_type == metadata::RtInvokerType::Aot, "AOT benchmark");
+#endif
+        run_gc_case(batch);
+        Heap::collect();
+        constexpr int cycles = 100, batches = 128;
+        std::vector<double> pauses, worst;
+        pauses.reserve(cycles * 256);
+        worst.reserve(cycles);
+        int64_t peak = 0;
+        uint64_t scratch = 0;
+        auto initial = Heap::incremental_fallbacks();
+        double total = 0;
+        auto begin = Clock::now();
+        for (int c = 0; c < cycles; ++c)
+        {
+            double longest = 0;
+            auto measure = [&](auto action)
+            {
+                auto t = Clock::now();
+                action();
+                double ms = std::chrono::duration<double, std::milli>(Clock::now() - t).count();
+                pauses.push_back(ms);
+                total += ms;
+                longest = std::max(longest, ms);
+            };
+            if (sliced)
+                measure([&] { require(leanclr_gc_begin(0), "bench start"); });
+            for (int i = 0; i < batches || Heap::incremental_active(); ++i)
+            {
+                require(i < 10000, "bench progress");
+                if (i < batches)
+                    run_gc_case(batch);
+                peak = std::max(peak, Heap::get_used_size());
+                if (Heap::incremental_active())
+                    measure([&] { require(leanclr_gc_step(0, 2048) >= 0, "bench step"); });
+            }
+            if (!sliced)
+                measure([&] { Heap::collect(); });
+            if (sliced)
+                scratch = std::max(scratch, Heap::incremental_peak());
+            worst.push_back(longest);
+        }
+        double sec = std::chrono::duration<double>(Clock::now() - begin).count();
+        int64_t rss = 0;
+        host::Services::query_integer(host::IntegerQuery::PeakWorkingSet, &rss);
+        std::sort(pauses.begin(), pauses.end());
+        std::sort(worst.begin(), worst.end());
+        auto pct = [&](size_t p) { return pauses[(pauses.size() * p + 99) / 100 - 1]; };
+        std::printf("GCbench %s samples %zu p50 %.4f p95 %.4f p99 %.4f max %.4f cycle99 %.4f gc_ms %.3f updates_s %.0f managed %lld scratch %llu rss %lld "
+                    "fallback %llu\n",
+                    mode, pauses.size(), pct(50), pct(95), pct(99), pauses.back(), worst[98], total, cycles * batches * 32 / sec, (long long)peak,
+                    (unsigned long long)scratch, (long long)rss, (unsigned long long)(Heap::incremental_fallbacks() - initial));
+        invoke_finalizer_case("VerifyGcBench");
     }
 #endif
     vm::Runtime::shutdown();

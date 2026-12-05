@@ -174,6 +174,56 @@ public static class HotspotFixtures
         var work = System.Threading.Tasks.Task.Run(() => System.Threading.Thread.CurrentThread.IsThreadPoolThread ? 42 : -1);
         if (!work.Wait(5000) || work.Result != 42) throw new Exception();
     }
+    sealed class GcNode { public object Value; public GcNode Child; }
+    static GcNode gcNode;
+    static Leaf[] gcArray;
+    static Pair[] gcPairs;
+    static int revision;
+    static void ChangeSlot(ref object dest, int n) { dest=new Leaf {Value=n}; }
+    public static void PrepareSlices()
+    {
+        gcNode=new GcNode();
+        gcArray=new Leaf[2048];
+        gcPairs=new Pair[129];
+        revision=0;
+        PrepareWeak();
+    }
+    public static void MutateSlice()
+    {
+        ++revision;
+        gcArray[0]=new Leaf { Value=revision };
+        ChangeSlot(ref gcPairs[0].Ref,revision);
+        Array.Copy(gcPairs,0,gcPairs,128,1);
+        gcPairs[0]=default(Pair);
+        System.Threading.Interlocked.Exchange(ref gcNode.Value,new Leaf { Value=revision });
+        if(revision==3) gcNode.Child=new GcNode { Value=new Leaf { Value=71 } };
+    }
+    public static void VerifySlices()
+    {
+        if(revision<3 || gcArray[0].Value!=revision ||
+           ((Leaf)gcNode.Value).Value!=revision || ((Leaf)gcPairs[128].Ref).Value!=revision ||
+           ((Leaf)gcNode.Child.Value).Value!=71) throw new Exception();
+        CheckWeak();
+    }
+    public static void PrepareGcBench()
+    {
+        gcArray=new Leaf[131072];
+        for(int i=0;i<gcArray.Length;i++)gcArray[i]=new Leaf {Value=i};
+        revision=0;
+    }
+    public static void GcBenchBatch()
+    {
+        for(int i=0;i<32;i++){
+            int index=(revision++ * 17) & (gcArray.Length-1);
+            gcArray[index]=new Leaf{Value=gcArray[index].Value+1};
+        }
+    }
+    public static void VerifyGcBench()
+    {
+        long sum=0;
+        for(int i=0;i<gcArray.Length;i++)sum+=gcArray[i].Value-i;
+        if(sum!=revision)throw new Exception();
+    }
     public static void Graph()
     {
         if (Snapshot(17, 10) != 98) throw new Exception();
