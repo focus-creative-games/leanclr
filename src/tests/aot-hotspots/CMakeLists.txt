@@ -14,4 +14,5 @@ enable_testing()
 add_test(NAME hotspot-aot COMMAND hotspot-aot "${HOTSPOT_DLLS}")
 add_test(NAME hotspot-interpreter COMMAND hotspot-interp "${HOTSPOT_DLLS}")
 
-set_tests_properties(hotspot-aot hotspot-interpreter PROPERTIES TIMEOUT 30)
+set_tests_properties(hotspot-aot hotspot-interpreter PROPERTIES
+    TIMEOUT 30 ENVIRONMENT "LEANCLR_MONO_MACHINE_CONFIG=${CMAKE_CURRENT_LIST_DIR}/machine.config")
