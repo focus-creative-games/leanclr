@@ -276,6 +276,7 @@ static void nested_callback(LeanclrMethodPointer, const LeanclrMethodInfo*, cons
 #endif
 int main(int argc, char** argv)
 {
+    std::setbuf(stdout, nullptr);
     require(argc == 2, "Usage: hotspot-tests managed-dir");
 
     library_path = argv[1];

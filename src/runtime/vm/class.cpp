@@ -1602,7 +1602,7 @@ RtResultVoid Class::setup_vtable_typedef(metadata::RtClass* klass)
         if (Method::is_virtual(method))
         {
             total_hierarchy_virtual_methods.push_back(method);
-            if (Method::is_new_slot(method))
+            if (Method::is_new_slot(method) || (!klass->parent && is_object_class(klass)))
                 self_new_slot_virtual_methods.push_back(method);
             else
                 self_override_virtual_methods.push_back(method);
