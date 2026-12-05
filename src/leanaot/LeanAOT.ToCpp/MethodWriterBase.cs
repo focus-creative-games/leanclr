@@ -2025,7 +2025,7 @@ namespace LeanAOT.ToCpp
 
         private void EmitCheckNotNull(Instruction inst, EvalVariable objVar)
         {
-            if (!_globalConfig.EmitNullChecks && !ExceptionHandoff)
+            if (!_globalConfig.EmitNullChecks && !ExceptionHandoff && !_heapLoop)
             {
                 return;
             }
@@ -2877,7 +2877,7 @@ namespace LeanAOT.ToCpp
 
         private void EmitCheckArrayIndexOutOfRange(Instruction inst, EvalVariable objVar, EvalVariable indexVar)
         {
-            if (!_globalConfig.EnableArrayBoundsCheck && !ExceptionHandoff)
+            if (!_globalConfig.EnableArrayBoundsCheck && !ExceptionHandoff && !_heapLoop)
             {
                 return;
             }

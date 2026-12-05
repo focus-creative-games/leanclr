@@ -20,25 +20,37 @@ namespace LeanAOT.ToCpp
         }
 
         private bool? _isolatedLoop;
+        private bool _heapLoop, _heapWriter;
         private bool IsIsolatedLoop()
         {
             var m = _method.MethodDef;
             if (_globalConfig.EnableProfileInstrumentation || !m.IsStatic || m.Body.HasExceptionHandlers ||
                 m.ReturnType.ElementType != ElementType.I4 ||
-                m.Parameters.Any(p => p.Type.ElementType != ElementType.I4) ||
+                m.Parameters.Any(p => p.Type.ElementType is not (ElementType.I4 or ElementType.Class or ElementType.SZArray)) ||
                 m.Body.Variables.Any(v => v.Type.ElementType != ElementType.I4)) return false;
+            bool heap = m.Parameters.Any(p => p.Type.ElementType != ElementType.I4);
+            if (heap && (_method.IsGeneric || m.Parameters.Count > 8)) return false;
             bool loop = false;
             foreach (var inst in m.Body.Instructions)
             {
                 int b = (ushort)inst.OpCode.Value;
                 if (b >= 0x2b && b <= 0x44)
                     loop |= inst.Operand is Instruction target && target.Offset <= inst.Offset;
+                else if (heap && b is 0x7b or 0x7d)
+                {
+                    var field = _metadataService.GetFieldDetail((IField)inst.Operand).FieldBase;
+                    if (field.IsStatic || field.FieldType.ElementType != ElementType.I4) return false;
+                    _heapWriter |= b == 0x7d;
+                }
+                else if (heap && b is 0x94 or 0x9e or 0x8e or 0x69)
+                    _heapWriter |= b == 0x9e;
                 else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 ||
                     (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
                     (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) ||
                     (b >= 0xfe01 && b <= 0xfe05))) return false;
             }
-            return loop;
+            _heapLoop = loop && heap;
+            return loop && !heap;
         }
 
         private void WriteRootSnapshot(Instruction instruction)
@@ -94,6 +106,12 @@ namespace LeanAOT.ToCpp
             if (ranges.Count != 0)
                 _localsWriter.AddLine($"const leanclr::codegen::AotRootRange ___aot_stable_roots[] = {{{string.Join(", ", ranges)}}};");
             _localsWriter.AddLine($"leanclr::codegen::AotRootScope ___aot_roots(___aot_root_buffer, sizeof(___aot_root_buffer) / sizeof(uintptr_t), {(ranges.Count == 0 ? "nullptr" : "___aot_stable_roots")}, {ranges.Count});");
+            if (_heapLoop)
+            {
+                var receivers = _parameterVariables.Where(p => NeedsRootType(p.Type)).Select(GetParameterName).ToList();
+                _localsWriter.AddLine($"const void* ___receivers[] = {{{string.Join(", ", receivers)}}};");
+                _localsWriter.AddLine($"leanclr::vm::HeapScope ___claim(___receivers, {receivers.Count}, {(_heapWriter ? "true" : "false")});");
+            }
         }
     }
 }
