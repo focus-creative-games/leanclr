@@ -259,6 +259,12 @@ namespace LeanAOT.ToCpp
             return $"typedef {CreateRelaxMethodFunctionTypeDefine(cppTypedefName)}";
         }
 
+        public string DispatchEntry(bool virtualCall)
+        {
+            string target = virtualCall && ShouldGenerateVirtualMethod ? VirtualMethodUniqueName : UniqueName;
+            return $"leanclr::codegen::DispatchEntry<&{target}, {CreateRelaxMethodFunctionPointerTypeForCast()}>::pointer()";
+        }
+
         public string CreateRelaxMethodFunctionPointerTypeForCast(bool? genericContext = null, bool? lightweight = null, bool? packedInt32 = null, bool? statusOut = null, bool skipThis = false)
         {
             var sb = new StringBuilder();
