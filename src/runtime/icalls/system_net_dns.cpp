@@ -8,6 +8,7 @@
 #elif !LEANCLR_PLATFORM_PORTABLE && LEANCLR_PLATFORM_POSIX
 #include <netdb.h>
 #include <sys/socket.h>
+#include <unistd.h>
 #endif
 
 #include <algorithm>

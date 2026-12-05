@@ -28,6 +28,7 @@
 #include "vm/internal_calls.h"
 #include "vm/rt_array.h"
 #include "vm/runtime.h"
+#include "vm/rt_string.h"
 
 namespace leanclr::icalls
 {
@@ -74,9 +75,9 @@ using Socket = int;
 using Length = socklen_t;
 static constexpr Socket invalid = -1;
 
-static int error()
+static int socket_error(int native_error)
 {
-    switch (errno)
+    switch (native_error)
     {
     case EACCES:
         return 10013;
@@ -126,6 +127,11 @@ static int error()
     default:
         return 10022;
     }
+}
+
+static int error()
+{
+    return socket_error(errno);
 }
 
 static int close_socket(Socket s)
@@ -377,9 +383,10 @@ static RtResultVoid socket_call(metadata::RtManagedMethodPointer, const metadata
 // depending on the BCL's platform-specific interface enumeration for this.
 static RtResultVoid protocol_supported(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
 {
+    const int32_t component = args[0].i32;
     ret->i32 = 0;
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    int family = args[0].i32 == 0 ? AF_INET : args[0].i32 == 1 ? AF_INET6 : AF_UNSPEC;
+    int family = component == 0 ? AF_INET : component == 1 ? AF_INET6 : AF_UNSPEC;
     if (family != AF_UNSPEC && socket_host_ready())
     {
         Socket s = socket(family, SOCK_DGRAM, 0);
@@ -689,9 +696,105 @@ static RtResultVoid io_remove(metadata::RtManagedMethodPointer, const metadata::
 #endif
 }
 
+static RtResultVoid poll_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto timeout = args[2].i32;
+    const auto mode = args[1].i32;
+    auto* err = EvalStackOp::get_param<int32_t*>(args, 3);
+    const auto handle = EvalStackOp::get_param<intptr_t>(args, 0);
+    ret->i32 = 0;
+    if (mode < 0 || mode > 2 || timeout < -1)
+    {
+        *err = 10022;
+        RET_VOID_OK();
+    }
+    const auto s = static_cast<Socket>(handle);
+#if LEANCLR_PLATFORM_POSIX
+    // poll has no FD_SETSIZE limit on POSIX.
+    const short events = mode == 0 ? POLLIN : mode == 1 ? POLLOUT : POLLPRI;
+    PollFd descriptor{s, events, 0};
+#else
+    fd_set ready{};
+    FD_SET(s, &ready);
+    timeval interval{timeout / 1000000, timeout % 1000000};
+#endif
+    int count, failure = 0;
+    {
+        vm::NativeScope release;
+#if LEANCLR_PLATFORM_POSIX
+        count = poll_socket(&descriptor, 1, timeout < 0 ? -1 : static_cast<int>((int64_t(timeout) + 999) / 1000));
+#else
+        count = select(0, mode == 0 ? &ready : nullptr, mode == 1 ? &ready : nullptr, mode == 2 ? &ready : nullptr, timeout < 0 ? nullptr : &interval);
+#endif
+        if (count < 0)
+            failure = error();
+    }
+#if LEANCLR_PLATFORM_POSIX
+    if (descriptor.revents & POLLNVAL)
+        failure = 10038;
+    if (!failure)
+        ret->i32 = (descriptor.revents & (events | (mode == 2 ? POLLERR : POLLERR | POLLHUP))) != 0;
+#else
+    ret->i32 = count > 0;
+#endif
+    *err = failure;
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+static RtResultVoid get_option(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack*) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    auto** val = EvalStackOp::get_param<vm::RtObject**>(args, 3);
+    auto* err = EvalStackOp::get_param<int32_t*>(args, 4);
+    *val = nullptr;
+    *err = 10042;
+    if (args[1].i32 != 65535 || args[2].i32 != 4103)
+        RET_VOID_OK();
+    int value = 0;
+    Length length = sizeof(value);
+    const auto s = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
+    *err = getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&value), &length) == 0 ? 0 : error();
+    if (!*err)
+    {
+#if LEANCLR_PLATFORM_POSIX
+        if (value)
+            value = socket_error(value);
+#endif
+        UNWRAP_OR_RET_ERR_ON_FAIL(*val, LEANCLR_BOX_OBJECT_INTERNAL(vm::Class::get_corlib_types().cls_int32, &value, "SocketOption"));
+    }
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+#if !LEANCLR_PLATFORM_PORTABLE && LEANCLR_PLATFORM_WIN
+static RtResultVoid win32_error_message(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
+{
+    wchar_t message[512]{};
+    auto count = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(args[0].i32), 0, message,
+                                static_cast<DWORD>(std::size(message)), nullptr);
+    while (count && (message[count - 1] == L'\r' || message[count - 1] == L'\n'))
+        --count;
+    ret->obj = count ? vm::String::create_string_from_utf16chars(reinterpret_cast<const Utf16Char*>(message), static_cast<int32_t>(count))
+                     : vm::String::create_string_from_utf8cstr("Unknown system error");
+    RET_VOID_OK();
+}
+#endif
 utils::Span<vm::InternalCallEntry> socket_internal_calls()
 {
     static vm::InternalCallEntry entries[] = {
+#if !LEANCLR_PLATFORM_PORTABLE && LEANCLR_PLATFORM_WIN
+        {"System.ComponentModel.Win32Exception::GetErrorMessage(System.Int32)", nullptr, win32_error_message},
+#endif
+        {"System.Net.Sockets.Socket::Poll_icall(System.IntPtr,System.Net.Sockets.SelectMode,System.Int32,System.Int32&)", nullptr, poll_invoker},
+        {"System.Net.Sockets.Socket::GetSocketOption_obj_icall(System.IntPtr,System.Net.Sockets.SocketOptionLevel,System.Net.Sockets.SocketOptionName,System."
+         "Object&,System.Int32&)",
+         nullptr, get_option},
         {"System.IOSelector::Add(System.IntPtr,System.IOSelectorJob)", nullptr, io_add},
         {"System.IOSelector::Remove(System.IntPtr)", nullptr, io_remove},
         {"System.Net.Sockets.Socket::SetSocketOption_icall(System.IntPtr,System.Net.Sockets.SocketOptionLevel,System.Net.Sockets.SocketOptionName,System."
