@@ -58,6 +58,8 @@ RtResult<bool> SystemThreadingThread::join_internal(vm::RtThread* this_thread, i
 {
     if (milliseconds < -1)
         RET_ERR(RtErr::ArgumentOutOfRange);
+    if (!this_thread->internal_thread || (int(this_thread->internal_thread->state) & int(vm::RtThreadState::Unstarted)))
+        RET_ERR(RtErr::ThreadState);
     RET_OK(vm::Thread::join(this_thread, milliseconds));
 }
 

@@ -443,9 +443,9 @@ Runtime::State Runtime::get_state()
 
 RtResultVoid Runtime::initialize()
 {
-    if (runtime_state != State::Uninitialized)
+    State expected = State::Uninitialized;
+    if (!runtime_state.compare_exchange_strong(expected, State::Initializing))
         return RtErr::InvalidOperation;
-    runtime_state = State::Initializing;
     auto failed = utils::make_scope_exit([]() { runtime_state = State::Failed; });
     host::Services::freeze();
     const auto memory = alloc::GeneralAllocation::get_memory_callbacks();

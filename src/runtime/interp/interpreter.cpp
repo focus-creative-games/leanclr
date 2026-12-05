@@ -493,7 +493,7 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
     goto method_start;
 
 #define LEAVE_FRAME()                                       \
-    if (imi->isolated_loop)                                 \
+    if (isolated)                                           \
     {                                                       \
         vm::execution.lock();                               \
         frame->eval_stack_base->i32 = eval_stack_base->i32; \
@@ -608,9 +608,10 @@ RtResult<const RtStackObject*> Interpreter::execute_impl(const metadata::RtMetho
 method_start:
 {
     const RtInterpMethodInfo* const imi = frame->method->interp_data;
+    const bool isolated = imi->isolated_loop && vm::context.owns;
     static thread_local RtStackObject scratch[64];
     RtStackObject* eval_stack_base = frame->eval_stack_base;
-    if (imi->isolated_loop)
+    if (isolated)
     {
         // Keep the published frame immutable for collectors on other threads.
         std::memcpy(scratch, eval_stack_base, imi->max_stack_object_size * sizeof(RtStackObject));

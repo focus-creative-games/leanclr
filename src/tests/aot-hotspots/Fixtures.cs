@@ -106,6 +106,18 @@ public static class HotspotFixtures
         for (int i = 0; i < roots.Length; ++i) roots[i] = new Leaf { Value = i };
         key = roots;
     }
+    public static void LockErrors()
+    {
+        try { System.Threading.Monitor.Exit(gate); throw new Exception(); }
+        catch (System.Threading.SynchronizationLockException) {}
+        var t = new System.Threading.Thread(Worker);
+        try { t.Join(0); throw new Exception(); }
+        catch (System.Threading.ThreadStateException) {}
+        lock (gate) lock (gate)
+        {
+            if (System.Threading.Monitor.Wait(gate, 0)) throw new Exception();
+        }
+    }
     static int ready;
     public static void ThreadProbe()
     {

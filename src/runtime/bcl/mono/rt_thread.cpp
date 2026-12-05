@@ -4,6 +4,11 @@
 #include <algorithm>
 #include "utils/scope_guard.h"
 #include <thread>
+#if defined(_WIN32)
+#include <process.h>
+#elif defined(__unix__) || defined(__APPLE__) || defined(__EMSCRIPTEN_PTHREADS__)
+#include <pthread.h>
+#endif
 #include <chrono>
 #include "vm/runtime.h"
 
@@ -132,10 +137,7 @@ RtResultVoid Thread::construct_internal_thread(RtThread* thread)
     // Create internal thread object
     auto internal_thread_obj = static_cast<RtInternalThread*>(LEANCLR_NEWOBJ_INTERNAL(internal_thread_class, "Thread::construct_internal_thread").unwrap());
 
-    // Allocate native thread handle
-    auto native_handle = alloc::GeneralAllocation::malloc_any_zeroed<RtNativeThread>();
-
-    internal_thread_obj->handle = native_handle;
+    internal_thread_obj->handle = nullptr;
     internal_thread_obj->priority = static_cast<int32_t>(ThreadPriority::Normal);
     internal_thread_obj->thread_id = internal_thread_obj->managed_id = get_next_thread_id();
     internal_thread_obj->state = RtThreadState::Unstarted;
@@ -278,39 +280,72 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
         RtObject* argument;
     };
 
-    auto* launch = new Launch{reinterpret_cast<RtObject*>(thread), reinterpret_cast<RtObject*>(start), thread->thread_start_arg};
+    auto* launch = new (std::nothrow) Launch{reinterpret_cast<RtObject*>(thread), reinterpret_cast<RtObject*>(start), thread->thread_start_arg};
+    if (!launch)
+        return false;
     gc::GcRoots::register_slot(&launch->thread);
     gc::GcRoots::register_slot(&launch->callback);
     gc::GcRoots::register_slot(&launch->argument);
     ++workers;
     clear_state(internal, RtThreadState::Unstarted);
-    std::thread(
-        [launch, thread]
-        {
-            execution.lock();
-            interp::MachineState::initialize();
-            context.thread = thread;
-            context.machine = &interp::MachineState::get_global_machine_state();
-            attached.push_back(&context);
-            gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.thread));
-            gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.exception));
-            auto* callback = launch->callback;
-            auto* invoke = Class::get_method_for_name(callback->klass, "Invoke", 0, false);
-            int count = invoke ? 0 : 1;
-            if (!invoke)
-                invoke = Class::get_method_for_name(callback->klass, "Invoke", 1, false);
-            if (!invoke || Runtime::invoke_object_arguments_with_run_cctor(invoke, callback, &launch->argument, count).is_err())
-                std::terminate();
-            gc::GcRoots::unregister_slot(&launch->callback);
-            gc::GcRoots::unregister_slot(&launch->argument);
-            gc::GcRoots::unregister_slot(&launch->thread);
-            delete launch;
-            --workers;
-            stopped.notify_all();
-            detach(thread);
-        })
-        .detach();
-    return true;
+    static constexpr auto run = [](void* data)
+    {
+        auto* launch = static_cast<Launch*>(data);
+        auto* thread = reinterpret_cast<RtThread*>(launch->thread);
+        execution.lock();
+        interp::MachineState::initialize();
+        context.thread = thread;
+        context.machine = &interp::MachineState::get_global_machine_state();
+        attached.push_back(&context);
+        gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.thread));
+        gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.exception));
+        auto* callback = launch->callback;
+        auto* invoke = Class::get_method_for_name(callback->klass, "Invoke", 0, false);
+        int count = invoke ? 0 : 1;
+        if (!invoke)
+            invoke = Class::get_method_for_name(callback->klass, "Invoke", 1, false);
+        if (!invoke || Runtime::invoke_object_arguments_with_run_cctor(invoke, callback, &launch->argument, count).is_err())
+            std::terminate();
+        gc::GcRoots::unregister_slot(&launch->callback);
+        gc::GcRoots::unregister_slot(&launch->argument);
+        gc::GcRoots::unregister_slot(&launch->thread);
+        delete launch;
+        --workers;
+        stopped.notify_all();
+        detach(thread);
+    };
+    // Report OS thread creation failure even in C++ exception-free builds.
+#if defined(_WIN32)
+    if (_beginthread(run, 0, launch) != static_cast<uintptr_t>(-1))
+        return true;
+#elif defined(__unix__) || defined(__APPLE__) || defined(__EMSCRIPTEN_PTHREADS__)
+    pthread_attr_t attr;
+    if (pthread_attr_init(&attr) == 0)
+    {
+        pthread_t handle;
+
+        bool started = pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED) == 0 && pthread_create(
+                                                                                               &handle, &attr,
+                                                                                               [](void* data) -> void*
+                                                                                               {
+                                                                                                   run(data);
+                                                                                                   return nullptr;
+                                                                                               },
+                                                                                               launch) == 0;
+        pthread_attr_destroy(&attr);
+        if (started)
+            return true;
+    }
+#else
+    (void)run;
+#endif
+    set_state(internal, RtThreadState::Unstarted);
+    --workers;
+    gc::GcRoots::unregister_slot(&launch->callback);
+    gc::GcRoots::unregister_slot(&launch->argument);
+    gc::GcRoots::unregister_slot(&launch->thread);
+    delete launch;
+    return false;
 #endif
 }
 

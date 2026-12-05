@@ -50,6 +50,8 @@ extern "C"
 
     bool leanclr_attach_thread()
     {
+        if (vm::Runtime::get_state() != vm::Runtime::State::Running)
+            return false;
         if (vm::context.thread)
             return vm::context.owns;
         vm::execution.lock();

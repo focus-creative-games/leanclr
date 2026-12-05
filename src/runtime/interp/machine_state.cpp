@@ -218,27 +218,12 @@ void MachineState::release()
     alloc::GeneralAllocation::free(ms._frame_stack_base);
     ms._eval_stack_base = nullptr;
     ms._frame_stack_base = nullptr;
+    ms._frame_stack_size = ms._eval_stack_size = 0;
 }
 
 void MachineState::initialize()
 {
     MachineState& ms = get_global_machine_state();
-    if (ms._eval_stack_base == nullptr)
-    {
-        size_t default_size = vm::Settings::get_default_eval_stack_object_count();
-        ms._eval_stack_base = alloc::GeneralAllocation::calloc_any<RtStackObject>(default_size);
-        assert(ms._eval_stack_base != nullptr);
-        ms._eval_stack_size = static_cast<uint32_t>(default_size);
-    }
-
-    if (ms._frame_stack_base == nullptr)
-    {
-        size_t default_frame_size = vm::Settings::get_default_frame_stack_size();
-        ms._frame_stack_base = static_cast<InterpFrame*>(alloc::GeneralAllocation::malloc_zeroed(sizeof(InterpFrame) * default_frame_size));
-        assert(ms._frame_stack_base != nullptr);
-        ms._frame_stack_size = static_cast<uint32_t>(default_frame_size);
-    }
-
     ms._eval_stack_top = 0;
     ms._frame_stack_top = 0;
     static bool roots_registered = false;
@@ -252,7 +237,7 @@ void MachineState::initialize()
 
 RtResult<RtStackObject*> MachineState::alloc_eval_stack(uint32_t size)
 {
-    if (_eval_stack_top + size > _eval_stack_size)
+    if (size > _eval_stack_size - _eval_stack_top)
     {
         RET_ERR(RtErr::StackOverflow);
     }
@@ -263,6 +248,27 @@ RtResult<RtStackObject*> MachineState::alloc_eval_stack(uint32_t size)
 
 RtResult<InterpFrame*> MachineState::alloc_frame_stack()
 {
+    if (!_frame_stack_base)
+    {
+        const size_t slots = vm::Settings::get_default_eval_stack_object_count();
+        const size_t frames = vm::Settings::get_default_frame_stack_size();
+        if (!slots || !frames || slots > UINT32_MAX || frames > UINT32_MAX || slots > SIZE_MAX / sizeof(RtStackObject) ||
+            frames > SIZE_MAX / sizeof(InterpFrame))
+            RET_ERR(RtErr::StackOverflow);
+        auto* stack = alloc::GeneralAllocation::calloc_any<RtStackObject>(slots);
+        if (!stack)
+            RET_ERR(RtErr::OutOfMemory);
+        auto* records = alloc::GeneralAllocation::calloc_any<InterpFrame>(frames);
+        if (!records)
+        {
+            alloc::GeneralAllocation::free(stack);
+            RET_ERR(RtErr::OutOfMemory);
+        }
+        _eval_stack_base = stack;
+        _frame_stack_base = records;
+        _eval_stack_size = static_cast<uint32_t>(slots);
+        _frame_stack_size = static_cast<uint32_t>(frames);
+    }
     if (_frame_stack_top + 1 > _frame_stack_size)
     {
         RET_ERR(RtErr::StackOverflow);

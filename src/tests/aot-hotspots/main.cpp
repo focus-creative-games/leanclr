@@ -374,6 +374,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("ThreadProbe");
     invoke_finalizer_case("Stress");
     invoke_finalizer_case("Events");
+    invoke_finalizer_case("LockErrors");
 #ifdef HOTSPOT_AOT
     require(vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "SpinProbe")->invoker_type == metadata::RtInvokerType::Aot,
             "SpinProbe must be AOT");
