@@ -2,6 +2,9 @@
 #include "managed_layouts.h"
 #include "interp/machine_state.h"
 #include <algorithm>
+#include <thread>
+#include <chrono>
+#include "vm/runtime.h"
 
 #include "vm/rt_managed_types.h"
 #include "vm/rt_thread.h"
@@ -24,9 +27,13 @@ static RtThread* main_thread = nullptr;
 static int32_t get_next_thread_id();
 static thread_local int32_t g_priority = static_cast<int32_t>(ThreadPriority::Normal);
 
+void visit_monitor_roots(gc::GcVisitObjectRoot, void*);
+static std::condition_variable_any stopped;
+
 void register_threading_gc_roots()
 {
     gc::GcRoots::register_visit_object_roots(interp::visit_flow_roots);
+    gc::GcRoots::register_visit_object_roots(visit_monitor_roots);
 }
 
 RtThread* Thread::get_current_thread()
@@ -95,6 +102,9 @@ void Thread::detach(RtThread* thread)
     free_internal_thread(thread->internal_thread);
     gc::GcRoots::unregister_slot(reinterpret_cast<RtObject**>(&context.thread));
     gc::GcRoots::unregister_slot(reinterpret_cast<RtObject**>(&context.exception));
+    for (auto* c : attached)
+        if (c->waiting_for == &context)
+            c->waiting_for = nullptr;
     attached.erase(std::find(attached.begin(), attached.end(), &context));
     interp::MachineState::release();
     context = {};
@@ -158,19 +168,29 @@ RtResultVoid Thread::free_internal_thread(vm::RtInternalThread* this_thread)
 
 void Thread::sleep(int32_t milliseconds)
 {
-    // No-op for wasm
+    NativeScope native;
+    if (milliseconds < 0)
+    {
+        for (;;)
+            std::this_thread::sleep_for(std::chrono::hours(24));
+    }
+    if (milliseconds == 0)
+        std::this_thread::yield();
+    else
+        std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
 }
 
 bool Thread::yield_internal()
 {
-    // No-op for wasm
-    return false;
+    NativeScope native;
+    std::this_thread::yield();
+    return true;
 }
 
 void Thread::set_state(RtInternalThread* thread, RtThreadState state)
 {
     assert(thread != nullptr);
-    thread->state = state;
+    thread->state = static_cast<RtThreadState>(static_cast<int>(thread->state) | static_cast<int>(state));
 }
 
 void Thread::clear_state(RtInternalThread* thread, RtThreadState state)
@@ -224,37 +244,64 @@ static int32_t get_next_thread_id()
     return ++g_thread_id_counter;
 }
 
+bool Thread::join(RtThread* thread, int ms)
+{
+    auto done = [&] { return (int(thread->internal_thread->state) & int(RtThreadState::Stopped)) != 0; };
+    if (ms < 0)
+    {
+        stopped.wait(execution, done);
+        return true;
+    }
+    return stopped.wait_for(execution, std::chrono::milliseconds(ms), done);
+}
+
 bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
 {
-    RtInternalThread* internal_thread = thread->internal_thread;
-    if ((int32_t)get_state(internal_thread) & (int32_t)RtThreadState::Aborted)
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+    return false;
+#else
+    auto* internal = thread->internal_thread;
+    if (!start || !(int(internal->state) & int(RtThreadState::Unstarted)))
+        return false;
+
+    struct Launch
     {
-        return internal_thread->handle != nullptr;
-    }
-    // StartData* start_data = (StartData*)gc::GarbageCollector::allocate_fixed(sizeof(StartData));
-    // start_data->m_Thread = thread;
-    // start_data->m_Domain = AppDomain::get_default_appdomain();
-    // start_data->m_Delegate = start;
-    // start_data->m_StartArg = thread->thread_start_arg;
-    // start_data->m_Semaphore = nullptr;
+        RtObject* thread;
+        RtObject* callback;
+    };
 
-    RtNativeThread* native_thread = internal_thread->handle;
-    // TODO
-    // native_thread->set_stack_size(internal_thread->stack_size);
-    // native_thread->set_explicit_apartment_state(internal_thread->apartment_state);
-    // auto ret = native_thread->run(start_data);
-    // if (ret != 0)
-    // {
-    //     return false;
-    // }
-    // return true;
-    internal_thread->state = (RtThreadState)((int32_t)internal_thread->state & ~(int32_t)RtThreadState::Unstarted);
-
-    // TODO: Get thread id from native thread
-    // internal_thread->thread_id = native_thread->thread_id;
-    internal_thread->managed_id = get_next_thread_id();
-    internal_thread->handle = native_thread;
+    auto* launch = new Launch{reinterpret_cast<RtObject*>(thread), reinterpret_cast<RtObject*>(start)};
+    gc::GcRoots::register_slot(&launch->thread);
+    gc::GcRoots::register_slot(&launch->callback);
+    ++workers;
+    clear_state(internal, RtThreadState::Unstarted);
+    std::thread(
+        [launch, thread]
+        {
+            execution.lock();
+            interp::MachineState::initialize();
+            context.thread = thread;
+            context.machine = &interp::MachineState::get_global_machine_state();
+            attached.push_back(&context);
+            gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.thread));
+            gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.exception));
+            auto* callback = launch->callback;
+            auto* invoke = Class::get_method_for_name(callback->klass, "Invoke", 0, false);
+            int count = invoke ? 0 : 1;
+            if (!invoke)
+                invoke = Class::get_method_for_name(callback->klass, "Invoke", 1, false);
+            if (!invoke || Runtime::invoke_object_arguments_with_run_cctor(invoke, callback, &thread->thread_start_arg, count).is_err())
+                std::terminate();
+            gc::GcRoots::unregister_slot(&launch->callback);
+            gc::GcRoots::unregister_slot(&launch->thread);
+            delete launch;
+            --workers;
+            stopped.notify_all();
+            detach(thread);
+        })
+        .detach();
     return true;
+#endif
 }
 
 void Thread::abort(RtThread* thread)

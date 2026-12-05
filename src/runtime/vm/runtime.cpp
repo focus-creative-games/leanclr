@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "execution.h"
+#include <unordered_map>
 #include "utils/scope_guard.h"
 #include "host/services.h"
 #include "bcl/adapter.h"
@@ -53,7 +54,11 @@ struct ObjectInvokeScope
         size_t index;
     };
 
-    static ObjectInvokeScope* current;
+    static ObjectInvokeScope*& top()
+    {
+        return vm::context.objects;
+    }
+
     ObjectInvokeScope* previous;
     RtObject* target;
     RtArray* parameter_array = nullptr;
@@ -64,14 +69,14 @@ struct ObjectInvokeScope
     interp::RtStackObject* return_buffer = nullptr;
     bool return_byref = false;
 
-    ObjectInvokeScope(RtObject* obj, RtObject** args, size_t count) : previous(current), target(obj), parameters(args), parameter_count(count)
+    ObjectInvokeScope(RtObject* obj, RtObject** args, size_t count) : previous(top()), target(obj), parameters(args), parameter_count(count)
     {
-        current = this;
+        top() = this;
     }
 
     ~ObjectInvokeScope()
     {
-        current = previous;
+        top() = previous;
     }
 
     ObjectInvokeScope(const ObjectInvokeScope&) = delete;
@@ -79,65 +84,66 @@ struct ObjectInvokeScope
 
     static void visit_roots(gc::GcVisitObjectRoot visit, void* context)
     {
-        for (auto* scope = current; scope; scope = scope->previous)
-        {
+        for (auto* c : attached)
+            for (auto* scope = c->objects; scope; scope = scope->previous)
+            {
 #if LEANCLR_GC_MARK_SWEEP
-            auto* array_owner = gc::GarbageCollector::find_object_containing(scope->parameters);
-            if (array_owner)
-                visit(array_owner, context);
+                auto* array_owner = gc::GarbageCollector::find_object_containing(scope->parameters);
+                if (array_owner)
+                    visit(array_owner, context);
 #endif
-            if (scope->parameter_array)
-                visit(scope->parameter_array, context);
-            if (scope->target)
-                visit(scope->target, context);
-            for (size_t i = 0; i < scope->parameter_count; ++i)
-                if (scope->parameters[i])
-                    visit(scope->parameters[i], context);
-            for (size_t i = 0; i < scope->byrefs.size(); ++i)
-            {
-                const auto& entry = scope->byrefs.data()[i];
-                if (entry.holder)
-                    visit(entry.holder, context);
-                if (entry.nullable_value)
-                    visit(entry.nullable_value, context);
-            }
-            const auto* klass = scope->return_class;
-            if (!klass || !scope->return_buffer)
-                continue;
-            auto* data = reinterpret_cast<uint8_t*>(scope->return_buffer);
-            if (scope->return_byref)
-            {
-                data = static_cast<uint8_t*>(scope->return_buffer->ptr);
-                if (!data)
+                if (scope->parameter_array)
+                    visit(scope->parameter_array, context);
+                if (scope->target)
+                    visit(scope->target, context);
+                for (size_t i = 0; i < scope->parameter_count; ++i)
+                    if (scope->parameters[i])
+                        visit(scope->parameters[i], context);
+                for (size_t i = 0; i < scope->byrefs.size(); ++i)
+                {
+                    const auto& entry = scope->byrefs.data()[i];
+                    if (entry.holder)
+                        visit(entry.holder, context);
+                    if (entry.nullable_value)
+                        visit(entry.nullable_value, context);
+                }
+                const auto* klass = scope->return_class;
+                if (!klass || !scope->return_buffer)
                     continue;
+                auto* data = reinterpret_cast<uint8_t*>(scope->return_buffer);
+                if (scope->return_byref)
+                {
+                    data = static_cast<uint8_t*>(scope->return_buffer->ptr);
+                    if (!data)
+                        continue;
 #if LEANCLR_GC_MARK_SWEEP
-                auto* owner = gc::GarbageCollector::find_object_containing(data);
-                if (owner)
-                    visit(owner, context);
+                    auto* owner = gc::GarbageCollector::find_object_containing(data);
+                    if (owner)
+                        visit(owner, context);
 #endif
+                }
+                if (!Class::is_value_type(klass))
+                {
+                    auto* obj = *reinterpret_cast<RtObject**>(data);
+                    if (obj)
+                        visit(obj, context);
+                }
+                else
+                {
+                    for (size_t word = 0; word < klass->gc_bitmap_word_count; ++word)
+                        for (size_t bit = 0; bit < Class::kBitsPerWord; ++bit)
+                        {
+                            if (!(klass->gc_bitmap[word] & (size_t(1) << bit)))
+                                continue;
+                            size_t offset = (word * Class::kBitsPerWord + bit) * sizeof(void*);
+                            if (offset < RT_OBJECT_HEADER_SIZE)
+                                continue;
+                            auto* obj = *reinterpret_cast<RtObject**>(data + offset - RT_OBJECT_HEADER_SIZE);
+                            if (obj)
+                                visit(obj, context);
+                        }
+                }
             }
-            if (!Class::is_value_type(klass))
-            {
-                auto* obj = *reinterpret_cast<RtObject**>(data);
-                if (obj)
-                    visit(obj, context);
-            }
-            else
-            {
-                for (size_t word = 0; word < klass->gc_bitmap_word_count; ++word)
-                    for (size_t bit = 0; bit < Class::kBitsPerWord; ++bit)
-                    {
-                        if (!(klass->gc_bitmap[word] & (size_t(1) << bit)))
-                            continue;
-                        size_t offset = (word * Class::kBitsPerWord + bit) * sizeof(void*);
-                        if (offset < RT_OBJECT_HEADER_SIZE)
-                            continue;
-                        auto* obj = *reinterpret_cast<RtObject**>(data + offset - RT_OBJECT_HEADER_SIZE);
-                        if (obj)
-                            visit(obj, context);
-                    }
-            }
-        }
     }
 
     void copy_back()
@@ -163,8 +169,6 @@ struct ObjectInvokeScope
         }
     }
 };
-
-ObjectInvokeScope* ObjectInvokeScope::current = nullptr;
 
 // Helper structure for managing temporary buffers during method invocation
 struct ScopeBufferGuard
@@ -505,7 +509,7 @@ void Runtime::shutdown()
     // A reentrant shutdown during startup must not invalidate the init stack.
     if (runtime_state == State::Initializing || runtime_state == State::Stopped)
         return;
-    if (runtime_state == State::Running && (!context.owns || attached.size() != 1 || context.thread != Thread::get_main_thread()))
+    if (runtime_state == State::Running && (!context.owns || workers || attached.size() != 1 || context.thread != Thread::get_main_thread()))
         return;
     Environment::shutdown();
     runtime_state = State::Stopped;
@@ -560,6 +564,18 @@ static RtResultVoid fail_initializer(metadata::RtClass* klass, RtErr error)
 static RtResultVoid run_initializer(const metadata::RtClass* type, bool run_module)
 {
     auto* klass = const_cast<metadata::RtClass*>(type);
+    static std::unordered_map<const metadata::RtClass*, ThreadContext*> owners;
+    static std::condition_variable_any initialized;
+    if (klass->cctor_status == metadata::RtCCtorStatus::Initing)
+    {
+        auto* owner = owners.at(klass);
+        for (auto* t = owner; t; t = t->waiting_for)
+            if (t == &context)
+                RET_VOID_OK();
+        context.waiting_for = owner;
+        initialized.wait(execution, [&] { return klass->cctor_status != metadata::RtCCtorStatus::Initing; });
+        context.waiting_for = nullptr;
+    }
     if (klass->cctor_status == metadata::RtCCtorStatus::Failed)
     {
         const auto& failure = get_s_initializer_failures().at(klass);
@@ -571,6 +587,13 @@ static RtResultVoid run_initializer(const metadata::RtClass* type, bool run_modu
     if (klass->cctor_status != metadata::RtCCtorStatus::NotInited)
         RET_VOID_OK();
     RET_ERR_ON_FAIL(Class::initialize_all(klass));
+    owners.emplace(klass, &context);
+    auto release = utils::make_scope_exit(
+        [&]
+        {
+            owners.erase(klass);
+            initialized.notify_all();
+        });
     Class::set_cctor_initing(klass);
     if (run_module)
     {
@@ -602,7 +625,7 @@ RtResultVoid Runtime::run_class_static_constructor_hierarchy(const metadata::RtC
         return RtErr::InvalidOperation;
     assert(klass);
     if (klass->cctor_status == metadata::RtCCtorStatus::Initing)
-        RET_VOID_OK();
+        return run_initializer(klass, true);
     if (Class::is_cctor_not_finished(klass))
     {
         RET_ERR_ON_FAIL(run_class_static_constructor(klass));

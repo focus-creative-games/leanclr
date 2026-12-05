@@ -355,6 +355,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("VerifyFinalizerReleased");
     std::puts("Reference-array element finalization passed");
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+    invoke_finalizer_case("Threads");
     require(leanclr_leave_execution(), "owner leaves");
     std::thread host(
         [&]

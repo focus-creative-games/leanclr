@@ -73,6 +73,8 @@ RtResultVoid Class::init_corlib_classes(metadata::RtModuleDef* corlib)
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_array_type_mismatch_exception, get_class_must_exist(corlib, "System.ArrayTypeMismatchException"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_out_of_memory_exception, get_class_must_exist(corlib, "System.OutOfMemoryException"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_bad_image_format_exception, get_class_must_exist(corlib, "System.BadImageFormatException"));
+    UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_sync_lock, get_class_must_exist(corlib, "System.Threading.SynchronizationLockException"));
+    UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_thread_static, get_class_must_exist(corlib, "System.ThreadStaticAttribute"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_file_not_found_exception, get_class_must_exist(corlib, "System.IO.FileNotFoundException"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_entry_point_not_found_exception, get_class_must_exist(corlib, "System.EntryPointNotFoundException"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_missing_member_exception, get_class_must_exist(corlib, "System.MissingMemberException"));

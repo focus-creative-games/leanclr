@@ -56,11 +56,15 @@ RtResultVoid SystemThreadingThread::set_priority_native(vm::RtThread* this_threa
 
 RtResult<bool> SystemThreadingThread::join_internal(vm::RtThread* this_thread, int32_t milliseconds) noexcept
 {
-    RET_OK(true);
+    if (milliseconds < -1)
+        RET_ERR(RtErr::ArgumentOutOfRange);
+    RET_OK(vm::Thread::join(this_thread, milliseconds));
 }
 
 RtResultVoid SystemThreadingThread::sleep_internal(int32_t milliseconds) noexcept
 {
+    if (milliseconds < -1)
+        RET_ERR(RtErr::ArgumentOutOfRange);
     vm::Thread::sleep(milliseconds);
     RET_VOID_OK();
 }

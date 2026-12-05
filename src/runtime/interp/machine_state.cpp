@@ -16,8 +16,6 @@ namespace leanclr
 {
 namespace interp
 {
-MethodArgumentRoots* MethodArgumentRoots::current = nullptr;
-IndirectArgumentRoots* IndirectArgumentRoots::current = nullptr;
 
 static void visit_machine_state_roots(gc::GcVisitObjectRoot visit, void* userdata)
 {
@@ -182,7 +180,7 @@ static void visit_interpreter_frame_roots(const RtInterpMethodInfo* imi, RtStack
 
 void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) const
 {
-    for (auto* roots = IndirectArgumentRoots::current; roots; roots = roots->previous)
+    for (auto* roots = owner->indirect; roots; roots = roots->previous)
     {
         if (!roots->args)
             continue;
@@ -195,7 +193,7 @@ void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) cons
             visit_typed_argument_roots(&type, &slot, visit, userdata);
         }
     }
-    for (auto* roots = MethodArgumentRoots::current; roots != nullptr; roots = roots->previous)
+    for (auto* roots = owner->direct; roots != nullptr; roots = roots->previous)
         visit_method_argument_roots(roots->method, roots->args, roots->method->total_arg_stack_object_size, visit, userdata);
     for (uint32_t i = 0; i < _frame_stack_top; ++i)
     {

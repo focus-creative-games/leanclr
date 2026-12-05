@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "interp_defs.h"
+#include "vm/execution.h"
 #include "gc/gc_roots.h"
 #include "utils/rt_span.h"
 
@@ -35,17 +36,21 @@ struct MethodArgumentRoots
     const metadata::RtMethodInfo* method;
     RtStackObject* args;
     MethodArgumentRoots* previous;
-    static MethodArgumentRoots* current;
+
+    static MethodArgumentRoots*& top()
+    {
+        return vm::context.direct;
+    }
 
     MethodArgumentRoots(const metadata::RtMethodInfo* method, const RtStackObject* args)
-        : method(method), args(const_cast<RtStackObject*>(args)), previous(current)
+        : method(method), args(const_cast<RtStackObject*>(args)), previous(top())
     {
-        current = this;
+        top() = this;
     }
 
     ~MethodArgumentRoots()
     {
-        current = previous;
+        top() = previous;
     }
 
     MethodArgumentRoots(const MethodArgumentRoots&) = delete;
@@ -59,16 +64,20 @@ struct IndirectArgumentRoots
     const metadata::RtMethodInfo* method;
     void** args;
     IndirectArgumentRoots* previous;
-    static IndirectArgumentRoots* current;
 
-    IndirectArgumentRoots(const metadata::RtMethodInfo* method, void** args) : method(method), args(args), previous(current)
+    static IndirectArgumentRoots*& top()
     {
-        current = this;
+        return vm::context.indirect;
+    }
+
+    IndirectArgumentRoots(const metadata::RtMethodInfo* method, void** args) : method(method), args(args), previous(top())
+    {
+        top() = this;
     }
 
     ~IndirectArgumentRoots()
     {
-        current = previous;
+        top() = previous;
     }
 
     IndirectArgumentRoots(const IndirectArgumentRoots&) = delete;
@@ -80,6 +89,7 @@ class MachineState
   public:
     static void initialize();
     static void release();
+    vm::ThreadContext* owner = &vm::context;
     void visit_roots(gc::GcVisitObjectRoot visit, void* userdata) const;
 
     static MachineState& get_global_machine_state()

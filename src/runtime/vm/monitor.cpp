@@ -1,82 +1,123 @@
 #include "monitor.h"
-#include "utils/hashmap.h"
+#include "execution.h"
+#include "gc/gc_roots.h"
+#include <unordered_map>
+#include <list>
+#include <chrono>
 
-namespace leanclr
+namespace leanclr::vm
 {
-namespace vm
+namespace
 {
+struct Record
+{
+    ThreadContext* owner = nullptr;
+    unsigned depth = 0, contenders = 0;
+    std::list<bool> sleepers;
+};
 
-static utils::HashMap<RtObject*, int32_t>& get_g_monitor_count()
-{
-    static utils::HashMap<RtObject*, int32_t> value;
-    return value;
-}
+std::unordered_map<RtObject*, Record> locks;
+std::condition_variable_any changed;
 
-void Monitor::enter(RtObject* obj)
+template <class F>
+bool wait_until(int ms, F predicate)
 {
-    // FIXME
-    get_g_monitor_count()[obj]++;
-}
-
-void Monitor::exit(RtObject* obj)
-{
-    // FIXME
-    auto it = get_g_monitor_count().find(obj);
-    if (it == get_g_monitor_count().end())
+    if (ms < 0)
     {
-        return;
+        changed.wait(execution, predicate);
+        return true;
     }
-    it->second--;
-    if (it->second == 0)
-    {
-        get_g_monitor_count().erase(it);
-    }
+    return changed.wait_for(execution, std::chrono::milliseconds(ms), predicate);
 }
+} // namespace
 
-bool Monitor::monitor_test_synchronized(RtObject* obj)
+void visit_monitor_roots(gc::GcVisitObjectRoot visit, void* data)
 {
-    // FIXME
-    auto it = get_g_monitor_count().find(obj);
-    return it != get_g_monitor_count().end();
-}
-
-void Monitor::monitor_pulse(RtObject* obj)
-{
-    // FIXME
-}
-
-void Monitor::monitor_pulse_all(RtObject* obj)
-{
-    // FIXME
-}
-
-bool Monitor::monitor_wait(RtObject* obj, int32_t milliseconds_timeout)
-{
-    // FIXME
-    auto it = get_g_monitor_count().find(obj);
-    return it != get_g_monitor_count().end();
+    for (auto& p : locks)
+        visit(p.first, data);
 }
 
 bool Monitor::monitor_try_enter(RtObject* obj, int32_t timeout)
 {
-    // FIXME
-    get_g_monitor_count()[obj]++;
+    auto& r = locks[obj];
+    if (r.owner && r.owner != &context)
+    {
+        if (!timeout)
+            return false;
+        ++r.contenders;
+        bool success = wait_until(timeout, [&] { return !r.owner; });
+        --r.contenders;
+        if (!success)
+            return false;
+    }
+    r.owner = &context;
+    ++r.depth;
     return true;
 }
 
-void Monitor::monitor_try_enter_with_atomic_var(RtObject* obj, int32_t timeout, bool* lock_taken)
+void Monitor::enter(RtObject* obj)
 {
-    // FIXME
-    get_g_monitor_count()[obj]++;
-    *lock_taken = true;
+    monitor_try_enter(obj, -1);
+}
+
+void Monitor::exit(RtObject* obj)
+{
+    auto& r = locks.at(obj);
+    if (--r.depth)
+        return;
+    r.owner = nullptr;
+    if (r.contenders)
+        changed.notify_all();
+    else if (r.sleepers.empty())
+        locks.erase(obj);
+}
+
+bool Monitor::monitor_test_synchronized(RtObject* obj)
+{
+    auto it = locks.find(obj);
+    return it != locks.end() && it->second.owner;
 }
 
 bool Monitor::monitor_test_owner(RtObject* obj)
 {
-    // FIXME
-    auto it = get_g_monitor_count().find(obj);
-    return it != get_g_monitor_count().end();
+    auto it = locks.find(obj);
+    return it != locks.end() && it->second.owner == &context;
 }
 
-} // namespace vm
-} // namespace leanclr
+void Monitor::monitor_pulse(RtObject* obj)
+{
+    for (auto& ready : locks.at(obj).sleepers)
+        if (!ready)
+        {
+            ready = true;
+            changed.notify_all();
+            break;
+        }
+}
+
+void Monitor::monitor_pulse_all(RtObject* obj)
+{
+    for (auto& ready : locks.at(obj).sleepers)
+        ready = true;
+    changed.notify_all();
+}
+
+bool Monitor::monitor_wait(RtObject* obj, int32_t ms)
+{
+    auto& r = locks.at(obj);
+    auto pos = r.sleepers.insert(r.sleepers.end(), false);
+    auto depth = r.depth;
+    r.depth = 1;
+    exit(obj);
+    bool signaled = wait_until(ms, [&] { return *pos; });
+    r.sleepers.erase(pos);
+    enter(obj);
+    r.depth = depth;
+    return signaled;
+}
+
+void Monitor::monitor_try_enter_with_atomic_var(RtObject* obj, int32_t ms, bool* taken)
+{
+    *taken = monitor_try_enter(obj, ms);
+}
+} // namespace leanclr::vm

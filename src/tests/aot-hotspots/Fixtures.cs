@@ -3,6 +3,26 @@ using System.Runtime.CompilerServices;
 
 public static class HotspotFixtures
 {
+    static object gate = new object();
+    static int ready;
+    static void Worker()
+    {
+        lock (gate) { ready = 1; System.Threading.Monitor.Pulse(gate); }
+        System.GC.Collect();
+    }
+    public static void Threads()
+    {
+        var survivor = new Leaf { Value = 42 };
+        var t = new System.Threading.Thread(Worker);
+        lock (gate)
+        {
+            ready = 0;
+            t.Start();
+            while (ready == 0)
+                if (!System.Threading.Monitor.Wait(gate, 5000)) throw new System.Exception();
+        }
+        if (!t.Join(5000) || survivor.Value != 42) throw new System.Exception();
+    }
     public class Base { public int Value; public virtual int Add(int x) { return Value + x; } }
     public class Middle : Base { }
     public sealed class Leaf : Middle { public override int Add(int x) { return Value + x + 1; } }

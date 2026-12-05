@@ -69,6 +69,8 @@ struct CorLibTypes
     metadata::RtClass* cls_out_of_memory_exception;
     metadata::RtClass* cls_bad_image_format_exception;
     metadata::RtClass* cls_file_not_found_exception;
+    metadata::RtClass* cls_sync_lock;
+    metadata::RtClass* cls_thread_static;
     metadata::RtClass* cls_entry_point_not_found_exception;
     metadata::RtClass* cls_missing_member_exception;
     metadata::RtClass* cls_not_supported_exception;
@@ -296,7 +298,8 @@ class Class
 
     static bool is_cctor_not_finished(const metadata::RtClass* klass)
     {
-        return klass->cctor_status == metadata::RtCCtorStatus::NotInited || klass->cctor_status == metadata::RtCCtorStatus::Failed;
+        return klass->cctor_status == metadata::RtCCtorStatus::Initing || klass->cctor_status == metadata::RtCCtorStatus::NotInited ||
+               klass->cctor_status == metadata::RtCCtorStatus::Failed;
     }
 
     static bool is_cctor_not_finished_hierarchy(const metadata::RtClass* klass)

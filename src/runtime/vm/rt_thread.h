@@ -64,6 +64,7 @@ class Thread
 
     static void set_default_affinity_mask(int64_t affinity_mask);
 
+    static bool join(RtThread*, int);
     static bool start_thread(RtThread* thread, vm::RtMulticastDelegate* start);
 
     static void abort(RtThread* thread);

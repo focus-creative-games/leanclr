@@ -10,7 +10,9 @@ namespace leanclr
 namespace interp
 {
 class MachineState;
-}
+struct MethodArgumentRoots;
+struct IndirectArgumentRoots;
+} // namespace interp
 
 namespace codegen
 {
@@ -20,6 +22,7 @@ class AotRootScope;
 namespace vm
 {
 struct RtThread;
+struct ObjectInvokeScope;
 struct RtException;
 
 struct ThreadContext
@@ -28,6 +31,10 @@ struct ThreadContext
     RtException* exception = nullptr;
     interp::MachineState* machine = nullptr;
     codegen::AotRootScope* roots = nullptr;
+    ObjectInvokeScope* objects = nullptr;
+    interp::MethodArgumentRoots* direct = nullptr;
+    interp::IndirectArgumentRoots* indirect = nullptr;
+    ThreadContext* waiting_for = nullptr;
     void* flows = nullptr;
     bool owns = false;
     unsigned ticks = 0;
@@ -71,6 +78,7 @@ class Execution
 };
 
 inline Execution execution;
+inline unsigned workers = 0;
 
 class NativeScope
 {

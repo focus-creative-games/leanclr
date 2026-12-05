@@ -37,6 +37,7 @@ enum class RtErr : uint8_t
     FileNotFound,
     InvalidOperation,
     ModuleAlreadyLoaded,
+    SynchronizationLock,
 };
 } // namespace core
 } // namespace leanclr

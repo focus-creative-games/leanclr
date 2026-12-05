@@ -47,7 +47,8 @@ extern "C"
     bool leanclr_detach_thread()
     {
         auto& c = vm::context;
-        if (!c.owns || !c.thread || c.thread == vm::Thread::get_main_thread() || c.roots || c.machine->get_frame_stack_top())
+        if (!c.owns || !c.thread || c.thread == vm::Thread::get_main_thread() || c.roots || c.direct || c.indirect || c.objects ||
+            c.machine->get_frame_stack_top())
             return false;
         vm::Thread::detach(c.thread);
         return true;

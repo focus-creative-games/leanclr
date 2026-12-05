@@ -11,6 +11,8 @@ namespace icalls
 
 RtResultVoid SystemThreadingMonitor::enter(vm::RtObject* monitor) noexcept
 {
+    if (!monitor)
+        RET_ERR(RtErr::ArgumentNull);
     vm::Monitor::enter(monitor);
     RET_VOID_OK();
 }
@@ -25,6 +27,10 @@ static RtResultVoid enter_invoker(metadata::RtManagedMethodPointer, const metada
 
 RtResultVoid SystemThreadingMonitor::exit(vm::RtObject* monitor) noexcept
 {
+    if (!monitor)
+        RET_ERR(RtErr::ArgumentNull);
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        RET_ERR(RtErr::SynchronizationLock);
     vm::Monitor::exit(monitor);
     RET_VOID_OK();
 }
@@ -54,6 +60,10 @@ static RtResultVoid monitor_test_synchronized_invoker(metadata::RtManagedMethodP
 
 RtResultVoid SystemThreadingMonitor::monitor_pulse(vm::RtObject* monitor) noexcept
 {
+    if (!monitor)
+        RET_ERR(RtErr::ArgumentNull);
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        RET_ERR(RtErr::SynchronizationLock);
     vm::Monitor::monitor_pulse(monitor);
     RET_VOID_OK();
 }
@@ -68,6 +78,10 @@ static RtResultVoid monitor_pulse_invoker(metadata::RtManagedMethodPointer, cons
 
 RtResultVoid SystemThreadingMonitor::monitor_pulse_all(vm::RtObject* monitor) noexcept
 {
+    if (!monitor)
+        RET_ERR(RtErr::ArgumentNull);
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        RET_ERR(RtErr::SynchronizationLock);
     vm::Monitor::monitor_pulse_all(monitor);
     RET_VOID_OK();
 }
@@ -82,6 +96,10 @@ static RtResultVoid monitor_pulse_all_invoker(metadata::RtManagedMethodPointer, 
 
 RtResult<bool> SystemThreadingMonitor::monitor_wait(vm::RtObject* monitor, int32_t milliseconds_timeout) noexcept
 {
+    if (!monitor)
+        RET_ERR(RtErr::ArgumentNull);
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        RET_ERR(RtErr::SynchronizationLock);
     RET_OK(vm::Monitor::monitor_wait(monitor, milliseconds_timeout));
 }
 
@@ -98,6 +116,8 @@ static RtResultVoid monitor_wait_invoker(metadata::RtManagedMethodPointer, const
 
 RtResultVoid SystemThreadingMonitor::monitor_try_enter_with_atomic_var(vm::RtObject* monitor, int32_t timeout, bool* lock_taken) noexcept
 {
+    if (!monitor)
+        RET_ERR(RtErr::ArgumentNull);
     vm::Monitor::monitor_try_enter_with_atomic_var(monitor, timeout, lock_taken);
     RET_VOID_OK();
 }
