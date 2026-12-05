@@ -47,6 +47,15 @@ class HandleIndex
   public:
     ~HandleIndex()
     {
+        for (size_t i = 0; i < capacity_; ++i)
+            if (auto* h = at(i))
+                alloc::GeneralAllocation::free(h);
+        while (s_freed_handle_head)
+        {
+            auto* h = s_freed_handle_head;
+            s_freed_handle_head = h->next;
+            alloc::GeneralAllocation::free(h);
+        }
         alloc::GeneralAllocation::free(slots_);
     }
 
