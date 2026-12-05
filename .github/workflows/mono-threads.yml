@@ -1,0 +1,34 @@
+name: Mono thread and GC contracts
+on:
+  push:
+    branches: [mono-full]
+  pull_request:
+    branches: [mono-full]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, args: '--all-protocols'}
+          - {os: ubuntu-24.04, args: '--sanitizers address,undefined'}
+          - {os: ubuntu-24.04, args: '--sanitizers thread'}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: python scripts/test/aot-hotspots.py ${{ matrix.args }}
+        env:
+          DOTNET_ROLL_FORWARD: LatestPatch
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          TSAN_OPTIONS: halt_on_error=1
+      - run: ctest --test-dir out/aot-hotspots/build -C Release --repeat until-fail:10 --output-on-failure
+      - if: runner.os == 'Windows'
+        run: ./scripts/test/mono-inventory.ps1

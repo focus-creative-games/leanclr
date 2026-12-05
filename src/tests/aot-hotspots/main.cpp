@@ -14,6 +14,7 @@
 #include "profile/profile.h"
 #include "gc/mark_sweep/small_heap_arena.h"
 #include <chrono>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -239,6 +240,7 @@ static void arena_boundaries()
 #include "metadata/aot_module.h"
 #include <thread>
 #include <chrono>
+#include <algorithm>
 
 int main(int argc, char** argv)
 {
@@ -372,6 +374,11 @@ int main(int argc, char** argv)
     invoke_finalizer_case("ThreadProbe");
     invoke_finalizer_case("Stress");
     invoke_finalizer_case("Events");
+#ifdef HOTSPOT_AOT
+    require(vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "SpinProbe")->invoker_type == metadata::RtInvokerType::Aot,
+            "SpinProbe must be AOT");
+#endif
+    invoke_finalizer_case("SpinProbe");
     const auto* compute = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "Compute");
     int count = 100000;
     if (std::getenv("LEANCLR_THREAD_BENCH"))
@@ -428,6 +435,20 @@ int main(int argc, char** argv)
     auto* kept = static_cast<vm::RtObject*>(leanclr_handle_target(handle));
     require(kept && *reinterpret_cast<int32_t*>(kept + 1) == expected, "host root survives");
     leanclr_release_handle(handle);
+    if (std::getenv("LEANCLR_THREAD_BENCH"))
+    {
+        invoke_finalizer_case("PrepareLiveSet");
+        gc::GarbageCollector::collect();
+        double ms[100];
+        for (auto& elapsed : ms)
+        {
+            auto before = Clock::now();
+            gc::GarbageCollector::collect();
+            elapsed = std::chrono::duration<double, std::milli>(Clock::now() - before).count();
+        }
+        std::sort(ms, ms + 100);
+        std::printf("FullGC used %lld p50 %.3f p99 %.3f max %.3f ms\n", static_cast<long long>(gc::GarbageCollector::get_used_size()), ms[49], ms[98], ms[99]);
+    }
 #endif
     return 0;
 }

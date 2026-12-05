@@ -1,4 +1,4 @@
-"""Build the production Cast/Delegate/NewArray boundary checks (Windows x64)."""
+"""Build the production Cast/Delegate/NewArray boundary checks (Windows or Linux x64)."""
 import argparse
 import json
 import os
@@ -14,6 +14,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--all-protocols', action='store_true')
     ap.add_argument('--gc-debug', action='store_true')
+    ap.add_argument('--sanitizers', choices=['address,undefined', 'thread'])
+    ap.add_argument('--roslyn', action='store_true')
     opts = ap.parse_args()
     os.environ['MSBuildEnableWorkloadResolver'] = 'false'
     out = ROOT / ('out/aot-hotspots-debug' if opts.gc_debug else 'out/aot-hotspots')
@@ -28,8 +30,13 @@ def main():
             raise RuntimeError((out / (label + '.log')).read_text(errors='replace')[-3500:])
 
     bcl = ROOT / 'src/libraries/mono-4.5'
-    csc = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-    run([csc, '/nologo', '/noconfig', '/optimize+', '/nostdlib+', '/target:exe', '/out:' + str(stage / 'HotspotFixtures.dll'),
+    if os.name == 'nt' and not opts.roslyn:
+        compiler = [Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe']
+    else:
+        sdk = subprocess.check_output(['dotnet', '--list-sdks'], text=True).splitlines()[-1]
+        version, path = sdk.split(' [', 1)
+        compiler = ['dotnet', Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll', '/langversion:5']
+    run([*compiler, '/nologo', '/noconfig', '/optimize+', '/nostdlib+', '/target:exe', '/out:' + str(stage / 'HotspotFixtures.dll'),
          '/r:' + str(bcl / 'mscorlib.dll'), SOURCE / 'Fixtures.cs'], 'csc')
     shutil.copy2(bcl / 'mscorlib.dll', stage)
     (stage / 'HotspotFixtures.runtimeconfig.json').write_text(json.dumps({'runtimeOptions': {
@@ -45,7 +52,10 @@ def main():
         build = out / 'build'
         run(['dotnet', ROOT / 'out/dotnet/LeanAOT/Release/net8.0/LeanAOT.dll', '-d', stage, '-d', bcl,
              '-a', 'HotspotFixtures', '-o', generated, '--leanaot-aot-rule-file', SOURCE / 'aot.xml', *flags], name + '-generate')
-        run(['cmake', '-S', SOURCE, '-B', build, '-A', 'x64', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release',
+        platform = ['-A', 'x64'] if os.name == 'nt' else ['-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_C_COMPILER=clang', '-DCMAKE_CXX_COMPILER=clang++']
+        if opts.sanitizers:
+            platform.append('-DLEANCLR_SANITIZERS=' + opts.sanitizers)
+        run(['cmake', '-S', SOURCE, '-B', build, *platform, '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release',
              '-DHOTSPOT_AOT_CPP=' + str(generated), '-DHOTSPOT_DLLS=' + str(stage),
              '-DLEANCLR_GC_DEBUG=' + ('ON' if opts.gc_debug else 'OFF')], name + '-configure')
         run(['cmake', '--build', build, '--config', 'Release', '--parallel', '4'], name + '-build')

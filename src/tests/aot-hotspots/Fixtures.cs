@@ -84,6 +84,28 @@ public static class HotspotFixtures
         manual.Close();
         signal.Close();
     }
+    static volatile int phase;
+    static void CollectWhileSpinning()
+    {
+        while (phase == 0) {}
+        GC.Collect();
+        phase = 2;
+    }
+    public static void SpinProbe()
+    {
+        var t = new System.Threading.Thread(CollectWhileSpinning);
+        t.Start();
+        var live = new Leaf { Value = 98 };
+        phase = 1;
+        while (phase != 2) {}
+        if (live.Value != 98 || !t.Join(5000)) throw new Exception();
+    }
+    public static void PrepareLiveSet()
+    {
+        var roots = new Leaf[10000];
+        for (int i = 0; i < roots.Length; ++i) roots[i] = new Leaf { Value = i };
+        key = roots;
+    }
     static int ready;
     public static void ThreadProbe()
     {
