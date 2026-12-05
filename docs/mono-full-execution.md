@@ -18,25 +18,39 @@ modify the heap, exposed argument buffers or other published roots.
 
 ## Scheduling and compatibility
 
-A FIFO execution lock serializes shared heap access, metadata, icalls and
-initialization. Each thread has separate interpreter, exception, native
-argument and AOT root chains. Contended polls yield periodically on backward
-branches and at AOT call sites. Blocking monitors, unnamed event waits,
-sleep and join release execution. Arbitrary foreign calls require host
-cooperation. There is no hard upper bound on time to reach a safe point.
+A FIFO scheduler admits exclusive VM work and compatible heap workers.
+An exclusive request drains active heap workers at loop safe points before
+enumerating their stacks. Blocking monitors, unnamed event waits, sleep
+and join release execution. Foreign calls require host cooperation.
 
-Only eligible static integer loops without shared memory, calls or EH
-release execution for parallel computation. The interpreter uses private
-scratch space and leaves its published frame unchanged. Instrumented
-methods use the synchronized path. General shared-heap parallelism remains
-open. Managed priority is recorded without changing OS scheduling.
-Thread interruption, abort, named events, mutex/semaphore waits, thread
-pools and incremental GC are outside the validated subset.
+The interpreter and LeanAOT classify methods before execution.
 
-Regenerate AOT with the mono-full tool. Execution protocol v1 uses bit 8
-of the module protocol word. Its low three bits retain the return ABI.
-Registration rejects older modules. Host icalls need a matching typed
-lite entry for direct AOT and an invoker for interpreted calls.
+* Pure integer loops can use private storage without blocking collection.
+* Loops confined to their object and array arguments claim the complete
+  receiver set. Readers can share. A writer excludes overlapping claims.
+* Reference traversals can discover aliases. These kernels synchronize
+  through a common table of object locks, hold at most one lock and drop
+  it before parking. Open and closed kernels cannot overlap when either
+  writes. This conservative rule also protects mixed-backend access.
+* Constructors and array allocation in a straight-line prologue stay
+  exclusive. Such methods enter graph mode at a backward branch only
+  when no branch can re-enter the prologue.
+
+Eligible loops include instance methods, numeric fields and array elements.
+General calls, allocations inside loops, EH, byrefs and unrecognized IL
+remain exclusive. Allocation positions are spread over four parts of
+each arena. The allocator can reuse all free space. Concurrency depends
+on the workload. Locks may collide and pause time has no hard bound.
+
+Thread priority is recorded without changing OS scheduling. Interruption,
+abort, named events, mutex/semaphore waits, thread pools and incremental
+GC are outside the validated subset.
+
+Regenerate all AOT data and code together with the mono-full tool.
+Protocol v2 stores version 2 above the low byte of the module protocol
+word. The low three bits select the return ABI. Older versions are
+rejected. Indirect calls use canonical typed entries. Host icalls need a
+matching typed lite entry for direct AOT and an interpreter invoker.
 
 ## Verification
 
@@ -58,7 +72,26 @@ Native import concentrations include gdiplus, MonoPosixHelper, Cairo and
 BTLS. Pin a matching upstream Mono runtime and run per-platform behavior
 comparisons before claiming full compatibility.
 
-## Local performance sample
+## Shared heap performance
+
+Windows x64 Release, i5-13600KF. Seven-run medians for two calls including
+thread startup. Each call allocates one object and one array, then reads
+and writes them in a loop. The two calls operate on disjoint objects in
+the same heap. Iteration counts differ between backends.
+
+| Backend | Iterations | 9d0e9538 serial / parallel ms | 7ca5facb serial / parallel ms |
+|---|---:|---:|---:|
+| AOT | 8000000 | 23.014 / 104.503 | 18.959 / 9.691 |
+| Interpreter | 1000000 | 62.040 / 80.510 | 64.457 / 32.626 |
+
+With three heap workers, one collector and 10000 retained objects, the
+worst batch P99 from request to releasing execution was 0.178 ms for
+AOT and 0.197 ms for the interpreter over seven batches of 100 collections.
+This includes admission but excludes OS scheduling after release.
+Throughput for shared mutable graphs and allocation-heavy workloads
+cannot be inferred from the disjoint-object benchmark.
+
+## Earlier scalar baseline
 
 Windows x64 Release on an i5-13600KF at d2f9257b. Medians of seven runs,
 two identical calls serially versus two threads including thread startup.

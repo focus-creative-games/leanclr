@@ -96,7 +96,7 @@ LeanCLR 的运行时分支按 **BCL × 能力级别** 命名，宿主和引擎�
 | `coreclr-minimal` | .NET 10 CoreCLR BCL，精简支持范围 | 由 `coreclr-net10` 改名；按支持清单验收 |
 | `coreclr-full` | CoreCLR BCL，扩展能力目标 | 尚未创建，不用空分支占位 |
 
-完整 BCL 兼容仍在开发中。共享堆访问由执行锁串行化，符合条件的纯计算循环可以并行。宿主阻塞前必须退出托管执行。详见 [线程与 GC 约定](docs/mono-full-execution.md)。
+完整 BCL 兼容仍在开发中。符合条件的循环可并行访问共享堆。分配与通用 VM 服务仍独占执行。宿主阻塞前必须退出托管执行。详见 [线程与 GC 约定](docs/mono-full-execution.md)。
 
 ## 架构与构建配置
 

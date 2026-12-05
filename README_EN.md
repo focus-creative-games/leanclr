@@ -96,7 +96,7 @@ Runtime branches follow **BCL × capability level**. Hosts and engines are adapt
 | `coreclr-minimal` | Minimal .NET 10 CoreCLR BCL scope | Renamed from `coreclr-net10`; acceptance follows the support inventory |
 | `coreclr-full` | Broader CoreCLR capability target | Not created; no placeholder branch |
 
-Full BCL compatibility is in development. Shared heap access is serialized. Eligible arithmetic loops can execute in parallel. Hosts must release execution before blocking. See the [thread and GC contract](docs/mono-full-execution.md).
+Full BCL compatibility is in development. Eligible loops can access the shared heap in parallel. Allocation and general VM services remain exclusive. Hosts must release execution before blocking. See the [thread and GC contract](docs/mono-full-execution.md).
 
 ## Architecture and build compositions
 
