@@ -24,6 +24,14 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y mono-runtime libmono-system-core4.0-cil libmono-system-security4.0-cil
+          mono --version
+          sha256sum /usr/lib/mono/4.5/{mscorlib,System}.dll
+          echo "LEANCLR_MONO_BCL=/usr/lib/mono/4.5" >> "$GITHUB_ENV"
+          echo "LEANCLR_MONO_REFERENCE=mono" >> "$GITHUB_ENV"
       - run: python scripts/test/aot-hotspots.py ${{ matrix.args }}
         env:
           DOTNET_ROLL_FORWARD: LatestPatch

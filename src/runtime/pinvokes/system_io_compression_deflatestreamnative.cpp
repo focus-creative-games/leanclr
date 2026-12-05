@@ -1,3 +1,7 @@
+#include "vm/class.h"
+#include "vm/runtime.h"
+#include "interp/interp_defs.h"
+#include "vmutils/safehandle.h"
 #include "bcl/mono/managed_layouts.h"
 #include "build_config.h"
 #include "metadata/rt_metadata.h"
@@ -395,3 +399,58 @@ extern "C"
         return stream->Write(buffer, count);
     }
 }
+
+namespace leanclr::icalls
+{
+// The Mono feeder is a static method. Its user data is a managed GCHandle
+// owned by DeflateStreamNative through the final flush.
+static const metadata::RtMethodInfo* feeders[2];
+
+template <int Mode>
+static int32_t feed(intptr_t buffer, int32_t length, intptr_t data)
+{
+    interp::RtStackObject args[3] = {}, result{};
+    args[0].ptr = reinterpret_cast<void*>(buffer);
+    args[1].i32 = length;
+    args[2].ptr = reinterpret_cast<void*>(data);
+    if (vm::Runtime::invoke_stackobject_arguments_without_run_cctor(feeders[Mode], args, &result).is_err())
+        return -1;
+    return result.i32;
+}
+
+RtResultVoid invoke_deflate(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* p,
+                            interp::RtStackObject* r) noexcept
+{
+    if (!std::strcmp(method->name, "CreateZStream"))
+    {
+        unsigned mode = p[0].i32;
+        auto* callback = reinterpret_cast<vm::RtMulticastDelegate*>(p[2].obj);
+        if (mode > 1 || !callback || callback->dele.target || !callback->dele.method || callback->dele.method->parent != method->parent ||
+            (feeders[mode] && feeders[mode] != callback->dele.method))
+            RET_ERR(RtErr::Argument);
+        feeders[mode] = callback->dele.method;
+        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, vm::Class::get_class_from_typesig(method->return_type));
+        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, handle, vmutils::SafeHandle::new_safe_handle(klass, 0));
+        auto value = CreateZStream(static_cast<pinvokes::CompressMode>(mode), p[1].i32 != 0, mode ? feed<1> : feed<0>, p[3].ptr);
+        vmutils::SafeHandle::set_handle(handle, value);
+        r->obj = handle;
+    }
+    else if (!std::strcmp(method->name, "CloseZStream"))
+    {
+        r->i32 = CloseZStream(reinterpret_cast<intptr_t>(p[0].ptr));
+    }
+    else
+    {
+        if (!p[0].obj)
+            RET_ERR(RtErr::ArgumentNull);
+        auto stream = vmutils::SafeHandle::get_handle(p[0].obj);
+        if (!std::strcmp(method->name, "Flush"))
+            r->i32 = Flush(stream);
+        else if (!std::strcmp(method->name, "WriteZStream"))
+            r->i32 = WriteZStream(stream, p[1].ptr, p[2].i32);
+        else
+            r->i32 = ReadZStream(stream, p[1].ptr, p[2].i32);
+    }
+    RET_VOID_OK();
+}
+} // namespace leanclr::icalls

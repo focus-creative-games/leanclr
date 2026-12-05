@@ -170,6 +170,16 @@ int32_t query_integer(IntegerQuery query, int64_t* value)
 #else
         return NotSupported;
 #endif
+    case IntegerQuery::ProcessId:
+#if LEANCLR_PLATFORM_WIN
+        *value = GetCurrentProcessId();
+        return 0;
+#elif LEANCLR_PLATFORM_POSIX
+        *value = getpid();
+        return 0;
+#else
+        return NotSupported;
+#endif
     case IntegerQuery::ProcessorCount:
         *value = std::thread::hardware_concurrency();
         return *value > 0 ? 0 : NotSupported;

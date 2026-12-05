@@ -29,7 +29,7 @@ def main():
         if p.returncode:
             raise RuntimeError((out / (label + '.log')).read_text(errors='replace')[-3500:])
 
-    bcl = ROOT / 'src/libraries/mono-4.5'
+    bcl = Path(os.getenv('LEANCLR_MONO_BCL', ROOT / 'src/libraries/mono-4.5'))
     if os.name == 'nt' and not opts.roslyn:
         compiler = [Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe']
     else:
@@ -37,8 +37,12 @@ def main():
         version, path = sdk.split(' [', 1)
         compiler = ['dotnet', Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll', '/langversion:5']
     run([*compiler, '/nologo', '/noconfig', '/optimize+', '/nostdlib+', '/target:exe', '/out:' + str(stage / 'HotspotFixtures.dll'),
-         '/r:' + str(bcl / 'mscorlib.dll'), SOURCE / 'Fixtures.cs'], 'csc')
+         '/r:' + str(bcl / 'mscorlib.dll'), '/r:' + str(bcl / 'System.dll'), SOURCE / 'Fixtures.cs'], 'csc')
     shutil.copy2(bcl / 'mscorlib.dll', stage)
+    for assembly in ['System','Mono.Security','System.Configuration','System.Xml','System.Security','System.Numerics','System.Core']:
+        shutil.copy2(bcl / (assembly + '.dll'), stage)
+    if os.getenv('LEANCLR_MONO_REFERENCE'):
+        run([os.environ['LEANCLR_MONO_REFERENCE'], stage / 'HotspotFixtures.dll', 'services'], 'mono-reference')
     (stage / 'HotspotFixtures.runtimeconfig.json').write_text(json.dumps({'runtimeOptions': {
         'tfm': 'net10.0', 'framework': {'name': 'Microsoft.NETCore.App', 'version': '10.0.8'}, 'rollForward': 'Disable'}}))
     run(['dotnet', stage / 'HotspotFixtures.dll'], 'net10-reference')

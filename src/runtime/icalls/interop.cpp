@@ -1090,7 +1090,35 @@ static RtResultVoid invoke_RtlNtStatusToDosError(metadata::RtManagedMethodPointe
     RET_VOID_OK();
 }
 #endif
+static RtResult<int32_t> current_process_id() noexcept
+{
+    int64_t id;
+    if (host::Services::query_integer(host::IntegerQuery::ProcessId, &id) || id <= 0 || id > INT32_MAX)
+        RET_ERR(RtErr::NotSupported);
+    RET_OK(static_cast<int32_t>(id));
+}
+
+static RtResultVoid current_process_id_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
+                                               interp::RtStackObject* r) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, id, current_process_id());
+    interp::EvalStackOp::set_return(r, id);
+    RET_VOID_OK();
+}
+
+RtResultVoid invoke_deflate(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*, interp::RtStackObject*) noexcept;
 static vm::InternalCallEntry s_interop_internal_call_entries[] = {
+    {"System.IO.Compression.DeflateStreamNative::CreateZStream(System.IO.Compression.CompressionMode,System.Boolean,System.IO.Compression.DeflateStreamNative/"
+     "UnmanagedReadOrWrite,System.IntPtr)",
+     nullptr, invoke_deflate},
+    {"System.IO.Compression.DeflateStreamNative::CloseZStream(System.IntPtr)", nullptr, invoke_deflate},
+    {"System.IO.Compression.DeflateStreamNative::Flush(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle)", nullptr, invoke_deflate},
+    {"System.IO.Compression.DeflateStreamNative::ReadZStream(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle,System.IntPtr,System.Int32)",
+     nullptr, invoke_deflate},
+    {"System.IO.Compression.DeflateStreamNative::WriteZStream(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle,System.IntPtr,System.Int32)",
+     nullptr, invoke_deflate},
+
+    {"Microsoft.Win32.NativeMethods::GetCurrentProcessId()", (vm::InternalCallFunction)&current_process_id, current_process_id_invoker},
 #if LEANCLR_PLATFORM_WIN
     {"Interop/NtDll::NtQueryDirectoryFile(System.IntPtr,System.IntPtr,System.IntPtr,System.IntPtr,Interop/NtDll/"
      "IO_STATUS_BLOCK&,System.IntPtr,System.UInt32,Interop/NtDll/FILE_INFORMATION_CLASS,Interop/BOOLEAN,Interop/UNICODE_STRING*,Interop/BOOLEAN)",

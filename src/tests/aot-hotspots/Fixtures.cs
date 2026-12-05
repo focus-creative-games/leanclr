@@ -70,8 +70,21 @@ public static class HotspotFixtures
             1.5.ToString("F1", new System.Globalization.CultureInfo("fr-FR")) != "1,5" ||
             DateTime.UtcNow.Year < 2020) throw new Exception();
     }
+    public static void CompressionProbe()
+    {
+        using (var stream = new System.IO.MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.GZipStream(stream, System.IO.Compression.CompressionMode.Compress,true))
+                zip.WriteByte(42);
+            stream.Position=0;
+            using (var zip = new System.IO.Compression.GZipStream(stream,System.IO.Compression.CompressionMode.Decompress))
+                if(zip.ReadByte()!=42 || zip.ReadByte()!=-1) throw new Exception();
+        }
+    }
     public static void PlatformProbe()
     {
+        using (var self=System.Diagnostics.Process.GetCurrentProcess())
+            if(self.Id<=0) throw new Exception();
         const string name = "LEANCLR_M3_ENV_CHECK";
         string old = Environment.GetEnvironmentVariable(name);
         try
@@ -451,5 +464,11 @@ public static class HotspotFixtures
         return 0;
     }
 
-    public static int Main() { int r = Casts() | Delegates() | Arrays() | Errors(); Console.WriteLine(r); return r; }
+    public static int Main(string[] args) {
+        if(args.Length==1 && args[0]=="services"){
+            Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe();
+            Console.WriteLine("Mono service contracts passed");
+            return 0;
+        }
+        int r = Casts() | Delegates() | Arrays() | Errors(); Console.WriteLine(r); return r; }
 }

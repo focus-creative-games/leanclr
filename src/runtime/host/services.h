@@ -67,7 +67,8 @@ enum class IntegerQuery
     PlatformId,
     ProcessorCount,
     PageSize,
-    Is64BitOperatingSystem
+    Is64BitOperatingSystem,
+    ProcessId
 };
 
 struct FileInfo
