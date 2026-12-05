@@ -71,6 +71,19 @@ public static class HotspotFixtures
         for (int i = 0; i < 600; ++i) key = new byte[2048];
         if (GC.CollectionCount(0) <= before) throw new Exception();
     }
+    static System.Threading.AutoResetEvent signal;
+    static void SetEvent() { GC.Collect(); signal.Set(); }
+    public static void Events()
+    {
+        signal = new System.Threading.AutoResetEvent(false);
+        var manual = new System.Threading.ManualResetEvent(true);
+        var t = new System.Threading.Thread(SetEvent);
+        t.Start();
+        if (!System.Threading.WaitHandle.WaitAll(new System.Threading.WaitHandle[] { manual, signal }, 5000) ||
+            signal.WaitOne(0) || !manual.WaitOne(0) || !t.Join(5000)) throw new Exception();
+        manual.Close();
+        signal.Close();
+    }
     static int ready;
     public static void ThreadProbe()
     {

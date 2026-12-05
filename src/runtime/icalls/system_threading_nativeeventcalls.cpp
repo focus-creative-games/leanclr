@@ -3,11 +3,93 @@
 #include "system_threading_nativeeventcalls.h"
 
 #include "platform/rt_event.h"
+#include "vm/execution.h"
+#include <chrono>
 
 namespace leanclr
 {
 namespace icalls
 {
+static std::unordered_map<intptr_t, platform::Event> events;
+static intptr_t next_event = 1;
+static std::condition_variable_any changed;
+
+static RtResult<int32_t> wait_events(intptr_t* handles, int32_t count, bool all, int32_t timeout) noexcept
+{
+    if (!handles || count <= 0 || count > 64 || timeout < -1)
+        RET_ERR(RtErr::Argument);
+    intptr_t ids[64];
+    for (int i = 0; i < count; i++)
+        ids[i] = handles[i];
+    int result = 258;
+    auto ready = [&]
+    {
+        int first = -1;
+        bool complete = true;
+        for (int i = 0; i < count; i++)
+        {
+            auto it = events.find(ids[i]);
+            if (it == events.end())
+            {
+                result = -1;
+                return true;
+            }
+            if (it->second.signaled)
+            {
+                if (first < 0)
+                    first = i;
+            }
+            else
+                complete = false;
+        }
+        if (first < 0 || (all && !complete))
+            return false;
+        result = all ? 0 : first;
+        for (int i = 0; i < count; i++)
+            if (all || i == first)
+            {
+                auto& e = events.at(ids[i]);
+                if (!e.manual)
+                    e.reset();
+            }
+        return true;
+    };
+    if (timeout == -1)
+        changed.wait(vm::execution, ready);
+    else
+        changed.wait_for(vm::execution, std::chrono::milliseconds(timeout), ready);
+    if (result < 0)
+        RET_ERR(RtErr::NotSupported);
+    RET_OK(result);
+}
+
+static RtResult<int32_t> signal_wait(intptr_t signal, intptr_t wait, int32_t timeout) noexcept
+{
+    if (!events.count(signal) || !events.count(wait))
+        RET_ERR(RtErr::NotSupported);
+    events.at(signal).set();
+    changed.notify_all();
+    return wait_events(&wait, 1, false, timeout);
+}
+
+static RtResultVoid wait_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                 interp::RtStackObject* ret) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, r,
+                                            wait_events(EvalStackOp::get_param<intptr_t*>(p, 0), EvalStackOp::get_param<int32_t>(p, 1),
+                                                        EvalStackOp::get_param<bool>(p, 2), EvalStackOp::get_param<int32_t>(p, 3)));
+    EvalStackOp::set_return(ret, r);
+    RET_VOID_OK();
+}
+
+static RtResultVoid signal_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                   interp::RtStackObject* ret) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
+        int32_t, r, signal_wait(EvalStackOp::get_param<intptr_t>(p, 0), EvalStackOp::get_param<intptr_t>(p, 1), EvalStackOp::get_param<int32_t>(p, 2)));
+    EvalStackOp::set_return(ret, r);
+    RET_VOID_OK();
+}
 
 RtResult<intptr_t> SystemThreadingNativeEventCalls::create_event_icall(bool manual, bool initial, const Utf16Char* name, int32_t name_length,
                                                                        int32_t* error_code) noexcept
@@ -17,15 +99,17 @@ RtResult<intptr_t> SystemThreadingNativeEventCalls::create_event_icall(bool manu
         RET_ERR(RtErr::ArgumentNull);
     }
     *error_code = 0;
-    // Named events are not supported in this single-threaded runtime profile.
+    // Only process-local unnamed events are supported.
     if (name != nullptr && name_length > 0)
     {
         RET_ERR(RtErr::NotSupported);
     }
 
-    auto* ev = new platform::Event(manual, initial);
-    auto* handle = new platform::EventHandle(ev);
-    RET_OK(reinterpret_cast<intptr_t>(handle));
+    if (next_event == INTPTR_MAX)
+        RET_ERR(RtErr::OutOfMemory);
+    auto id = next_event++;
+    events.try_emplace(id, manual, initial);
+    RET_OK(id);
 }
 
 RtResult<bool> SystemThreadingNativeEventCalls::set_event_internal(intptr_t handle) noexcept
@@ -34,8 +118,12 @@ RtResult<bool> SystemThreadingNativeEventCalls::set_event_internal(intptr_t hand
     {
         RET_OK(false);
     }
-    auto* h = reinterpret_cast<platform::EventHandle*>(handle);
-    RET_OK(h->get().set());
+    auto it = events.find(handle);
+    if (it == events.end())
+        RET_OK(false);
+    it->second.set();
+    changed.notify_all();
+    RET_OK(true);
 }
 
 RtResult<bool> SystemThreadingNativeEventCalls::reset_event_internal(intptr_t handle) noexcept
@@ -44,8 +132,11 @@ RtResult<bool> SystemThreadingNativeEventCalls::reset_event_internal(intptr_t ha
     {
         RET_OK(false);
     }
-    auto* h = reinterpret_cast<platform::EventHandle*>(handle);
-    RET_OK(h->get().reset());
+    auto it = events.find(handle);
+    if (it == events.end())
+        RET_OK(false);
+    it->second.reset();
+    RET_OK(true);
 }
 
 RtResultVoid SystemThreadingNativeEventCalls::close_event_internal(intptr_t handle) noexcept
@@ -54,7 +145,8 @@ RtResultVoid SystemThreadingNativeEventCalls::close_event_internal(intptr_t hand
     {
         RET_VOID_OK();
     }
-    delete reinterpret_cast<platform::EventHandle*>(handle);
+    events.erase(handle);
+    changed.notify_all();
     RET_VOID_OK();
 }
 
@@ -100,6 +192,8 @@ static RtResultVoid close_event_internal_invoker(metadata::RtManagedMethodPointe
 utils::Span<vm::InternalCallEntry> SystemThreadingNativeEventCalls::get_internal_call_entries() noexcept
 {
     static vm::InternalCallEntry s_entries[] = {
+        {"System.Threading.WaitHandle::Wait_internal", (vm::InternalCallFunction)&wait_events, wait_invoker},
+        {"System.Threading.WaitHandle::SignalAndWait_Internal", (vm::InternalCallFunction)&signal_wait, signal_invoker},
         {"System.Threading.NativeEventCalls::CreateEvent_icall(System.Boolean,System.Boolean,System.Char*,System.Int32,System.Int32&)",
          (vm::InternalCallFunction)&SystemThreadingNativeEventCalls::create_event_icall, create_event_icall_invoker},
         {"System.Threading.NativeEventCalls::SetEvent_internal(System.IntPtr)", (vm::InternalCallFunction)&SystemThreadingNativeEventCalls::set_event_internal,

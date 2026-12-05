@@ -7,22 +7,14 @@ namespace platform
 
 bool Event::set() noexcept
 {
+    signaled = true;
     return true;
 }
 
 bool Event::reset() noexcept
 {
+    signaled = false;
     return true;
-}
-
-EventHandle::EventHandle(Event* ev) noexcept : m_event(ev)
-{
-}
-
-EventHandle::~EventHandle() noexcept
-{
-    delete m_event;
-    m_event = nullptr;
 }
 
 } // namespace platform

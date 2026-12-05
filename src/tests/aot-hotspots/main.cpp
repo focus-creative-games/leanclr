@@ -365,6 +365,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("CheckWeak");
     invoke_finalizer_case("ThreadProbe");
     invoke_finalizer_case("Stress");
+    invoke_finalizer_case("Events");
     const auto* compute = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "Compute");
     int count = 100000;
     if (std::getenv("LEANCLR_THREAD_BENCH"))
