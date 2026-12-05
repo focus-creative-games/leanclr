@@ -68,6 +68,7 @@ struct ThreadContext
     bool owns = false;
     HeapClaim* heap = nullptr;
     unsigned ticks = 0;
+    unsigned lane = 0;
     int64_t allocated = 0;
 };
 

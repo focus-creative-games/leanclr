@@ -49,12 +49,6 @@ void SmallHeapArena::clear_block_in_use(size_t index)
     }
 }
 
-void SmallHeapArena::prepend_to_free_list(FreeBlockHeader* block)
-{
-    block->next_free = _free_list;
-    _free_list = block;
-}
-
 void* SmallHeapArena::block_at(size_t index) const
 {
     return reinterpret_cast<uint8_t*>(_data) + index * _block_size;
@@ -73,15 +67,16 @@ void SmallHeapArena::release_data()
     alloc::GeneralAllocation::aligned_free(_data);
     _data = nullptr;
     _block_count = 0;
-    _next_unused = 0;
-    _free_list = nullptr;
+    _available = 0;
     _chunk_in_use_mask = 0;
 }
 
 SmallHeapArena::SmallHeapArena(void* arena_data, size_t arena_size, size_t block_size)
-    : _data(arena_data), _free_list(nullptr), _block_size(block_size), _block_count(static_cast<uint16_t>(arena_size / block_size)), _next_unused(0),
-      _use_bits{}, _chunk_in_use_mask(0)
+    : _data(arena_data), _block_size(static_cast<uint16_t>(block_size)), _block_count(static_cast<uint16_t>(arena_size / block_size)), _use_bits{},
+      _chunk_in_use_mask(0)
 {
+    assert(block_size <= UINT16_MAX && _block_count > 0);
+    _available = UINT64_MAX >> (64 - ((_block_count + kBitsPerUseWord - 1) / kBitsPerUseWord));
     assert(arena_data != nullptr);
     assert(arena_size > 0);
     assert(block_size >= sizeof(FreeBlockHeader));
@@ -97,7 +92,7 @@ SmallHeapArena::~SmallHeapArena()
 
 bool SmallHeapArena::is_full()
 {
-    return _free_list == nullptr && _next_unused == _block_count;
+    return !_available;
 }
 
 bool SmallHeapArena::is_empty() const
@@ -152,7 +147,7 @@ size_t SmallHeapArena::sweep(const GCAliveObjectBitmap& alive_object_bitmap)
 #else
             std::memset(obj, 0, _block_size);
             clear_block_in_use(i);
-            prepend_to_free_list(reinterpret_cast<FreeBlockHeader*>(obj));
+            _available |= uint64_t(1) << w;
 #endif
             freed_count++;
             word &= word - 1;
@@ -207,12 +202,12 @@ void SizeClassPool::free_arena(SmallHeapArena* arena)
     alloc::GeneralAllocation::free(arena);
 }
 
-void* SizeClassPool::allocate_block_slow()
+void* SizeClassPool::allocate_block_slow(unsigned lane)
 {
     _current_arena = find_next_not_full_arena();
     if (LEANCLR_LIKELY(_current_arena != nullptr))
     {
-        return _current_arena->allocate_block();
+        return _current_arena->allocate_block(lane);
     }
 
     // Reserve geometrically before allocating/registering the arena. Exact
@@ -234,7 +229,7 @@ void* SizeClassPool::allocate_block_slow()
     }
     _arenas.push_back(_current_arena);
     _next_find_not_full_start = _arenas.size();
-    return _current_arena->allocate_block();
+    return _current_arena->allocate_block(lane);
 }
 
 SmallHeapArena* SizeClassPool::find_next_not_full_arena()

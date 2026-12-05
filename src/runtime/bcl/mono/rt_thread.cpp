@@ -93,6 +93,10 @@ RtThread* Thread::attach_current_thread(RtAppDomain* app_domain)
 
     context.thread = thread_obj;
     context.machine = &interp::MachineState::get_global_machine_state();
+    unsigned counts[4] = {};
+    for (auto* c : attached)
+        ++counts[c->lane];
+    context.lane = static_cast<unsigned>(std::min_element(counts, counts + 4) - counts);
     attached.push_back(&context);
     gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.thread));
     gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.exception));
@@ -296,6 +300,10 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
         interp::MachineState::initialize();
         context.thread = thread;
         context.machine = &interp::MachineState::get_global_machine_state();
+        unsigned counts[4] = {};
+        for (auto* c : attached)
+            ++counts[c->lane];
+        context.lane = static_cast<unsigned>(std::min_element(counts, counts + 4) - counts);
         attached.push_back(&context);
         gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.thread));
         gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&context.exception));

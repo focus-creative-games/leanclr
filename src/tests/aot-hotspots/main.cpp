@@ -135,7 +135,7 @@ static void cached_arrays()
 static void arena_boundaries()
 {
     // Cursor state reuses the old count slot; do not increase arena metadata.
-    static_assert(sizeof(gc::SmallHeapArena) == 4 * sizeof(void*) + 256 + sizeof(uint64_t), "arena metadata size budget");
+    static_assert(sizeof(gc::SmallHeapArena) <= 4 * sizeof(void*) + 256 + sizeof(uint64_t), "arena metadata size budget");
     const size_t cases[][2] = {{16, 2048}, {24, 65}, {96, 170}, {256, 64}, {8192, 2}};
     auto* object_class = vm::Class::get_corlib_types().cls_object;
     for (const auto& entry : cases)

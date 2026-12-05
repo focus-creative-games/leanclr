@@ -19,6 +19,8 @@
 #include "vm/rt_array.h"
 #include "vm/rt_string.h"
 
+#include "vm/execution.h"
+
 namespace leanclr
 {
 namespace gc
@@ -300,7 +302,7 @@ static vm::RtObject* allocate_object_impl(const metadata::RtClass* klass, size_t
     {
         auto* pool = get_size_class_pool(aligned_size);
         charged_size = pool->block_size();
-        obj = (vm::RtObject*)pool->allocate_block();
+        obj = (vm::RtObject*)pool->allocate_block(vm::context.lane);
         if (obj == nullptr)
         {
             return nullptr;
@@ -365,6 +367,8 @@ vm::RtObject* MarkSweepHeap::allocate_array(const metadata::RtClass* arrClass, s
 #endif // LEANCLR_GC_MARK_SWEEP
 
 #if LEANCLR_GC_MARK_SWEEP
+#include "vm/execution.h"
+
 namespace leanclr
 {
 namespace gc
