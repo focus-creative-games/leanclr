@@ -31,6 +31,7 @@ class MarkSweepHeap
     static bool incremental_active();
     static uint64_t incremental_fallbacks();
     static uint64_t incremental_peak();
+    static void phase_times(uint64_t& remark, uint64_t& weak);
     static bool maybe_collect();
     static bool should_collect(bool force);
 

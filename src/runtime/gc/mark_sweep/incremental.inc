@@ -107,6 +107,14 @@ struct Dense
     Object* seen[array_chunk];
 };
 
+using CycleClock = std::chrono::steady_clock;
+static uint64_t remark_ns, weak_ns;
+
+static uint64_t since(CycleClock::time_point from)
+{
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(CycleClock::now() - from).count());
+}
+
 struct Cycle
 {
     GCAliveObjectBitmap live;
@@ -194,8 +202,17 @@ struct Cycle
                 {
                     block->address = ptr;
                     std::memcpy(block->seen, ptr, sizeof(block->seen));
-                    for (auto* obj : block->seen)
-                        mark(obj);
+                    if (vm::Class::is_sealed(klass->element_class) && !vm::Class::get_has_references(klass->element_class))
+                    {
+                        for (auto* obj : block->seen)
+                            if (obj)
+                                live.mark(obj);
+                    }
+                    else
+                    {
+                        for (auto* obj : block->seen)
+                            mark(obj);
+                    }
                 }
             }
             else
@@ -218,6 +235,7 @@ struct Cycle
     // We can yield with a new frontier, but must revalidate before committing.
     void remark()
     {
+        auto start = CycleClock::now();
         roots();
         slots.each(
             [&](Slot& s)
@@ -233,6 +251,7 @@ struct Cycle
                         if (d.seen[i] != d.address[i])
                             mark(d.seen[i] = d.address[i]);
             });
+        remark_ns += since(start);
         ++remarks;
         if (!work.empty() || budget.failed)
             return;
@@ -247,11 +266,13 @@ struct Cycle
         for (size_t i = 0; i < kSizeClassPoolCount; ++i)
             if (auto* p = s_size_class_pools[i])
                 arenas[i] = p->arena_count();
+        start = CycleClock::now();
         GcRoots::trace_ephemerons(live, false);
         vm::GCHandle::sweep_weak_handles(is_object_alive, &live, false);
         GcFinalizer::promote_unreachable(live);
         GcRoots::trace_ephemerons(live, true);
         vm::GCHandle::sweep_weak_handles(is_object_alive, &live, true);
+        weak_ns = since(start);
         sweeping = true;
     }
 
@@ -309,6 +330,12 @@ uint64_t MarkSweepHeap::incremental_fallbacks()
     return fallbacks;
 }
 
+void MarkSweepHeap::phase_times(uint64_t& remark, uint64_t& weak)
+{
+    remark = remark_ns;
+    weak = weak_ns;
+}
+
 uint64_t MarkSweepHeap::incremental_peak()
 {
     return cycle ? cycle->budget.peak : last_peak;
@@ -332,6 +359,7 @@ bool MarkSweepHeap::begin_incremental(size_t limit)
     if (!cycle)
         return false;
     GcPressure::on_collect();
+    remark_ns = weak_ns = 0;
     cycle->roots();
     return true;
 }
