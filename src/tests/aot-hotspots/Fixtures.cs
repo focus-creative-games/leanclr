@@ -68,6 +68,8 @@ public static class HotspotFixtures
         string text = "a\u4e2d\ud83c\udf0d";
         if (System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(text)) != text ||
             1.5.ToString("F1", new System.Globalization.CultureInfo("fr-FR")) != "1,5" ||
+            new System.Globalization.RegionInfo("FR").ISOCurrencySymbol != "EUR" ||
+            new DateTime(2024,3,7).ToString("MMMM",new System.Globalization.CultureInfo("fr-FR"))!="mars" ||
             DateTime.UtcNow.Year < 2020) throw new Exception();
     }
     public static void CompressionProbe()

@@ -243,7 +243,39 @@ static RtResultVoid internal_get_cultures_invoker(metadata::RtManagedMethodPoint
     RET_VOID_OK();
 }
 
+static RtResultVoid region_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                   interp::RtStackObject* r) noexcept
+{
+    auto* region = EvalStackOp::get_param<vm::RtRegionInfo*>(p, 0);
+    auto* name = EvalStackOp::get_param<vm::RtString*>(p, 1);
+    if (!region || !name)
+        RET_ERR(RtErr::ArgumentNull);
+    utils::Utf8StringBuilder text(vm::String::get_chars_ptr(name), static_cast<size_t>(vm::String::get_length(name)));
+    for (const auto& key : region_name_entries)
+    {
+        if (!utils::StringUtil::equals_ignorecase(text.get_const_chars(), idx2string(key.name)))
+            continue;
+        const auto& e = region_entries[key.region_entry_index];
+        region->geo_id = e.geo_id;
+        region->iso2name = vm::String::create_string_from_utf8cstr(idx2string(e.iso2name));
+        region->iso3name = vm::String::create_string_from_utf8cstr(idx2string(e.iso3name));
+        region->win3name = vm::String::create_string_from_utf8cstr(idx2string(e.win3name));
+        region->english_name = vm::String::create_string_from_utf8cstr(idx2string(e.english_name));
+        region->native_name = vm::String::create_string_from_utf8cstr(idx2string(e.native_name));
+        region->currency_symbol = vm::String::create_string_from_utf8cstr(idx2string(e.currency_symbol));
+        region->iso_currency_symbol = vm::String::create_string_from_utf8cstr(idx2string(e.iso_currency_symbol));
+        region->currency_english_name = vm::String::create_string_from_utf8cstr(idx2string(e.currency_english_name));
+        region->currency_native_name = vm::String::create_string_from_utf8cstr(idx2string(e.currency_native_name));
+
+        r->i32 = 1;
+        RET_VOID_OK();
+    }
+    r->i32 = 0;
+    RET_VOID_OK();
+}
+
 static vm::InternalCallEntry s_internal_call_entries_system_globalization_cultureinfo[] = {
+    {"System.Globalization.RegionInfo::construct_internal_region_from_name(System.String)", nullptr, region_invoker},
     {"System.Globalization.CultureInfo::construct_internal_locale_from_lcid(System.Int32)",
      (vm::InternalCallFunction)&SystemGlobalizationCultureInfo::construct_internal_locale_from_lcid, construct_internal_locale_from_lcid_invoker},
     {"System.Globalization.CultureInfo::construct_internal_locale_from_name(System.String)",
