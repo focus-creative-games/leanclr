@@ -6,6 +6,8 @@
 #include "interp/eval_stack_op.h"
 #include "vm/object.h"
 
+#include <atomic>
+
 namespace leanclr
 {
 namespace intrinsics
@@ -108,8 +110,7 @@ static RtResultVoid compare_exchange_invoker(RtManagedMethodPointer _method_poin
 
 RtResultVoid SystemThreadingInterlocked::memory_barrier() noexcept
 {
-    // Memory barrier implementation - typically a no-op or compiler fence
-    // The actual memory ordering is handled by the compiler/runtime
+    std::atomic_thread_fence(std::memory_order_seq_cst);
     RET_VOID_OK();
 }
 

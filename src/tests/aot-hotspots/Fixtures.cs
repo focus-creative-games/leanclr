@@ -108,6 +108,11 @@ public static class HotspotFixtures
     }
     public static void LockErrors()
     {
+        int n = int.MaxValue;
+        long m = long.MinValue;
+        if (System.Threading.Interlocked.Increment(ref n) != int.MinValue ||
+            System.Threading.Interlocked.Decrement(ref m) != long.MaxValue) throw new Exception();
+        System.Threading.Thread.MemoryBarrier();
         try { System.Threading.Monitor.Exit(gate); throw new Exception(); }
         catch (System.Threading.SynchronizationLockException) {}
         var t = new System.Threading.Thread(Worker);

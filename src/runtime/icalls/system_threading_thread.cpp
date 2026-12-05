@@ -11,6 +11,8 @@
 
 #include <cstring>
 
+#include <atomic>
+
 namespace leanclr
 {
 namespace icalls
@@ -78,6 +80,7 @@ RtResult<bool> SystemThreadingThread::yield_internal() noexcept
 
 RtResultVoid SystemThreadingThread::memory_barrier() noexcept
 {
+    std::atomic_thread_fence(std::memory_order_seq_cst);
     RET_VOID_OK();
 }
 

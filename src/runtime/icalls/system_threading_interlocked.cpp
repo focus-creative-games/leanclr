@@ -10,6 +10,8 @@ using namespace leanclr::vm;
 using namespace leanclr::metadata;
 using namespace leanclr::interp;
 
+#include <atomic>
+
 namespace leanclr
 {
 namespace icalls
@@ -20,14 +22,18 @@ namespace icalls
 // Add operations
 RtResult<int32_t> SystemThreadingInterlocked::add_i32(int32_t* location, int32_t value) noexcept
 {
-    int32_t result = *location + value;
+    const uint32_t bits = static_cast<uint32_t>(*location) + static_cast<uint32_t>(value);
+    int32_t result;
+    std::memcpy(&result, &bits, sizeof(result));
     *location = result;
     RET_OK(result);
 }
 
 RtResult<int64_t> SystemThreadingInterlocked::add_i64(int64_t* location, int64_t value) noexcept
 {
-    int64_t result = *location + value;
+    const uint64_t bits = static_cast<uint64_t>(*location) + static_cast<uint64_t>(value);
+    int64_t result;
+    std::memcpy(&result, &bits, sizeof(result));
     *location = result;
     RET_OK(result);
 }
@@ -35,14 +41,18 @@ RtResult<int64_t> SystemThreadingInterlocked::add_i64(int64_t* location, int64_t
 // Increment operations
 RtResult<int32_t> SystemThreadingInterlocked::increment_i32(int32_t* location) noexcept
 {
-    int32_t result = *location + 1;
+    const uint32_t bits = static_cast<uint32_t>(*location) + 1;
+    int32_t result;
+    std::memcpy(&result, &bits, sizeof(result));
     *location = result;
     RET_OK(result);
 }
 
 RtResult<int64_t> SystemThreadingInterlocked::increment_i64(int64_t* location) noexcept
 {
-    int64_t result = *location + 1;
+    const uint64_t bits = static_cast<uint64_t>(*location) + 1;
+    int64_t result;
+    std::memcpy(&result, &bits, sizeof(result));
     *location = result;
     RET_OK(result);
 }
@@ -50,14 +60,18 @@ RtResult<int64_t> SystemThreadingInterlocked::increment_i64(int64_t* location) n
 // Decrement operations
 RtResult<int32_t> SystemThreadingInterlocked::decrement_i32(int32_t* location) noexcept
 {
-    int32_t result = *location - 1;
+    const uint32_t bits = static_cast<uint32_t>(*location) - 1;
+    int32_t result;
+    std::memcpy(&result, &bits, sizeof(result));
     *location = result;
     RET_OK(result);
 }
 
 RtResult<int64_t> SystemThreadingInterlocked::decrement_i64(int64_t* location) noexcept
 {
-    int64_t result = *location - 1;
+    const uint64_t bits = static_cast<uint64_t>(*location) - 1;
+    int64_t result;
+    std::memcpy(&result, &bits, sizeof(result));
     *location = result;
     RET_OK(result);
 }
@@ -204,6 +218,7 @@ RtResultVoid SystemThreadingInterlocked::exchange_object(RtObject** location, Rt
 // Memory barrier
 RtResultVoid SystemThreadingInterlocked::memory_barrier_process_wide() noexcept
 {
+    std::atomic_thread_fence(std::memory_order_seq_cst);
     RET_VOID_OK();
 }
 
