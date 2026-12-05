@@ -220,6 +220,8 @@ int32_t RtSys::ch_mod(vm::RtString* path, int32_t mode)
     int32_t result = 0;
     while ((result = ::chmod(path_utf8.get_const_chars(), static_cast<mode_t>(mode))) < 0 && errno == EINTR)
         ;
+    if (result < 0)
+        set_last_win32_error(errno);
     return result;
 #else
     (void)path;
@@ -246,6 +248,8 @@ int32_t RtSys::mk_dir(vm::RtString* path, int32_t mode)
     int32_t result = 0;
     while ((result = ::mkdir(path_utf8.get_const_chars(), static_cast<mode_t>(mode))) < 0 && errno == EINTR)
         ;
+    if (result < 0)
+        set_last_win32_error(errno);
     return result;
 #else
     (void)path;
@@ -264,6 +268,8 @@ int32_t RtSys::rename(vm::RtString* old_path, vm::RtString* new_path)
     int32_t result = 0;
     while ((result = ::rename(old_path_utf8.get_const_chars(), new_path_utf8.get_const_chars())) < 0 && errno == EINTR)
         ;
+    if (result < 0)
+        set_last_win32_error(errno);
     return result;
 #else
     (void)old_path;
@@ -290,6 +296,8 @@ int32_t RtSys::rm_dir(vm::RtString* path)
     int32_t result = 0;
     while ((result = ::rmdir(path_utf8.get_const_chars())) < 0 && errno == EINTR)
         ;
+    if (result < 0)
+        set_last_win32_error(errno);
     return result;
 #else
     (void)path;
@@ -305,6 +313,8 @@ int32_t RtSys::unlink(vm::RtString* path)
     int32_t result = 0;
     while ((result = ::unlink(path_utf8.get_const_chars())) < 0 && errno == EINTR)
         ;
+    if (result < 0)
+        set_last_win32_error(errno);
     return result;
 #else
     (void)path;
@@ -378,6 +388,8 @@ int32_t RtSys::close_dir(intptr_t dir)
         std::free(wrapper->entries);
     }
     std::free(wrapper);
+    if (ret < 0)
+        set_last_win32_error(errno);
     return ret;
 #else
     (void)dir;
@@ -540,6 +552,8 @@ int32_t RtSys::link(vm::RtString* source, vm::RtString* target)
     int32_t result = 0;
     while ((result = ::link(source_utf8.get_const_chars(), target_utf8.get_const_chars())) < 0 && errno == EINTR)
         ;
+    if (result < 0)
+        set_last_win32_error(errno);
     return result;
 #else
     (void)source;
@@ -611,6 +625,8 @@ int32_t RtSys::f_stat(vm::RtObject* fd, void* output)
         ;
     if (ret == 0)
         convert_stat_to_managed_file_status(st, static_cast<ManagedFileStatus*>(output));
+    if (ret < 0)
+        set_last_win32_error(errno);
     return ret;
 #else
     (void)fd;
@@ -647,6 +663,8 @@ int32_t RtSys::stat_string(vm::RtString* path, void* output)
         ;
     if (ret == 0)
         convert_stat_to_managed_file_status(st, static_cast<ManagedFileStatus*>(output));
+    if (ret < 0)
+        set_last_win32_error(errno);
     return ret;
 #else
     (void)path;
@@ -679,6 +697,8 @@ int32_t RtSys::stat_byte(uint8_t* path, void* output)
         ;
     if (ret == 0)
         convert_stat_to_managed_file_status(st, static_cast<ManagedFileStatus*>(output));
+    if (ret < 0)
+        set_last_win32_error(errno);
     return ret;
 #else
     (void)path;
@@ -713,6 +733,8 @@ int32_t RtSys::lstat_string(vm::RtString* path, void* output)
     int32_t ret = ::lstat(path_utf8.get_const_chars(), &st);
     if (ret == 0)
         convert_stat_to_managed_file_status(st, static_cast<ManagedFileStatus*>(output));
+    if (ret < 0)
+        set_last_win32_error(errno);
     return ret;
 #else
     (void)path;
@@ -743,6 +765,8 @@ int32_t RtSys::lstat_byte(uint8_t* path, void* output)
     int32_t ret = ::lstat(reinterpret_cast<const char*>(path), &st);
     if (ret == 0)
         convert_stat_to_managed_file_status(st, static_cast<ManagedFileStatus*>(output));
+    if (ret < 0)
+        set_last_win32_error(errno);
     return ret;
 #else
     (void)path;
@@ -751,43 +775,276 @@ int32_t RtSys::lstat_byte(uint8_t* path, void* output)
 #endif
 }
 
+// Interop.Error in Mono's Unix BCL is a PAL value, distinct from
+// both platform errno and the Win32 codes used by MonoIO.
+#if LEANCLR_PLATFORM_POSIX
+static constexpr struct
+{
+    int platform;
+    int pal;
+} errors[] = {
+    {0, 0},
+#ifdef E2BIG
+    {E2BIG, 65537},
+#endif
+#ifdef EACCES
+    {EACCES, 65538},
+#endif
+#ifdef EADDRINUSE
+    {EADDRINUSE, 65539},
+#endif
+#ifdef EADDRNOTAVAIL
+    {EADDRNOTAVAIL, 65540},
+#endif
+#ifdef EAFNOSUPPORT
+    {EAFNOSUPPORT, 65541},
+#endif
+#ifdef EAGAIN
+    {EAGAIN, 65542},
+#endif
+#ifdef EALREADY
+    {EALREADY, 65543},
+#endif
+#ifdef EBADF
+    {EBADF, 65544},
+#endif
+#ifdef EBADMSG
+    {EBADMSG, 65545},
+#endif
+#ifdef EBUSY
+    {EBUSY, 65546},
+#endif
+#ifdef ECANCELED
+    {ECANCELED, 65547},
+#endif
+#ifdef ECHILD
+    {ECHILD, 65548},
+#endif
+#ifdef ECONNABORTED
+    {ECONNABORTED, 65549},
+#endif
+#ifdef ECONNREFUSED
+    {ECONNREFUSED, 65550},
+#endif
+#ifdef ECONNRESET
+    {ECONNRESET, 65551},
+#endif
+#ifdef EDEADLK
+    {EDEADLK, 65552},
+#endif
+#ifdef EDESTADDRREQ
+    {EDESTADDRREQ, 65553},
+#endif
+#ifdef EDOM
+    {EDOM, 65554},
+#endif
+#ifdef EDQUOT
+    {EDQUOT, 65555},
+#endif
+#ifdef EEXIST
+    {EEXIST, 65556},
+#endif
+#ifdef EFAULT
+    {EFAULT, 65557},
+#endif
+#ifdef EFBIG
+    {EFBIG, 65558},
+#endif
+#ifdef EHOSTUNREACH
+    {EHOSTUNREACH, 65559},
+#endif
+#ifdef EIDRM
+    {EIDRM, 65560},
+#endif
+#ifdef EILSEQ
+    {EILSEQ, 65561},
+#endif
+#ifdef EINPROGRESS
+    {EINPROGRESS, 65562},
+#endif
+#ifdef EINTR
+    {EINTR, 65563},
+#endif
+#ifdef EINVAL
+    {EINVAL, 65564},
+#endif
+#ifdef EIO
+    {EIO, 65565},
+#endif
+#ifdef EISCONN
+    {EISCONN, 65566},
+#endif
+#ifdef EISDIR
+    {EISDIR, 65567},
+#endif
+#ifdef ELOOP
+    {ELOOP, 65568},
+#endif
+#ifdef EMFILE
+    {EMFILE, 65569},
+#endif
+#ifdef EMLINK
+    {EMLINK, 65570},
+#endif
+#ifdef EMSGSIZE
+    {EMSGSIZE, 65571},
+#endif
+#ifdef EMULTIHOP
+    {EMULTIHOP, 65572},
+#endif
+#ifdef ENAMETOOLONG
+    {ENAMETOOLONG, 65573},
+#endif
+#ifdef ENETDOWN
+    {ENETDOWN, 65574},
+#endif
+#ifdef ENETRESET
+    {ENETRESET, 65575},
+#endif
+#ifdef ENETUNREACH
+    {ENETUNREACH, 65576},
+#endif
+#ifdef ENFILE
+    {ENFILE, 65577},
+#endif
+#ifdef ENOBUFS
+    {ENOBUFS, 65578},
+#endif
+#ifdef ENODEV
+    {ENODEV, 65580},
+#endif
+#ifdef ENOENT
+    {ENOENT, 65581},
+#endif
+#ifdef ENOEXEC
+    {ENOEXEC, 65582},
+#endif
+#ifdef ENOLCK
+    {ENOLCK, 65583},
+#endif
+#ifdef ENOLINK
+    {ENOLINK, 65584},
+#endif
+#ifdef ENOMEM
+    {ENOMEM, 65585},
+#endif
+#ifdef ENOMSG
+    {ENOMSG, 65586},
+#endif
+#ifdef ENOPROTOOPT
+    {ENOPROTOOPT, 65587},
+#endif
+#ifdef ENOSPC
+    {ENOSPC, 65588},
+#endif
+#ifdef ENOSYS
+    {ENOSYS, 65591},
+#endif
+#ifdef ENOTCONN
+    {ENOTCONN, 65592},
+#endif
+#ifdef ENOTDIR
+    {ENOTDIR, 65593},
+#endif
+#ifdef ENOTEMPTY
+    {ENOTEMPTY, 65594},
+#endif
+#ifdef ENOTSOCK
+    {ENOTSOCK, 65596},
+#endif
+#ifdef ENOTSUP
+    {ENOTSUP, 65597},
+#endif
+#ifdef ENOTTY
+    {ENOTTY, 65598},
+#endif
+#ifdef ENXIO
+    {ENXIO, 65599},
+#endif
+#ifdef EOVERFLOW
+    {EOVERFLOW, 65600},
+#endif
+#ifdef EPERM
+    {EPERM, 65602},
+#endif
+#ifdef EPIPE
+    {EPIPE, 65603},
+#endif
+#ifdef EPROTO
+    {EPROTO, 65604},
+#endif
+#ifdef EPROTONOSUPPORT
+    {EPROTONOSUPPORT, 65605},
+#endif
+#ifdef EPROTOTYPE
+    {EPROTOTYPE, 65606},
+#endif
+#ifdef ERANGE
+    {ERANGE, 65607},
+#endif
+#ifdef EROFS
+    {EROFS, 65608},
+#endif
+#ifdef ESPIPE
+    {ESPIPE, 65609},
+#endif
+#ifdef ESRCH
+    {ESRCH, 65610},
+#endif
+#ifdef ESTALE
+    {ESTALE, 65611},
+#endif
+#ifdef ETIMEDOUT
+    {ETIMEDOUT, 65613},
+#endif
+#ifdef ETXTBSY
+    {ETXTBSY, 65614},
+#endif
+#ifdef EXDEV
+    {EXDEV, 65615},
+#endif
+#ifdef ESOCKTNOSUPPORT
+    {ESOCKTNOSUPPORT, 65630},
+#endif
+#ifdef EPFNOSUPPORT
+    {EPFNOSUPPORT, 65632},
+#endif
+#ifdef ESHUTDOWN
+    {ESHUTDOWN, 65644},
+#endif
+#ifdef EHOSTDOWN
+    {EHOSTDOWN, 65648},
+#endif
+#ifdef ENODATA
+    {ENODATA, 65649},
+#endif
+#ifdef EOPNOTSUPP
+    {EOPNOTSUPP, 65597},
+#endif
+#ifdef EWOULDBLOCK
+    {EWOULDBLOCK, 65542},
+#endif
+};
+#endif
 int32_t RtSys::convert_error_pal_to_platform(int32_t error)
 {
-#ifdef LEANCLR_PLATFORM_POSIX
-    using namespace os::io_error_internal;
-    switch (error)
-    {
-    case kErrorSuccess:
-        return 0;
-    case kErrorFileNotFound:
-        return ENOENT;
-    case kErrorPathNotFound:
-        return ENOTDIR;
-    case kErrorAccessDenied:
-        return EACCES;
-    case kErrorInvalidHandle:
-        return EBADF;
-    case kErrorFileExists:
-        return EEXIST;
-    case kErrorInvalidParameter:
-        return EINVAL;
-    case kErrorHandleDiskFull:
-        return ENOSPC;
-    case kErrorDirectory:
-        return EISDIR;
-    default:
-        return EIO;
-    }
+#if LEANCLR_PLATFORM_POSIX
+    for (auto& e : errors)
+        if (e.pal == error)
+            return e.platform;
+    return EIO;
 #else
-    (void)error;
-    return 0;
+    return error;
 #endif
 }
 
 int32_t RtSys::convert_error_platform_to_pal(int32_t error)
 {
-#ifdef LEANCLR_PLATFORM_POSIX
-    return os::io_error_internal::errno_to_io_error(error);
+#if LEANCLR_PLATFORM_POSIX
+    for (auto& e : errors)
+        if (e.platform == error)
+            return e.pal;
+    return 65536;
 #else
     return error;
 #endif
@@ -881,6 +1138,8 @@ int32_t RtSys::copy_file(vm::RtObject* source, vm::RtObject* destination)
 
 cleanup:
     std::free(buf);
+    if (ret < 0)
+        set_last_win32_error(errno);
     return ret;
 #else
     (void)source;
@@ -900,6 +1159,8 @@ int32_t RtSys::lchflags(vm::RtString* path, uint32_t flags)
     int32_t result = 0;
     while ((result = ::lchflags(path_utf8.get_const_chars(), flags)) < 0 && errno == EINTR)
         ;
+    if (result < 0)
+        set_last_win32_error(errno);
     return result;
 #else
     errno = ENOTSUP;
@@ -952,6 +1213,8 @@ int32_t RtSys::utimes(vm::RtString* path, void* time_value_pair)
     int32_t result = 0;
     while ((result = ::utimes(path_utf8.get_const_chars(), times)) < 0 && errno == EINTR)
         ;
+    if (result < 0)
+        set_last_win32_error(errno);
     return result;
 #else
     (void)path;
