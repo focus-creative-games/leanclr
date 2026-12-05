@@ -394,6 +394,12 @@ int main(int argc, char** argv)
         const auto* method = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), name);
         require(method != nullptr, "Find array/finalizer entry");
         auto result = vm::Runtime::invoke_with_run_cctor(method, nullptr, nullptr);
+        if (result.is_err())
+        {
+            auto* ex = vm::Exception::get_and_clear_current_exception();
+            if (ex)
+                (void)vm::Exception::report_unhandled_exception(ex);
+        }
         require(result.is_ok(), name);
     };
     invoke_finalizer_case("PrepareFinalizerArray");
@@ -421,6 +427,10 @@ int main(int argc, char** argv)
     invoke_finalizer_case("Stress");
     invoke_finalizer_case("Graph");
     invoke_finalizer_case("Services");
+#ifndef __EMSCRIPTEN__
+    invoke_finalizer_case("PlatformProbe");
+    invoke_finalizer_case("FileProbe");
+#endif
     auto* walker = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "WalkInterpreted");
     require(walker->invoker_type == metadata::RtInvokerType::Interpreter && walker->interp_data && walker->interp_data->heap_graph, "mixed graph walker");
     for (const char* name : {"Walk", "HeapKernel"})

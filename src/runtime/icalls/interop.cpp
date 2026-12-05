@@ -14,6 +14,9 @@
 #include "vmutils/stringbuilder.h"
 #include "vmutils/safehandle.h"
 
+#if LEANCLR_PLATFORM_WIN
+#include <windows.h>
+#endif
 namespace leanclr
 {
 namespace icalls
@@ -1021,7 +1024,83 @@ RtResultVoid kernel32_set_file_information_by_handle_invoker(metadata::RtManaged
 }
 #endif
 
+#if LEANCLR_PLATFORM_WIN
+static RtResult<int32_t> call_NtQueryDirectoryFile(void* arg0, void* arg1, void* arg2, void* arg3, void* arg4, void* arg5, uint32_t arg6, uint32_t arg7,
+                                                   uint8_t arg8, void* arg9, uint8_t arg10) noexcept
+{
+    using Fn = int32_t(WINAPI*)(void*, void*, void*, void*, void*, void*, uint32_t, uint32_t, uint8_t, void*, uint8_t);
+    static auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryDirectoryFile"));
+    if (!fn)
+        RET_ERR(RtErr::NotSupported);
+    RET_OK(fn(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10));
+}
+
+static RtResultVoid invoke_NtQueryDirectoryFile(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                                interp::RtStackObject* r) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
+        int32_t, status,
+        call_NtQueryDirectoryFile(
+            interp::EvalStackOp::get_param<void*>(p, 0), interp::EvalStackOp::get_param<void*>(p, 1), interp::EvalStackOp::get_param<void*>(p, 2),
+            interp::EvalStackOp::get_param<void*>(p, 3), interp::EvalStackOp::get_param<void*>(p, 4), interp::EvalStackOp::get_param<void*>(p, 5),
+            interp::EvalStackOp::get_param<uint32_t>(p, 6), interp::EvalStackOp::get_param<uint32_t>(p, 7), interp::EvalStackOp::get_param<uint8_t>(p, 8),
+            interp::EvalStackOp::get_param<void*>(p, 9), interp::EvalStackOp::get_param<uint8_t>(p, 10)));
+    interp::EvalStackOp::set_return(r, status);
+    RET_VOID_OK();
+}
+
+static RtResult<int32_t> call_NtCreateFile(void* arg0, uint32_t arg1, void* arg2, void* arg3, void* arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7,
+                                           uint32_t arg8, void* arg9, uint32_t arg10) noexcept
+{
+    using Fn = int32_t(WINAPI*)(void*, uint32_t, void*, void*, void*, uint32_t, uint32_t, uint32_t, uint32_t, void*, uint32_t);
+    static auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtCreateFile"));
+    if (!fn)
+        RET_ERR(RtErr::NotSupported);
+    RET_OK(fn(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10));
+}
+
+static RtResultVoid invoke_NtCreateFile(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                        interp::RtStackObject* r) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, status,
+                                            call_NtCreateFile(interp::EvalStackOp::get_param<void*>(p, 0), interp::EvalStackOp::get_param<uint32_t>(p, 1),
+                                                              interp::EvalStackOp::get_param<void*>(p, 2), interp::EvalStackOp::get_param<void*>(p, 3),
+                                                              interp::EvalStackOp::get_param<void*>(p, 4), interp::EvalStackOp::get_param<uint32_t>(p, 5),
+                                                              interp::EvalStackOp::get_param<uint32_t>(p, 6), interp::EvalStackOp::get_param<uint32_t>(p, 7),
+                                                              interp::EvalStackOp::get_param<uint32_t>(p, 8), interp::EvalStackOp::get_param<void*>(p, 9),
+                                                              interp::EvalStackOp::get_param<uint32_t>(p, 10)));
+    interp::EvalStackOp::set_return(r, status);
+    RET_VOID_OK();
+}
+
+static RtResult<int32_t> call_RtlNtStatusToDosError(int32_t arg0) noexcept
+{
+    using Fn = int32_t(WINAPI*)(int32_t);
+    static auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlNtStatusToDosError"));
+    if (!fn)
+        RET_ERR(RtErr::NotSupported);
+    RET_OK(fn(arg0));
+}
+
+static RtResultVoid invoke_RtlNtStatusToDosError(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                                 interp::RtStackObject* r) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, status, call_RtlNtStatusToDosError(interp::EvalStackOp::get_param<int32_t>(p, 0)));
+    interp::EvalStackOp::set_return(r, status);
+    RET_VOID_OK();
+}
+#endif
 static vm::InternalCallEntry s_interop_internal_call_entries[] = {
+#if LEANCLR_PLATFORM_WIN
+    {"Interop/NtDll::NtQueryDirectoryFile(System.IntPtr,System.IntPtr,System.IntPtr,System.IntPtr,Interop/NtDll/"
+     "IO_STATUS_BLOCK&,System.IntPtr,System.UInt32,Interop/NtDll/FILE_INFORMATION_CLASS,Interop/BOOLEAN,Interop/UNICODE_STRING*,Interop/BOOLEAN)",
+     (vm::InternalCallFunction)&call_NtQueryDirectoryFile, invoke_NtQueryDirectoryFile},
+    {"Interop/NtDll::NtCreateFile(System.IntPtr&,Interop/NtDll/DesiredAccess,Interop/NtDll/OBJECT_ATTRIBUTES&,Interop/NtDll/"
+     "IO_STATUS_BLOCK&,System.Int64*,System.IO.FileAttributes,System.IO.FileShare,Interop/NtDll/CreateDisposition,Interop/NtDll/"
+     "CreateOptions,System.Void*,System.UInt32)",
+     (vm::InternalCallFunction)&call_NtCreateFile, invoke_NtCreateFile},
+    {"Interop/NtDll::RtlNtStatusToDosError(System.Int32)", (vm::InternalCallFunction)&call_RtlNtStatusToDosError, invoke_RtlNtStatusToDosError},
+#endif
     {"Interop/BCrypt::BCryptGenRandom(System.IntPtr,System.Byte*,System.Int32,System.Int32)", (vm::InternalCallFunction)&Interop::bcrypt_gen_random,
      bcrypt_gen_random_invoker},
 

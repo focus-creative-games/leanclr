@@ -63,6 +63,40 @@ public static class HotspotFixtures
             result += x + (x = i);
         return result;
     }
+    public static void CultureProbe()
+    {
+        string text = "a\u4e2d\ud83c\udf0d";
+        if (System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(text)) != text ||
+            1.5.ToString("F1", new System.Globalization.CultureInfo("fr-FR")) != "1,5" ||
+            DateTime.UtcNow.Year < 2020) throw new Exception();
+    }
+    public static void PlatformProbe()
+    {
+        const string name = "LEANCLR_M3_ENV_CHECK";
+        string old = Environment.GetEnvironmentVariable(name);
+        try
+        {
+            Environment.SetEnvironmentVariable(name, "v\u4e2d");
+            if (Environment.GetEnvironmentVariable(name) != "v\u4e2d") throw new Exception();
+            Environment.SetEnvironmentVariable(name, null);
+            if (Environment.GetEnvironmentVariable(name) != null || Environment.ProcessorCount <= 0 ||
+                Environment.OSVersion.Version.Major <= 0 || String.IsNullOrEmpty(Environment.MachineName)) throw new Exception();
+        }
+        finally { Environment.SetEnvironmentVariable(name, old); }
+    }
+    public static void FileProbe()
+    {
+        string dir = "leanclr-" + Guid.NewGuid().ToString("N");
+        System.IO.Directory.CreateDirectory(dir);
+        string path = System.IO.Path.Combine(dir, "data.txt");
+        try
+        {
+            System.IO.File.WriteAllText(path, "test");
+            if (!System.IO.File.Exists(path) || System.IO.File.ReadAllText(path) != "test" ||
+                System.IO.Directory.GetFiles(dir).Length != 1) throw new Exception();
+        }
+        finally { System.IO.File.Delete(path); System.IO.Directory.Delete(dir); }
+    }
     public static void Services()
     {
         using (var signal = new System.Threading.ManualResetEvent(false))

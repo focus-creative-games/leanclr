@@ -51,7 +51,7 @@ RtResultVoid fn_not_implemented_internal_call_invoker(metadata::RtManagedMethodP
     RET_ERR_ON_FAIL(metadata::MetadataName::append_method_full_name_without_params(sb, method, metadata::TypeNameFormat::IL));
     host::Services::logf(host::LogLevel::Error, "Internal call invoker not implemented for method: %s token:0x%0x\n", sb.get_const_chars(), method->token);
 #endif
-    RETURN_NOT_IMPLEMENTED_ERROR();
+    RET_ERR(RtErr::NotSupported);
 }
 
 // Not implemented intrinsic invoker
@@ -87,7 +87,7 @@ RtResultVoid fn_not_implemented_pinvoke_invoker(metadata::RtManagedMethodPointer
     RET_ERR_ON_FAIL(metadata::MetadataName::append_method_full_name_without_params(sb, method, metadata::TypeNameFormat::IL));
     host::Services::logf(host::LogLevel::Error, "P/Invoke invoker not implemented for method: %s token:0x%0x\n", sb.get_const_chars(), method->token);
 #endif
-    RETURN_NOT_IMPLEMENTED_ERROR();
+    RET_ERR(RtErr::NotSupported);
 }
 
 // Not implemented runtime impl invoker
