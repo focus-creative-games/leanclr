@@ -9,6 +9,7 @@
 #if LEANCLR_PLATFORM_WIN
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <psapi.h>
 #include <direct.h>
 #elif LEANCLR_PLATFORM_POSIX
 #include <unistd.h>
@@ -170,6 +171,40 @@ int32_t query_integer(IntegerQuery query, int64_t* value)
 #else
         return NotSupported;
 #endif
+    case IntegerQuery::WorkingSet:
+    case IntegerQuery::PeakWorkingSet:
+    {
+#if LEANCLR_PLATFORM_WIN
+        PROCESS_MEMORY_COUNTERS info{};
+        if (!K32GetProcessMemoryInfo(GetCurrentProcess(), &info, sizeof(info)))
+            return 31;
+        *value = static_cast<int64_t>(query == IntegerQuery::WorkingSet ? info.WorkingSetSize : info.PeakWorkingSetSize);
+        return 0;
+#elif LEANCLR_PLATFORM_POSIX && defined(__linux__)
+        auto* file = std::fopen("/proc/self/status", "r");
+        if (!file)
+            return NotSupported;
+        const char* field = query == IntegerQuery::WorkingSet ? "VmRSS:" : "VmHWM:";
+        char line[256];
+        int32_t status = NotSupported;
+        while (std::fgets(line, sizeof(line), file))
+        {
+            if (std::strncmp(line, field, 6))
+                continue;
+            const auto kb = std::strtoll(line + 6, nullptr, 10);
+            if (kb > 0 && kb <= INT64_MAX / 1024)
+            {
+                *value = kb * 1024;
+                status = 0;
+            }
+            break;
+        }
+        std::fclose(file);
+        return status;
+#else
+        return NotSupported;
+#endif
+    }
     case IntegerQuery::ProcessId:
 #if LEANCLR_PLATFORM_WIN
         *value = GetCurrentProcessId();

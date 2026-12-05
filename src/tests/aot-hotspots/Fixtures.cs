@@ -84,7 +84,7 @@ public static class HotspotFixtures
     public static void PlatformProbe()
     {
         using (var self=System.Diagnostics.Process.GetCurrentProcess())
-            if(self.Id<=0) throw new Exception();
+            if(self.Id<=0 || self.WorkingSet64<0 || self.PeakWorkingSet64<0) throw new Exception();
         const string name = "LEANCLR_M3_ENV_CHECK";
         string old = Environment.GetEnvironmentVariable(name);
         try

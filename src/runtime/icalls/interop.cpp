@@ -1107,7 +1107,23 @@ static RtResultVoid current_process_id_invoker(metadata::RtManagedMethodPointer,
 }
 
 RtResultVoid invoke_deflate(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*, interp::RtStackObject*) noexcept;
+
+static RtResultVoid process_data_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
+                                         interp::RtStackObject* r) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, id, current_process_id());
+    if (id != p[0].i32 || (p[1].i32 != 4 && p[1].i32 != 5))
+        RET_ERR(RtErr::NotSupported);
+    int64_t bytes;
+    if (host::Services::query_integer(p[1].i32 == 4 ? host::IntegerQuery::WorkingSet : host::IntegerQuery::PeakWorkingSet, &bytes))
+        RET_ERR(RtErr::NotSupported);
+    *interp::EvalStackOp::get_param<int32_t*>(p, 2) = 0;
+    interp::EvalStackOp::set_return(r, bytes);
+    RET_VOID_OK();
+}
+
 static vm::InternalCallEntry s_interop_internal_call_entries[] = {
+    {"System.Diagnostics.Process::GetProcessData(System.Int32,System.Int32,System.Int32&)", nullptr, process_data_invoker},
     {"System.IO.Compression.DeflateStreamNative::CreateZStream(System.IO.Compression.CompressionMode,System.Boolean,System.IO.Compression.DeflateStreamNative/"
      "UnmanagedReadOrWrite,System.IntPtr)",
      nullptr, invoke_deflate},

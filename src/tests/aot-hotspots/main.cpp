@@ -395,6 +395,7 @@ int main(int argc, char** argv)
     {
         const auto* method = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), name);
         require(method != nullptr, "Find array/finalizer entry");
+        std::printf("Testing %s\n", name);
         auto result = vm::Runtime::invoke_with_run_cctor(method, nullptr, nullptr);
         if (result.is_err())
         {

@@ -232,6 +232,10 @@ RtResult<int32_t> Environment::get_processor_count()
 {
     int64_t value;
     int32_t error = host::Services::query_integer(host::IntegerQuery::ProcessorCount, &value);
+#if defined(__EMSCRIPTEN__)
+    if (error == host::NotSupported)
+        return 1;
+#endif
     if (error)
         return bcl::host_error(error);
     if (value <= 0 || value > INT32_MAX)

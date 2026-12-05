@@ -13,6 +13,9 @@
 #include "vm/runtime.h"
 #include "metadata/module_def.h"
 #include "vm/field.h"
+#include "vm/rt_exception.h"
+#include "vm/rt_array.h"
+#include "host/services.h"
 
 #include "vm/rt_managed_types.h"
 #include "vm/rt_thread.h"
@@ -314,6 +317,25 @@ int pool_busy()
     return static_cast<int>(running);
 }
 
+[[noreturn]] static void unhandled_worker_exception()
+{
+    if (auto* ex = Exception::get_current_exception())
+    {
+        host::Services::logf(host::LogLevel::Error, "Unhandled worker exception: %s", ex->klass->name);
+        for (auto* e = ex; e; e = e->inner_exception)
+        {
+            for (int i = 0; e->trace_ips && i < Array::get_array_length(e->trace_ips); ++i)
+            {
+                auto* f = Array::get_array_data_at<RtStackFrame*>(e->trace_ips, i);
+                if (f && f->method && f->method->method)
+                    host::Services::logf(host::LogLevel::Error, "%s at %s.%s", e->klass->name, f->method->method->parent->name, f->method->method->name);
+            }
+        }
+        (void)Exception::report_unhandled_exception(ex);
+    }
+    std::terminate();
+}
+
 static void pool_worker(void*)
 {
     auto* thread = Thread::attach_current_thread(nullptr);
@@ -326,7 +348,7 @@ static void pool_worker(void*)
         --pending;
         ++running;
         if (Runtime::invoke_object_arguments_with_run_cctor(dispatch, nullptr, nullptr, 0).is_err())
-            std::terminate();
+            unhandled_worker_exception();
         --running;
         stopped.notify_all();
     }
@@ -442,7 +464,7 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
         if (!invoke || Runtime::invoke_object_arguments_with_run_cctor(invoke, callback, &launch->argument, count).is_err())
         {
             if (thread != timer_scheduler || !timer_exit)
-                std::terminate();
+                unhandled_worker_exception();
         }
         if (thread == timer_scheduler)
             timer_scheduler = nullptr;

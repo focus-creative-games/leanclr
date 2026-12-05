@@ -52,11 +52,12 @@ jobs:
         if: failure() && runner.os == 'Linux'
         shell: bash
         run: |
-          latest=$(ls -t out/aot-hotspots/*.log | head -1)
-          if test -n "$latest"; then
-            tail -25 "$latest" | cut -c1-260 | sed 's/^/::error::/' || true
-          fi
-          log=out/aot-hotspots/build/Testing/Temporary/LastTest.log
-          if test -f "$log"; then
-            grep -E 'Probe|Exception|Services|shutdown services|runtime error:|SUMMARY:|ERROR:|WARNING: ThreadSanitizer|Direct leak|#[0-3] ' "$log" | head -24 | sed 's/^/::error::/' || true
-          fi
+          python - <<'PY'
+          from pathlib import Path
+          d = Path('out/aot-hotspots')
+          logs = list(d.glob('*.log')) + list(d.glob('build/Testing/Temporary/LastTest.log'))
+          if logs:
+              lines = max(logs,key=lambda p:p.stat().st_mtime).read_text(errors='replace').splitlines()
+              for i in range(0, min(len(lines), 160), 20):
+                  print('::error::' + '%0A'.join(s[:350].replace('%','%25') for s in lines[i:i+20]))
+          PY
