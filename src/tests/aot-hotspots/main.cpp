@@ -1,6 +1,7 @@
 #include "codegen/leanclr_common.h"
 #include "bcl/mono/managed_layouts.h"
 #include "vm/rt_exception.h"
+#include "vm/rt_array.h"
 #include "host/services.h"
 #include "alloc/general_allocation.h"
 #include "metadata/module_def.h"
@@ -398,7 +399,15 @@ int main(int argc, char** argv)
         {
             auto* ex = vm::Exception::get_and_clear_current_exception();
             if (ex)
-                (void)vm::Exception::report_unhandled_exception(ex);
+            {
+                std::fprintf(stderr, "Exception %s\n", ex->klass->name);
+                for (int i = 0; ex->trace_ips && i < vm::Array::get_array_length(ex->trace_ips); ++i)
+                {
+                    auto* f = vm::Array::get_array_data_at<vm::RtStackFrame*>(ex->trace_ips, i);
+                    if (f && f->method && f->method->method)
+                        std::fprintf(stderr, "Exception frame %s.%s\n", f->method->method->parent->name, f->method->method->name);
+                }
+            }
         }
         require(result.is_ok(), name);
     };
@@ -427,6 +436,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("Stress");
     invoke_finalizer_case("Graph");
     invoke_finalizer_case("Services");
+    invoke_finalizer_case("CultureProbe");
 #ifndef __EMSCRIPTEN__
     invoke_finalizer_case("PlatformProbe");
     invoke_finalizer_case("FileProbe");

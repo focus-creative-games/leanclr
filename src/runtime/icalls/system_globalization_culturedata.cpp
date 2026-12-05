@@ -7,10 +7,24 @@
 #include "vm/rt_array.h"
 #include "vm/rt_string.h"
 
+#include "culture_locale_strings.inc"
+
 namespace leanclr
 {
 namespace icalls
 {
+using namespace locales;
+
+static RtResult<vm::RtArray*> create_string_array(const char* const* items, int32_t count) noexcept
+{
+    auto cls_string = vm::Class::get_corlib_types().cls_string;
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtArray*, arr, LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(cls_string, count, "fill_culture_data"));
+    for (int32_t i = 0; i < count; ++i)
+    {
+        vm::Array::set_array_data_at<vm::RtString*>(arr, i, vm::String::create_string_from_utf8cstr(items[i]));
+    }
+    RET_OK(arr);
+}
 
 namespace
 {
@@ -28,48 +42,6 @@ struct DateTimeCultureFillData
     int32_t first_week_of_year;
 };
 
-static const char* s_en_long_times[] = {"h:mm:ss tt", "HH:mm:ss", "H:mm:ss", "HH:mm:ss"};
-static const char* s_en_short_times[] = {"h:mm tt", "hh:mm tt", "H:mm", "HH:mm"};
-static const char* s_zh_long_times[] = {"HH:mm:ss"};
-static const char* s_zh_short_times[] = {"tt h:mm", "tt hh:mm", "H:mm", "HH:mm"};
-
-static const DateTimeCultureFillData s_datetime_en = {
-    "AM", "PM", ":", s_en_long_times, 4, s_en_short_times, 4, 0, 0,
-};
-static const DateTimeCultureFillData s_datetime_zh = {
-    "\xe4\xb8\x8a\xe5\x8d\x88", "\xe4\xb8\x8b\xe5\x8d\x88", ":", s_zh_long_times, 1, s_zh_short_times, 4, 1, 0,
-};
-
-static const DateTimeCultureFillData* find_datetime_culture_data(int32_t datetime_index)
-{
-    switch (datetime_index)
-    {
-    case 9: // en (mono culture-info-tables)
-    case 105:
-    case 119: // en-US
-        return &s_datetime_en;
-    case 187:
-    case 217: // zh-CN
-    case 268:
-    case 325: // zh
-        return &s_datetime_zh;
-    default:
-        return nullptr;
-    }
-}
-
-static RtResult<vm::RtArray*> create_string_array(const char* const* items, int32_t count) noexcept
-{
-    auto cls_string = vm::Class::get_corlib_types().cls_string;
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtArray*, arr, LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(cls_string, count, "fill_culture_data"));
-    for (int32_t i = 0; i < count; ++i)
-    {
-        vm::Array::set_array_data_at<vm::RtString*>(arr, i, vm::String::create_string_from_utf8cstr(items[i]));
-    }
-    RET_OK(arr);
-}
-
-// Layout must match System.Globalization.CultureData/NumberFormatEntryManaged in corlib.
 struct NumberFormatEntryManaged
 {
     int32_t currency_decimal_digits;
@@ -98,60 +70,11 @@ struct NumberFormatEntryManaged
 };
 
 // Layout aligned with mono/metadata/culture-info-tables.h (NumberFormatEntry).
-struct NumberFormatEntryNative
+using NumberFormatEntryNative = NumberFormatEntry;
+
+static const NumberFormatEntry* find_number_format_entry(int index)
 {
-    int16_t currency_decimal_separator;
-    int16_t currency_group_separator;
-    int16_t number_decimal_separator;
-    int16_t number_group_separator;
-    int16_t currency_symbol;
-    int16_t percent_symbol;
-    int16_t nan_symbol;
-    int16_t per_mille_symbol;
-    int16_t negative_infinity_symbol;
-    int16_t positive_infinity_symbol;
-    int16_t negative_sign;
-    int16_t positive_sign;
-    int8_t currency_negative_pattern;
-    int8_t currency_positive_pattern;
-    int8_t percent_negative_pattern;
-    int8_t percent_positive_pattern;
-    int8_t number_negative_pattern;
-    int8_t currency_decimal_digits;
-    int8_t number_decimal_digits;
-    int32_t currency_group_sizes[2];
-    int32_t number_group_sizes[2];
-};
-
-#include "culture_locale_strings.inc"
-
-// Values from mono number_format_entries; leanclr number_index maps via find_number_format_entry().
-static const NumberFormatEntryNative s_number_format_en = {
-    11, 1278, 11, 1278, 1462, 1345, 1347, 1351, 1313, 1323, 55, 1355, 0, 0, 0, 0, 1, 2, 2, {3, -1}, {3, -1},
-};
-static const NumberFormatEntryNative s_number_format_en_us = s_number_format_en;
-static const NumberFormatEntryNative s_number_format_zh_cn = {
-    11, 1278, 11, 1278, 1537, 1345, 1347, 1310, 1313, 1323, 55, 1355, 2, 0, 1, 1, 1, 2, 2, {3, -1}, {3, -1},
-};
-static const NumberFormatEntryNative s_number_format_zh = {
-    11, 1278, 11, 1278, 1378, 1345, 1347, 1310, 1313, 1323, 55, 1355, 2, 0, 1, 1, 1, 2, 2, {3, -1}, {3, -1},
-};
-
-static const NumberFormatEntryNative* find_number_format_entry(int32_t number_index)
-{
-    switch (number_index)
-    {
-    case 9:
-        return &s_number_format_en;
-    case 105:
-        return &s_number_format_en_us;
-    case 187:
-        return &s_number_format_zh_cn;
-    case 268:
-        return &s_number_format_zh;
-    default:
-        return nullptr;
-    }
+    return unsigned(index) < std::size(number_format_entries) ? &number_format_entries[index] : nullptr;
 }
 
 static void assign_number_format_entry(NumberFormatEntryManaged* managed, const NumberFormatEntryNative& native)
@@ -208,17 +131,17 @@ RtResult<const uint8_t*> SystemGlobalizationCultureData::fill_number_data(int32_
     auto* managed_entry = reinterpret_cast<NumberFormatEntryManaged*>(managed);
     if (managed_entry == nullptr)
     {
-        RET_OK(reinterpret_cast<const uint8_t*>(s_locale_strings));
+        RET_OK(reinterpret_cast<const uint8_t*>(locale_strings));
     }
 
     const NumberFormatEntryNative* native = find_number_format_entry(number_index);
     if (native == nullptr)
     {
-        native = &s_number_format_en;
+        RET_ERR(RtErr::Argument);
     }
 
     assign_number_format_entry(managed_entry, *native);
-    RET_OK(reinterpret_cast<const uint8_t*>(s_locale_strings));
+    RET_OK(reinterpret_cast<const uint8_t*>(locale_strings));
 }
 
 RtResultVoid SystemGlobalizationCultureData::fill_culture_data(vm::RtCultureData* _this, int32_t datetime_index) noexcept
@@ -228,13 +151,19 @@ RtResultVoid SystemGlobalizationCultureData::fill_culture_data(vm::RtCultureData
         RET_VOID_OK();
     }
 
-    const DateTimeCultureFillData* data = find_datetime_culture_data(datetime_index);
-    if (data == nullptr)
-    {
-        data = &s_datetime_en;
-    }
-
-    assign_datetime_culture_data(_this, *data);
+    if (unsigned(datetime_index) >= std::size(datetime_format_entries))
+        RET_ERR(RtErr::Argument);
+    const auto& e = datetime_format_entries[datetime_index];
+    const char *longs[NUM_LONG_TIME_PATTERNS], *shorts[NUM_SHORT_TIME_PATTERNS];
+    int l = 0, k = 0;
+    for (auto x : e.long_time_patterns)
+        if (x)
+            longs[l++] = pattern2string(x);
+    for (auto x : e.short_time_patterns)
+        if (x)
+            shorts[k++] = pattern2string(x);
+    assign_datetime_culture_data(_this, {idx2string(e.am_designator), idx2string(e.pm_designator), idx2string(e.time_separator), longs, l, shorts, k,
+                                         e.first_day_of_week, e.calendar_week_rule});
     RET_VOID_OK();
 }
 

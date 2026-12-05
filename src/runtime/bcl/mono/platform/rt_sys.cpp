@@ -173,7 +173,7 @@ static int32_t copy_host_stat(int32_t error, const host::FileInfo& source, void*
 } // namespace
 
 #ifndef LEANCLR_PLATFORM_WIN
-static int32_t s_last_win32_error = 0;
+static thread_local int32_t s_last_win32_error = 0;
 #endif
 
 int32_t RtSys::get_last_win32_error()

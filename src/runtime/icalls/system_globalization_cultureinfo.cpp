@@ -10,72 +10,36 @@
 #include "vm/rt_array.h"
 #include "vm/rt_string.h"
 
+#include "culture_locale_strings.inc"
+
 namespace leanclr
 {
 namespace icalls
 {
+using namespace locales;
 
 namespace
 {
 
 // Layout must match System.Globalization.CultureInfo/Data in corlib.
-struct CultureTextInfoData
-{
-    int32_t ansi;
-    int32_t ebcdic;
-    int32_t mac;
-    int32_t oem;
-    bool right_to_left;
-    uint8_t list_sep;
-};
-
-struct KnownCulture
-{
-    const char* match_name;
-    const char* canonical_name;
-    int32_t lcid;
-    int32_t parent_lcid;
-    int32_t datetime_index;
-    int32_t number_index;
-    int32_t default_calendar_type;
-    const char* english_name;
-    const char* native_name;
-    const char* iso2;
-    const char* iso3;
-    const char* win3;
-    const char* territory;
-    const CultureTextInfoData* text_info;
-};
-
-static const CultureTextInfoData s_text_info_en = {1252, 37, 10000, 437, false, ','};
-static const CultureTextInfoData s_text_info_en_us = {1252, 37, 10000, 437, false, ','};
-static const CultureTextInfoData s_text_info_zh = {936, 500, 10008, 936, false, ','};
-static const CultureTextInfoData s_text_info_zh_cn = {936, 500, 10008, 936, false, ','};
-
-// Indices and LCIDs aligned with mono/metadata/culture-info-tables.h (culture_entries).
-static const KnownCulture s_known_cultures[] = {
-    {"en", "en", 0x0009, 0x007F, 9, 9, 257, "English", "English", "en", "eng", "ENU", "", &s_text_info_en},
-    {"en-us", "en-US", 0x0409, 0x0009, 105, 105, 257, "English (United States)", "English (United States)", "en", "eng", "ENU", "US", &s_text_info_en_us},
-    {"zh", "zh", 0x7804, 0x007F, 268, 268, 257, "Chinese", "Chinese", "zh", "zho", "CHS", "", &s_text_info_zh},
-    {"zh-cn", "zh-CN", 0x0804, 0x0004, 187, 187, 257, "Chinese (Simplified)", "Chinese (Simplified)", "zh", "zho", "CHS", "CN", &s_text_info_zh_cn},
-};
+using KnownCulture = CultureInfoEntry;
 
 static void assign_known_culture(vm::RtCultureInfo* ci, const KnownCulture& culture)
 {
     ci->lcid = culture.lcid;
     ci->parent_lcid = culture.parent_lcid;
-    ci->datetime_index = culture.datetime_index;
-    ci->number_index = culture.number_index;
-    ci->default_calendar_type = culture.default_calendar_type;
-    ci->text_info_data = reinterpret_cast<const char*>(culture.text_info);
+    ci->datetime_index = culture.datetime_format_index;
+    ci->number_index = culture.number_format_index;
+    ci->default_calendar_type = culture.calendar_type;
+    ci->text_info_data = reinterpret_cast<const char*>(&culture.text_info);
 
-    ci->name = vm::String::create_string_from_utf8cstr(culture.canonical_name);
-    ci->englishname = vm::String::create_string_from_utf8cstr(culture.english_name);
-    ci->nativename = vm::String::create_string_from_utf8cstr(culture.native_name);
-    ci->iso2lang = vm::String::create_string_from_utf8cstr(culture.iso2);
-    ci->iso3lang = vm::String::create_string_from_utf8cstr(culture.iso3);
-    ci->win3lang = vm::String::create_string_from_utf8cstr(culture.win3);
-    ci->territory = culture.territory[0] != '\0' ? vm::String::create_string_from_utf8cstr(culture.territory) : nullptr;
+    ci->name = vm::String::create_string_from_utf8cstr(idx2string(culture.name));
+    ci->englishname = vm::String::create_string_from_utf8cstr(idx2string(culture.englishname));
+    ci->nativename = vm::String::create_string_from_utf8cstr(idx2string(culture.nativename));
+    ci->iso2lang = vm::String::create_string_from_utf8cstr(idx2string(culture.iso2lang));
+    ci->iso3lang = vm::String::create_string_from_utf8cstr(idx2string(culture.iso3lang));
+    ci->win3lang = vm::String::create_string_from_utf8cstr(idx2string(culture.win3lang));
+    ci->territory = idx2string(culture.territory)[0] != '\0' ? vm::String::create_string_from_utf8cstr(idx2string(culture.territory)) : nullptr;
 }
 
 static const KnownCulture* find_known_culture_by_name(const char* name)
@@ -85,9 +49,9 @@ static const KnownCulture* find_known_culture_by_name(const char* name)
         return nullptr;
     }
 
-    for (const KnownCulture& culture : s_known_cultures)
+    for (const KnownCulture& culture : culture_entries)
     {
-        if (utils::StringUtil::equals_ignorecase(name, culture.match_name))
+        if (utils::StringUtil::equals_ignorecase(name, idx2string(culture.name)))
         {
             return &culture;
         }
@@ -97,7 +61,7 @@ static const KnownCulture* find_known_culture_by_name(const char* name)
 
 static const KnownCulture* find_known_culture_by_lcid(int32_t lcid)
 {
-    for (const KnownCulture& culture : s_known_cultures)
+    for (const KnownCulture& culture : culture_entries)
     {
         if (culture.lcid == lcid)
         {
@@ -109,7 +73,7 @@ static const KnownCulture* find_known_culture_by_lcid(int32_t lcid)
 
 static bool culture_matches_filter(const KnownCulture& culture, bool neutral, bool specific, bool /*installed*/) noexcept
 {
-    const bool is_neutral = culture.territory[0] == '\0';
+    const bool is_neutral = idx2string(culture.territory)[0] == '\0';
     const bool is_specific = !is_neutral;
     return (neutral && is_neutral) || (specific && is_specific);
 }
@@ -200,7 +164,7 @@ static RtResultVoid get_current_locale_name_invoker(metadata::RtManagedMethodPoi
 RtResult<vm::RtArray*> SystemGlobalizationCultureInfo::internal_get_cultures(bool neutral, bool specific, bool installed) noexcept
 {
     int32_t count = 0;
-    for (const KnownCulture& culture : s_known_cultures)
+    for (const KnownCulture& culture : culture_entries)
     {
         if (!culture_matches_filter(culture, neutral, specific, installed))
         {
@@ -225,7 +189,7 @@ RtResult<vm::RtArray*> SystemGlobalizationCultureInfo::internal_get_cultures(boo
         vm::Array::set_array_data_at<vm::RtCultureInfo*>(cultures, index++, nullptr);
     }
 
-    for (const KnownCulture& culture : s_known_cultures)
+    for (const KnownCulture& culture : culture_entries)
     {
         if (!culture_matches_filter(culture, neutral, specific, installed))
         {
