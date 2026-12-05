@@ -52,11 +52,16 @@ class Field
     }
 
     // Check if field is thread static
+    static uint8_t* thread_data(const metadata::RtFieldInfo* field);
+
+    static uint8_t* static_data(const metadata::RtFieldInfo* field)
+    {
+        return field->thread_static ? thread_data(field) : field->parent->static_fields_data;
+    }
+
     static bool is_thread_static(const metadata::RtFieldInfo* field)
     {
-        (void)field;
-        // Thread static fields not yet implemented
-        return false;
+        return field->thread_static;
     }
 
     // Check if field is public
@@ -156,6 +161,7 @@ class Field
         assert(strcmp(has_value_field->name, "hasValue") == 0);
         return has_value_field;
     }
+
     static const metadata::RtFieldInfo* get_nullable_value_field(const metadata::RtClass* klass)
     {
         // The second field is the actual value

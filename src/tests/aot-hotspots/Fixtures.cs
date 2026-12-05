@@ -4,14 +4,25 @@ using System.Runtime.CompilerServices;
 public static class HotspotFixtures
 {
     static object gate = new object();
+    [System.ThreadStatic] static Leaf local;
     static int ready;
+    public static void ThreadProbe()
+    {
+        local = new Leaf { Value = 37 };
+        var onlyOnStack = new Leaf { Value = 51 };
+        Threads();
+        if (local.Value != 37 || onlyOnStack.Value != 51) throw new Exception();
+    }
     static void Worker()
     {
+        if (local != null) throw new System.Exception();
+        local = new Leaf { Value = 19 };
         lock (gate) { ready = 1; System.Threading.Monitor.Pulse(gate); }
         System.GC.Collect();
     }
     public static void Threads()
     {
+        local = new Leaf { Value = 37 };
         var survivor = new Leaf { Value = 42 };
         var t = new System.Threading.Thread(Worker);
         lock (gate)
@@ -21,7 +32,7 @@ public static class HotspotFixtures
             while (ready == 0)
                 if (!System.Threading.Monitor.Wait(gate, 5000)) throw new System.Exception();
         }
-        if (!t.Join(5000) || survivor.Value != 42) throw new System.Exception();
+        if (!t.Join(5000) || local.Value != 37 || survivor.Value != 42) throw new System.Exception();
     }
     public class Base { public int Value; public virtual int Add(int x) { return Value + x; } }
     public class Middle : Base { }

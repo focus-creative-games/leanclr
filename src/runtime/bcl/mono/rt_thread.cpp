@@ -107,6 +107,7 @@ void Thread::detach(RtThread* thread)
             c->waiting_for = nullptr;
     attached.erase(std::find(attached.begin(), attached.end(), &context));
     interp::MachineState::release();
+    delete context.statics;
     context = {};
     execution.unlock();
 }

@@ -466,6 +466,7 @@ struct RtFieldInfo
     uint32_t flags;
     uint32_t offset;
     EncodedTokenId token;
+    bool thread_static;
 };
 
 // Generic instance structure

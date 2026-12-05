@@ -128,6 +128,7 @@ RtResultVoid GenericClass::setup_fields(RtClass* klass)
             DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const RtTypeSig*, inflated_type, GenericMetadata::inflate_typesig(base_field->type_sig, &generic_context));
             new_field->type_sig = inflated_type;
             new_field->flags = base_field->flags;
+            new_field->thread_static = base_field->thread_static;
             new_field->offset = base_field->offset;
             new_field->token = base_field->token;
         }

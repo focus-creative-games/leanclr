@@ -7,6 +7,8 @@
 #include "vm/object.h"
 #include "vm/rt_array.h"
 
+#include "vm/execution.h"
+
 namespace leanclr
 {
 namespace gc
@@ -53,6 +55,10 @@ void ObjScanner::visit_class_static_data(const metadata::RtClass* klass)
 
 void ObjScanner::visit_all_classes_static_data()
 {
+    for (auto* c : vm::attached)
+        if (c->statics)
+            for (auto& item : *c->statics)
+                visit_gc_bitmap_words(item.first->static_gc_bitmap, item.first->static_gc_bitmap_word_count, item.second.data());
     auto& all_classes_with_static_data = vm::Class::get_all_classes_with_static_data();
     for (const metadata::RtClass* klass : all_classes_with_static_data)
     {

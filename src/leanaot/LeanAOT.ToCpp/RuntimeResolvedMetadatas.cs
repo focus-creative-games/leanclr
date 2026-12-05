@@ -103,6 +103,12 @@ namespace LeanAOT.ToCpp
         {
             FieldDetail fieldDetail = (FieldDetail)detailValue;
             Debug.Assert(fieldDetail.FieldBase.IsStatic);
+            if (fieldDetail.FieldBase.CustomAttributes.IsDefined("System.ThreadStaticAttribute"))
+            {
+                string type = $"{fieldDetail.Parent.StaticTypeName}*";
+                string expr = $"(({type})leanclr::vm::Field::thread_data({GetFullReferenceVariableName()}))";
+                return new SubRuntimeResolvedVariable("thread_data", "", expr, type, expr);
+            }
             string key = "static_data";
             if (subVariables.TryGetValue(key, out var subVariable))
             {

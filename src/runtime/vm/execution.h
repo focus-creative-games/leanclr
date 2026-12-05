@@ -1,5 +1,12 @@
 #pragma once
 #include <atomic>
+#include <unordered_map>
+
+namespace leanclr::metadata
+{
+struct RtClass;
+}
+
 #include <mutex>
 #include <condition_variable>
 #include <vector>
@@ -35,6 +42,7 @@ struct ThreadContext
     interp::MethodArgumentRoots* direct = nullptr;
     interp::IndirectArgumentRoots* indirect = nullptr;
     ThreadContext* waiting_for = nullptr;
+    std::unordered_map<const metadata::RtClass*, std::vector<uint8_t>>* statics = nullptr;
     void* flows = nullptr;
     bool owns = false;
     unsigned ticks = 0;

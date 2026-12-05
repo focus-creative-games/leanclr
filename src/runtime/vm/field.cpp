@@ -14,10 +14,19 @@
 #include "metadata/generic_metadata.h"
 #include "metadata/metadata_const.h"
 
+#include "vm/execution.h"
+
 namespace leanclr
 {
 namespace vm
 {
+uint8_t* Field::thread_data(const metadata::RtFieldInfo* field)
+{
+    if (!context.statics)
+        context.statics = new std::unordered_map<const metadata::RtClass*, std::vector<uint8_t>>();
+    auto* klass = field->parent;
+    return context.statics->try_emplace(klass, klass->static_size).first->second.data();
+}
 
 // Inflate field with generic context
 RtResult<const metadata::RtFieldInfo*> Field::inflate_field(const metadata::RtFieldInfo* field, const metadata::RtGenericContext* generic_context)
@@ -111,7 +120,7 @@ RtResultVoid Field::get_static_value(const metadata::RtFieldInfo* field, void* v
     }
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(size_t, size, get_field_size(field));
 
-    std::memcpy(value, field->parent->static_fields_data + field->offset, size);
+    std::memcpy(value, Field::static_data(field) + field->offset, size);
 
     RET_VOID_OK();
 }
@@ -129,7 +138,7 @@ RtResultVoid Field::set_static_value(const metadata::RtFieldInfo* field, const v
 
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(size_t, size, get_field_size(field));
 
-    uint8_t* static_field_data_ptr = klass->static_fields_data + field->offset;
+    uint8_t* static_field_data_ptr = Field::static_data(field) + field->offset;
     std::memcpy(static_field_data_ptr, value, size);
 
     RET_VOID_OK();
@@ -162,7 +171,7 @@ RtResult<RtObject*> Field::get_value_object(const metadata::RtFieldInfo* field, 
         }
         else
         {
-            fieldDataPtr = klass->static_fields_data + field->offset;
+            fieldDataPtr = Field::static_data(field) + field->offset;
         }
     }
     else
@@ -209,7 +218,7 @@ RtResultVoid Field::set_value_object(const metadata::RtFieldInfo* field, RtObjec
         }
         else
         {
-            fieldDataPtr = klass->static_fields_data + field->offset;
+            fieldDataPtr = Field::static_data(field) + field->offset;
         }
     }
     else

@@ -355,7 +355,11 @@ int main(int argc, char** argv)
     invoke_finalizer_case("VerifyFinalizerReleased");
     std::puts("Reference-array element finalization passed");
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
-    invoke_finalizer_case("Threads");
+#ifdef HOTSPOT_AOT
+    require(vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "ThreadProbe")->invoker_type == metadata::RtInvokerType::Aot,
+            "ThreadProbe must be AOT");
+#endif
+    invoke_finalizer_case("ThreadProbe");
     require(leanclr_leave_execution(), "owner leaves");
     std::thread host(
         [&]
