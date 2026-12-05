@@ -150,6 +150,20 @@ public static class HotspotFixtures
         {
             if (signal.WaitOne(2) || !timer.Change(5, -1) || !signal.WaitOne(5000)) throw new Exception();
         }
+        using (var done = new System.Threading.ManualResetEvent(false))
+        {
+            var counter = new int[1];
+            using (var periodic = new System.Threading.Timer(_ => System.Threading.Interlocked.Increment(ref counter[0]), null, 1, 5))
+            {
+                int start = Environment.TickCount;
+                while (System.Threading.Interlocked.CompareExchange(ref counter[0], 0, 0) < 2)
+                {
+                    if (unchecked(Environment.TickCount - start) > 5000) throw new Exception("periodic timeout");
+                    System.Threading.Thread.Sleep(1);
+                }
+                if (!periodic.Dispose(done) || !done.WaitOne(5000)) throw new Exception("dispose notification");
+            }
+        }
         using (var cancel = new System.Threading.CancellationTokenSource())
         {
             var delayed = System.Threading.Tasks.Task.Delay(60000, cancel.Token);

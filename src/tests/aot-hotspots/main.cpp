@@ -618,13 +618,15 @@ int main(int argc, char** argv)
         for (auto& worker : workers)
             worker.join();
         leanclr_enter_execution();
-        if (!bench)
-            return 0;
-        std::sort(wait, wait + 100);
-        std::sort(pause, pause + 100);
-        std::printf("RequestGC wait99 %.3f total99 %.3f max %.3f ms\n", wait[98], pause[98], pause[99]);
-        std::sort(ms, ms + 100);
-        std::printf("FullGC used %lld p50 %.3f p99 %.3f max %.3f ms\n", static_cast<long long>(gc::GarbageCollector::get_used_size()), ms[49], ms[98], ms[99]);
+        if (bench)
+        {
+            std::sort(wait, wait + 100);
+            std::sort(pause, pause + 100);
+            std::printf("RequestGC wait99 %.3f total99 %.3f max %.3f ms\n", wait[98], pause[98], pause[99]);
+            std::sort(ms, ms + 100);
+            std::printf("FullGC used %lld p50 %.3f p99 %.3f max %.3f ms\n", static_cast<long long>(gc::GarbageCollector::get_used_size()), ms[49], ms[98],
+                        ms[99]);
+        }
     }
 #endif
     vm::Runtime::shutdown();

@@ -43,8 +43,39 @@ each arena. The allocator can reuse all free space. Concurrency depends
 on the workload. Locks may collide and pause time has no hard bound.
 
 Thread priority is recorded without changing OS scheduling. Interruption,
-abort, named events, mutex/semaphore waits, thread pools and incremental
-GC are outside the validated subset.
+abort, named synchronization primitives and incremental GC are outside
+the validated subset.
+
+## Mono platform services (M3)
+
+Ship the target OS build of Mono's BCL. The repository contains Windows
+assemblies. Unix FileSystem uses different native imports. Linux CI runs
+the same service assertions on Debian Mono 6.12.0.199 and on both LeanCLR
+backends. Set LEANCLR_MONO_BCL to a matching assembly directory and
+LEANCLR_MONO_REFERENCE to the reference executable when running
+scripts/test/aot-hotspots.py. Regenerate AOT modules against those DLLs.
+The AOT fixture uses interpreted BCL code, including the scheduler.
+
+The managed Mono work queue owns tasks and execution contexts. Native
+workers attach on demand, reuse their VM context, and retire after 30
+idle seconds. The initial maximum is 64. Minimum and completion-port
+settings are configuration values. The pool has no adaptive controller
+or native I/O completion port. Dispose timers and finish user work
+before shutdown. Shutdown waits up to one second for the managed queue
+to drain and the timer scheduler to reach its event wait. A blocked
+callback can prevent shutdown. Once quiescent, the runtime closes
+admission, unwinds the corlib scheduler and waits for worker detachment.
+Application threads must still exit or detach before shutdown.
+
+Coverage includes unnamed events, recursive mutexes, counting semaphores,
+mixed waits, Task.Run, async continuations, WhenAll, faults, delays,
+cancellation, timer changes, file and directory operations, UTF-8,
+Gregorian formatting, currency, GZip, time, environment and current
+process ID and working set. Windows and Linux use native file services.
+Threaded Wasm runs the scheduling and culture tests. Mono 6.12.0.206
+provides the locale tables. Non-Gregorian calendars, full collation,
+external process control, named waits and network I/O need separate
+validation. These tests do not establish parity for every BCL API.
 
 Regenerate all AOT data and code together with the mono-full tool.
 Protocol v2 stores version 2 above the low byte of the module protocol
@@ -63,7 +94,7 @@ Use -pthread for C, C++ and linking. Node test linker options include
 -sPTHREAD_POOL_SIZE=8 -sPROXY_TO_PTHREAD -sNODERAWFS -sEXIT_RUNTIME
 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=2097152.
 
-## Compatibility inventory
+## Historical compatibility inventory before M3
 
 The name-level scan found 1597 unmatched internal call declarations.
 Mono.WebBrowser accounts for 1339, mscorlib for 128 and System for 75.
