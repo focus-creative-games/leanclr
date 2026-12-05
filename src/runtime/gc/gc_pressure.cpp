@@ -1,5 +1,6 @@
 #include "gc_pressure.h"
 #include "gc_config.h"
+#include "vm/execution.h"
 
 namespace leanclr
 {
@@ -33,6 +34,9 @@ void GcPressure::on_alloc(size_t bytes)
 {
     s_state.bytes_allocated_since_last_gc = add_saturated(s_state.bytes_allocated_since_last_gc, bytes);
     s_total_allocated_bytes = add_saturated(s_total_allocated_bytes, bytes);
+    vm::context.allocated = add_saturated(vm::context.allocated, bytes);
+    if (should_collect(false))
+        vm::collection_due = true;
     if (s_state.objects_allocated_since_last_gc < INT32_MAX)
         s_state.objects_allocated_since_last_gc++;
 }
@@ -53,6 +57,7 @@ void GcPressure::record_external(int64_t bytes)
 
 void GcPressure::on_collect()
 {
+    vm::collection_due = false;
     s_state.bytes_allocated_since_last_gc = 0;
     s_state.external_pressure = 0;
     s_state.objects_allocated_since_last_gc = 0;

@@ -31,6 +31,46 @@ public static class HotspotFixtures
         if (dead.IsAlive || !table.TryGetValue(key, out next) ||
             !table.TryGetValue(next, out value) || ((Leaf)value).Value != 68) throw new Exception();
     }
+    static int initialized, total;
+    static volatile int go;
+    static class Slow
+    {
+        public static int Value;
+        static Slow() { initialized++; System.Threading.Thread.Sleep(2); Value = 123; }
+    }
+    static void Contend(object arg)
+    {
+        while (go == 0) {}
+        if (Slow.Value != 123) throw new Exception();
+        local = new Leaf { Value = (int)arg };
+        for (int i = 0; i < 16; i++)
+        {
+            System.Threading.Interlocked.Increment(ref total);
+            try { throw new InvalidOperationException(); }
+            catch (InvalidOperationException)
+            {
+                if ((i & 3) == 0) GC.Collect();
+                if (local.Value != (int)arg) throw new Exception();
+            }
+        }
+    }
+    public static void Stress()
+    {
+        var threads = new System.Threading.Thread[4];
+        for (int i = 0; i < threads.Length; i++)
+        {
+            threads[i] = new System.Threading.Thread(Contend);
+            threads[i].Start(i);
+        }
+        System.Threading.Thread.Sleep(1);
+        if (threads[0].Join(0)) throw new Exception();
+        go = 1;
+        foreach (var t in threads) if (!t.Join(5000)) throw new Exception();
+        if (initialized != 1 || total != 64) throw new Exception();
+        int before = GC.CollectionCount(0);
+        for (int i = 0; i < 600; ++i) key = new byte[2048];
+        if (GC.CollectionCount(0) <= before) throw new Exception();
+    }
     static int ready;
     public static void ThreadProbe()
     {

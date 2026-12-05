@@ -46,6 +46,7 @@ struct ThreadContext
     void* flows = nullptr;
     bool owns = false;
     unsigned ticks = 0;
+    int64_t allocated = 0;
 };
 
 inline thread_local ThreadContext context;
@@ -128,8 +129,15 @@ class CallbackScope
     CallbackScope(const CallbackScope&) = delete;
 };
 
+inline bool collection_due = false;
+void collect_at_safepoint();
+
 inline void poll()
 {
+    if (!context.owns)
+        return;
+    if (collection_due)
+        collect_at_safepoint();
     if (execution.requested() && (++context.ticks & 63) == 0)
     {
         NativeScope yield;

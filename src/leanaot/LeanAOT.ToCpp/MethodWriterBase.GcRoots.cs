@@ -47,6 +47,7 @@ namespace LeanAOT.ToCpp
             switch (instruction.OpCode.Code)
             {
                 case Code.Call: case Code.Callvirt: case Code.Calli: case Code.Newobj:
+                case Code.Newarr: case Code.Box: case Code.Ldstr:
                 case Code.Ldsfld: case Code.Ldsflda: case Code.Stsfld:
                     break;
                 default:

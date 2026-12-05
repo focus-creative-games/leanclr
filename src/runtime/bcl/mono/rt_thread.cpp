@@ -269,11 +269,13 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
     {
         RtObject* thread;
         RtObject* callback;
+        RtObject* argument;
     };
 
-    auto* launch = new Launch{reinterpret_cast<RtObject*>(thread), reinterpret_cast<RtObject*>(start)};
+    auto* launch = new Launch{reinterpret_cast<RtObject*>(thread), reinterpret_cast<RtObject*>(start), thread->thread_start_arg};
     gc::GcRoots::register_slot(&launch->thread);
     gc::GcRoots::register_slot(&launch->callback);
+    gc::GcRoots::register_slot(&launch->argument);
     ++workers;
     clear_state(internal, RtThreadState::Unstarted);
     std::thread(
@@ -291,9 +293,10 @@ bool Thread::start_thread(RtThread* thread, vm::RtMulticastDelegate* start)
             int count = invoke ? 0 : 1;
             if (!invoke)
                 invoke = Class::get_method_for_name(callback->klass, "Invoke", 1, false);
-            if (!invoke || Runtime::invoke_object_arguments_with_run_cctor(invoke, callback, &thread->thread_start_arg, count).is_err())
+            if (!invoke || Runtime::invoke_object_arguments_with_run_cctor(invoke, callback, &launch->argument, count).is_err())
                 std::terminate();
             gc::GcRoots::unregister_slot(&launch->callback);
+            gc::GcRoots::unregister_slot(&launch->argument);
             gc::GcRoots::unregister_slot(&launch->thread);
             delete launch;
             --workers;

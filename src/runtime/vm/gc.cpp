@@ -1,4 +1,6 @@
 #include "gc.h"
+#include "execution.h"
+#include "runtime.h"
 #include "appdomain.h"
 #include "settings.h"
 #include "gc/garbage_collector.h"
@@ -39,6 +41,13 @@ void register_all_gc_roots()
     register_reflection_gc_roots();
     register_threading_gc_roots();
     metadata::register_modules_gc_roots();
+}
+
+void collect_at_safepoint()
+{
+    collection_due = false;
+    if (s_mode == gc::GCMode::ENABLED && Runtime::get_state() == Runtime::State::Running)
+        gc::GarbageCollector::maybe_collect();
 }
 
 void GC::initialize()
@@ -92,7 +101,7 @@ void GC::record_pressure(int64_t bytes)
 
 int64_t GC::get_allocated_bytes_for_current_thread()
 {
-    return gc::GcPressure::get_total_allocated_bytes();
+    return context.allocated;
 }
 
 int32_t GC::get_generation(vm::RtObject* obj)
