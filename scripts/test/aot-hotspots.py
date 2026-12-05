@@ -52,6 +52,11 @@ def main():
         build = out / 'build'
         run(['dotnet', ROOT / 'out/dotnet/LeanAOT/Release/net8.0/LeanAOT.dll', '-d', stage, '-d', bcl,
              '-a', 'HotspotFixtures', '-o', generated, '--leanaot-aot-rule-file', SOURCE / 'aot.xml', *flags], name + '-generate')
+        code = "\n".join(f.read_text(encoding='utf8') for f in generated.glob('HotspotFixtures.method_body*.cpp'))
+        for method in ('HeapKernel', 'Walk', 'LocalHeapWork', 'Accumulate'):
+            body = next((b for b in code.split('// Method: ') if '::' + method + '(' in b.split('\n', 1)[0]), '')
+            if 'HeapScope ___claim' not in body:
+                raise RuntimeError(f'{method} must generate shared heap execution')
         platform = ['-A', 'x64'] if os.name == 'nt' else ['-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_C_COMPILER=clang', '-DCMAKE_CXX_COMPILER=clang++']
         if opts.sanitizers:
             platform.append('-DLEANCLR_SANITIZERS=' + opts.sanitizers)

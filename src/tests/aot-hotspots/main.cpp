@@ -529,16 +529,18 @@ int main(int argc, char** argv)
     auto* kept = static_cast<vm::RtObject*>(leanclr_handle_target(handle));
     require(kept && *reinterpret_cast<int32_t*>(kept + 1) == expected, "host root survives");
     leanclr_release_handle(handle);
-    if (std::getenv("LEANCLR_THREAD_BENCH"))
     {
-        invoke_finalizer_case("PrepareLiveSet");
+        const bool bench = std::getenv("LEANCLR_THREAD_BENCH") != nullptr;
+        const int samples = bench ? 100 : 8;
+        if (bench)
+            invoke_finalizer_case("PrepareLiveSet");
         gc::GarbageCollector::collect();
         double ms[100];
-        for (auto& elapsed : ms)
+        for (int i = 0; i < samples; ++i)
         {
             auto before = Clock::now();
             gc::GarbageCollector::collect();
-            elapsed = std::chrono::duration<double, std::milli>(Clock::now() - before).count();
+            ms[i] = std::chrono::duration<double, std::milli>(Clock::now() - before).count();
         }
         // Owner plus three mutators. Measure from requesting exclusive
         // execution until releasing it, including all safe-point waits.
@@ -561,7 +563,7 @@ int main(int argc, char** argv)
         while (ready.load() != 3)
             std::this_thread::yield();
         double wait[100], pause[100];
-        for (int i = 0; i < 100; ++i)
+        for (int i = 0; i < samples; ++i)
         {
             std::this_thread::sleep_for(std::chrono::microseconds(200));
             auto before = Clock::now();
@@ -576,6 +578,8 @@ int main(int argc, char** argv)
         for (auto& worker : workers)
             worker.join();
         leanclr_enter_execution();
+        if (!bench)
+            return 0;
         std::sort(wait, wait + 100);
         std::sort(pause, pause + 100);
         std::printf("RequestGC wait99 %.3f total99 %.3f max %.3f ms\n", wait[98], pause[98], pause[99]);
