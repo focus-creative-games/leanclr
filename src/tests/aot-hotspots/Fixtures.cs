@@ -105,6 +105,8 @@ public static class HotspotFixtures
             if(!connecting.AsyncWaitHandle.WaitOne(5000)) throw new Exception("accept timeout");
             using (var server = listener.EndAccept(connecting))
             {
+                if(server.Poll(1000,System.Net.Sockets.SelectMode.SelectRead))
+                    throw new Exception("unexpected readable socket");
                 var bytes = new byte[1];
                 var receiving=server.BeginReceive(bytes,0,1,System.Net.Sockets.SocketFlags.None,null,null);
                 GC.Collect();
@@ -114,6 +116,45 @@ public static class HotspotFixtures
                 client.Shutdown(System.Net.Sockets.SocketShutdown.Send);
                 if (server.Receive(bytes) != 0) throw new Exception("EOF");
             }
+        }
+    }
+    public static void HttpProbe()
+    {
+        using (var listener=new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Stream,System.Net.Sockets.ProtocolType.Tcp))
+        {
+            listener.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback,0));
+            listener.Listen(1);
+            int port=((System.Net.IPEndPoint)listener.LocalEndPoint).Port;
+            var serving=System.Threading.Tasks.Task.Run(()=>{
+                if(!listener.Poll(5000000,System.Net.Sockets.SelectMode.SelectRead)) throw new Exception("HTTP connect timeout");
+                using(var client=listener.Accept()){
+                    client.ReceiveTimeout=5000;
+                    using(var stream=new System.Net.Sockets.NetworkStream(client)){
+                        byte[] end={13,10,13,10};
+                        int i=0, matched=0;
+                        while(i++<16384 && matched<4){
+                            int c=stream.ReadByte();
+                            if(c<0)throw new Exception("HTTP request EOF");
+                            matched=c==end[matched]?matched+1:c==13?1:0;
+                        }
+                        if(matched!=4)throw new Exception("HTTP headers too large");
+                        var response=System.Text.Encoding.ASCII.GetBytes(
+                            "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\nOK");
+                        stream.Write(response,0,response.Length);
+                    }
+                }
+            });
+            System.Net.WebRequest.DefaultWebProxy=null;
+            var request=(System.Net.HttpWebRequest)System.Net.WebRequest.Create("http://127.0.0.1:"+port+"/mono");
+            request.Proxy=null;
+            request.Timeout=5000;
+            request.ReadWriteTimeout=5000;
+            using(var response=(System.Net.HttpWebResponse)request.GetResponse())
+            using(var reader=new System.IO.StreamReader(response.GetResponseStream())){
+                if(response.StatusCode!=System.Net.HttpStatusCode.OK || reader.ReadToEnd()!="OK")throw new Exception("HTTP response");
+            }
+            if(!serving.Wait(5000))throw new Exception("HTTP server timeout");
         }
     }
     public static void CryptoProbe()
@@ -624,7 +665,7 @@ public static class HotspotFixtures
 
     public static int Main(string[] args) {
         if(args.Length==1 && args[0]=="services"){
-            Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); CryptoProbe();
+            Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); CryptoProbe(); HttpProbe();
             Console.WriteLine("Mono service contracts passed");
             return 0;
         }

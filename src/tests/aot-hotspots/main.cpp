@@ -412,7 +412,7 @@ int main(int argc, char** argv)
         if (result.is_err())
         {
             auto* ex = vm::Exception::get_and_clear_current_exception();
-            if (ex)
+            for (; ex; ex = ex->inner_exception)
             {
                 std::fprintf(stderr, "Exception %s\n", ex->klass->name);
                 if (ex->message)
@@ -463,6 +463,8 @@ int main(int argc, char** argv)
     invoke_finalizer_case("NetworkProbe");
     invoke_finalizer_case("SocketProbe");
     invoke_finalizer_case("CryptoProbe");
+    if (std::getenv("LEANCLR_HTTP_PROBE"))
+        invoke_finalizer_case("HttpProbe");
 #endif
     auto* walker = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "WalkInterpreted");
     require(walker->invoker_type == metadata::RtInvokerType::Interpreter && walker->interp_data && walker->interp_data->heap_graph, "mixed graph walker");
