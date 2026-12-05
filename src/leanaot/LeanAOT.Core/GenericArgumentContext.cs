@@ -60,6 +60,14 @@ namespace LeanAOT.Core
             case ElementType.Var:
             {
                 GenericVar genericVar = (GenericVar)typeSig;
+                // No type generic arguments in scope: keep `!0` as is instead of
+                // failing. Callers that know the instantiation inflate later; ones
+                // that do not (e.g. a MemberRef into a generic display class) would
+                // only ever have thrown here.
+                if (typeArgsStack == null)
+                {
+                    return typeSig;
+                }
                 var newSig = Resolve(typeArgsStack, genericVar.Number);
                 if (newSig == null)
                 {
@@ -71,6 +79,12 @@ namespace LeanAOT.Core
             case ElementType.MVar:
             {
                 GenericMVar genericVar = (GenericMVar)typeSig;
+                // Same for `!!0`: a lambda target such as
+                // `Enumerable.Where<TSource>` is referred to before TSource is known.
+                if (methodArgsStack == null)
+                {
+                    return typeSig;
+                }
                 var newSig = Resolve(methodArgsStack, genericVar.Number);
                 if (newSig == null)
                 {
