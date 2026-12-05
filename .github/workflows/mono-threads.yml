@@ -38,5 +38,5 @@ jobs:
         run: |
           log=out/aot-hotspots/build/Testing/Temporary/LastTest.log
           if test -f "$log"; then
-            grep -E 'runtime error:|SUMMARY:|ERROR:|WARNING: ThreadSanitizer|Direct leak|#[0-3] ' "$log" | head -24 | sed 's/^/::error::/' || true
+            grep -E 'Probe|Exception|Services|shutdown services|runtime error:|SUMMARY:|ERROR:|WARNING: ThreadSanitizer|Direct leak|#[0-3] ' "$log" | head -24 | sed 's/^/::error::/' || true
           fi
