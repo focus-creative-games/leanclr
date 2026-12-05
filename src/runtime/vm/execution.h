@@ -205,6 +205,7 @@ inline bool timer_wait = false;
 inline std::condition_variable_any service_changed;
 void wake_event_waiters();
 void abandon_mutexes();
+bool start_io_selector_worker();
 inline int pool_limit = 64;
 int pool_busy();
 void resize_pool(int limit);

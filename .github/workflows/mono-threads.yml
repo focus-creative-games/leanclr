@@ -58,6 +58,9 @@ jobs:
           logs = list(d.glob('*.log')) + list(d.glob('build/Testing/Temporary/LastTest.log'))
           if logs:
               lines = max(logs,key=lambda p:p.stat().st_mtime).read_text(errors='replace').splitlines()
+              failures = [line for line in lines if 'error:' in line or 'undefined reference' in line]
+              if failures:
+                  lines = failures + lines[-50:]
               for i in range(0, min(len(lines), 160), 20):
                   print('::error::' + '%0A'.join(s[:350].replace('%','%25') for s in lines[i:i+20]))
           PY

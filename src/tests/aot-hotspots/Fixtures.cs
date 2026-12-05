@@ -99,12 +99,18 @@ public static class HotspotFixtures
         {
             listener.Bind(ep);
             listener.Listen(1);
+            var connecting=listener.BeginAccept(null,null);
+            GC.Collect();
             client.Connect(listener.LocalEndPoint);
-            using (var server = listener.Accept())
+            if(!connecting.AsyncWaitHandle.WaitOne(5000)) throw new Exception("accept timeout");
+            using (var server = listener.EndAccept(connecting))
             {
-                if (client.Send(new byte[]{42}) != 1) throw new Exception("send");
                 var bytes = new byte[1];
-                if (server.Receive(bytes) != 1 || bytes[0] != 42) throw new Exception("receive");
+                var receiving=server.BeginReceive(bytes,0,1,System.Net.Sockets.SocketFlags.None,null,null);
+                GC.Collect();
+                if (client.Send(new byte[]{42}) != 1) throw new Exception("send");
+                if(!receiving.AsyncWaitHandle.WaitOne(5000) || server.EndReceive(receiving)!=1 || bytes[0]!=42)
+                    throw new Exception("receive");
                 client.Shutdown(System.Net.Sockets.SocketShutdown.Send);
                 if (server.Receive(bytes) != 0) throw new Exception("EOF");
             }

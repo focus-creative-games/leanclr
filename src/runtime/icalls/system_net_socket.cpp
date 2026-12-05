@@ -13,8 +13,13 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <poll.h>
 #endif
 
+#include <list>
+#include "gc/gc_roots.h"
+#include "vm/rt_exception.h"
+#include "vm/rt_thread.h"
 #include "metadata/module_def.h"
 #include "vm/class.h"
 #include "vm/execution.h"
@@ -219,6 +224,7 @@ static RtResult<vm::RtObject*> pack(const metadata::RtMethodInfo* method, const 
 } // namespace
 
 bool socket_host_ready();
+static RtResultVoid io_remove(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack*, Stack*) noexcept;
 
 template <Op op>
 static RtResultVoid socket_call(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const Stack* args, Stack* ret) noexcept
@@ -259,7 +265,11 @@ static RtResultVoid socket_call(metadata::RtManagedMethodPointer, const metadata
         *err = 0;
         int status = 0;
         if constexpr (op == Op::Close)
-            status = close_socket(s);
+        {
+            if (close_socket(s) < 0)
+                *err = error();
+            return io_remove(nullptr, nullptr, args, ret);
+        }
         else if constexpr (op == Op::Listen)
             status = listen(s, args[1].i32);
         else if constexpr (op == Op::Shutdown)
@@ -365,74 +375,328 @@ static RtResultVoid socket_call(metadata::RtManagedMethodPointer, const metadata
 
 // Socket only needs to know whether the address family is usable. Avoid
 // depending on the BCL's platform-specific interface enumeration for this.
-static RtResultVoid protocol_supported(metadata::RtManagedMethodPointer,const metadata::RtMethodInfo*,const Stack* args,Stack* ret) noexcept
+static RtResultVoid protocol_supported(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
 {
-    ret->i32=0;
+    ret->i32 = 0;
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    int family=args[0].i32==0 ? AF_INET : args[0].i32==1 ? AF_INET6 : AF_UNSPEC;
-    if(family!=AF_UNSPEC && socket_host_ready()){
-        Socket s=socket(family,SOCK_DGRAM,0);
-        if(s!=invalid){
+    int family = args[0].i32 == 0 ? AF_INET : args[0].i32 == 1 ? AF_INET6 : AF_UNSPEC;
+    if (family != AF_UNSPEC && socket_host_ready())
+    {
+        Socket s = socket(family, SOCK_DGRAM, 0);
+        if (s != invalid)
+        {
             close_socket(s);
-            ret->i32=1;
+            ret->i32 = 1;
         }
     }
 #endif
     RET_VOID_OK();
 }
-static RtResultVoid set_option(metadata::RtManagedMethodPointer,const metadata::RtMethodInfo*,const Stack* args,Stack*) noexcept
+
+static RtResultVoid set_option(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack*) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    auto* err=EvalStackOp::get_param<int32_t*>(args,6);
-    *err=10042;
-    if(args[3].obj || args[4].obj) RET_VOID_OK();
-    int level=args[1].i32, option=args[2].i32, value=args[5].i32;
-    const auto s=static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args,0));
-    if(level==65535){
-        level=SOL_SOCKET;
-        switch(option){
-        case 4: option=SO_REUSEADDR;break;
-        case 8: option=SO_KEEPALIVE;break;
-        case 32: option=SO_BROADCAST;break;
-        case 4097: option=SO_SNDBUF;break;
-        case 4098: option=SO_RCVBUF;break;
-        case 4099: option=SO_SNDLOWAT;break;
-        case 4100: option=SO_RCVLOWAT;break;
-        case 4101: option=SO_SNDTIMEO;break;
-        case 4102: option=SO_RCVTIMEO;break;
-        default: RET_VOID_OK();
+    auto* err = EvalStackOp::get_param<int32_t*>(args, 6);
+    *err = 10042;
+    if (args[3].obj || args[4].obj)
+        RET_VOID_OK();
+    int level = args[1].i32, option = args[2].i32, value = args[5].i32;
+    const auto s = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
+    if (level == 65535)
+    {
+        level = SOL_SOCKET;
+        switch (option)
+        {
+        case 4:
+            option = SO_REUSEADDR;
+            break;
+        case 8:
+            option = SO_KEEPALIVE;
+            break;
+        case 32:
+            option = SO_BROADCAST;
+            break;
+        case 4097:
+            option = SO_SNDBUF;
+            break;
+        case 4098:
+            option = SO_RCVBUF;
+            break;
+        case 4099:
+            option = SO_SNDLOWAT;
+            break;
+        case 4100:
+            option = SO_RCVLOWAT;
+            break;
+        case 4101:
+            option = SO_SNDTIMEO;
+            break;
+        case 4102:
+            option = SO_RCVTIMEO;
+            break;
+        default:
+            RET_VOID_OK();
         }
-    }else if(level==6 && option==1){ level=IPPROTO_TCP;option=TCP_NODELAY;}
-    else if(level==41 && option==27){level=IPPROTO_IPV6;option=IPV6_V6ONLY;}
-    else if(level==0 && option==14){
-        level=IPPROTO_IP;
+    }
+    else if (level == 6 && option == 1)
+    {
+        level = IPPROTO_TCP;
+        option = TCP_NODELAY;
+    }
+    else if (level == 41 && option == 27)
+    {
+        level = IPPROTO_IPV6;
+        option = IPV6_V6ONLY;
+    }
+    else if (level == 0 && option == 14)
+    {
+        level = IPPROTO_IP;
 #if defined(IP_MTU_DISCOVER)
-        option=IP_MTU_DISCOVER;value=value?IP_PMTUDISC_DO:IP_PMTUDISC_DONT;
+        option = IP_MTU_DISCOVER;
+        value = value ? IP_PMTUDISC_DO : IP_PMTUDISC_DONT;
 #elif defined(IP_DONTFRAGMENT)
-        option=IP_DONTFRAGMENT;
+        option = IP_DONTFRAGMENT;
 #else
         RET_VOID_OK();
 #endif
-    }else RET_VOID_OK();
-    const char* data=reinterpret_cast<const char*>(&value);
-    Length len=sizeof(value);
+    }
+    else
+        RET_VOID_OK();
+    const char* data = reinterpret_cast<const char*>(&value);
+    Length len = sizeof(value);
 #if LEANCLR_PLATFORM_POSIX
     timeval tv{};
-    if(level==SOL_SOCKET && (option==SO_RCVTIMEO || option==SO_SNDTIMEO)){
-        tv.tv_sec=value/1000;tv.tv_usec=(value%1000)*1000;
-        data=reinterpret_cast<const char*>(&tv);len=sizeof(tv);
+    if (level == SOL_SOCKET && (option == SO_RCVTIMEO || option == SO_SNDTIMEO))
+    {
+        tv.tv_sec = value / 1000;
+        tv.tv_usec = (value % 1000) * 1000;
+        data = reinterpret_cast<const char*>(&tv);
+        len = sizeof(tv);
     }
 #endif
-    *err=setsockopt(s,level,option,data,len)==0 ? 0:error();
+    *err = setsockopt(s, level, option, data, len) == 0 ? 0 : error();
     RET_VOID_OK();
 #else
     RET_ERR(RtErr::NotSupported);
 #endif
 }
+// IOSelectorJob and its callback are kept alive across the wait. All job
+// state is accessed with exclusive execution. poll receives only a native
+// snapshot so close and cancellation can proceed while it is blocked.
+namespace
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+#if LEANCLR_PLATFORM_WIN
+using PollFd = WSAPOLLFD;
+
+static int poll_socket(PollFd* entries, size_t count, int ms)
+{
+    return WSAPoll(entries, static_cast<ULONG>(count), ms);
+}
+#else
+using PollFd = pollfd;
+
+static int poll_socket(PollFd* entries, size_t count, int ms)
+{
+    return poll(entries, count, ms);
+}
+#endif
+struct Job
+{
+    uint64_t id;
+    Socket socket;
+    short interest;
+    vm::RtObject* object;
+};
+
+std::list<Job> jobs;
+std::condition_variable_any io_changed;
+bool io_running = false;
+bool io_stop = false;
+bool io_dispatching = false;
+uint64_t next_job = 0;
+const metadata::RtMethodInfo* queue_job = nullptr;
+
+static RtResultVoid complete_job(Job& job, bool disposed)
+{
+    if (disposed)
+    {
+        const auto* mark = vm::Class::get_method_for_name(job.object->klass, "MarkDisposed", 0, false);
+        if (!mark)
+            RET_ERR(RtErr::NotSupported);
+        RET_ERR_ON_FAIL(vm::Runtime::invoke_with_run_cctor(mark, job.object, nullptr));
+    }
+    else
+    {
+        Stack args[2]{};
+        args[0].obj = job.object;
+        args[1].i32 = 1;
+        RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_with_run_cctor(queue_job, args, nullptr));
+    }
+    RET_VOID_OK();
+}
+
+} // namespace
+
+void run_io_worker(void*)
+{
+    auto* thread = vm::Thread::attach_current_thread(nullptr);
+    std::vector<PollFd> descriptors;
+    std::vector<uint64_t> ids;
+    while (true)
+    {
+        if (!io_changed.wait_for(vm::execution, std::chrono::seconds(30), [] { return io_stop || !jobs.empty(); }) || io_stop)
+            break;
+        descriptors.clear();
+        ids.clear();
+        for (auto& job : jobs)
+        {
+            descriptors.push_back({job.socket, job.interest, 0});
+            ids.push_back(job.id);
+        }
+        int ready;
+        {
+            vm::NativeScope release;
+            ready = poll_socket(descriptors.data(), descriptors.size(), 10);
+        }
+        if (ready <= 0)
+            continue;
+        std::list<Job> completed;
+        size_t cursor = 0;
+        for (auto it = jobs.begin(); it != jobs.end();)
+        {
+            while (cursor < ids.size() && ids[cursor] < it->id)
+                ++cursor;
+            auto current = it++;
+            if (cursor < ids.size() && ids[cursor] == current->id && descriptors[cursor].revents)
+                completed.splice(completed.end(), jobs, current);
+        }
+        io_dispatching = true;
+        for (auto& job : completed)
+        {
+            if (complete_job(job, false).is_err())
+            {
+                auto* ex = vm::Exception::get_and_clear_current_exception();
+                if (ex)
+                    (void)vm::Exception::report_unhandled_exception(ex);
+                if (complete_job(job, true).is_err())
+                    (void)vm::Exception::get_and_clear_current_exception();
+            }
+            gc::GcRoots::unregister_slot(&job.object);
+        }
+        io_dispatching = false;
+    }
+    io_running = false;
+    io_changed.notify_all();
+    vm::Thread::detach(thread);
+}
+#else
+} // namespace
+
+void run_io_worker(void*)
+{
+}
+#endif
+
+bool io_selector_idle()
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    return jobs.empty() && !io_dispatching;
+#else
+    return true;
+#endif
+}
+
+void stop_io_selector()
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    io_stop = true;
+    io_changed.notify_all();
+    io_changed.wait(vm::execution, [] { return !io_running; });
+#endif
+}
+
+unsigned io_selector_workers()
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    return io_running ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+static RtResultVoid io_add(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* p, Stack*) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    if (io_stop || vm::services_stopping)
+        RET_ERR(RtErr::InvalidOperation);
+    auto* obj = p[1].obj;
+    if (!obj)
+        RET_ERR(RtErr::ArgumentNull);
+    const auto* field = vm::Class::get_field_for_name(obj->klass, "operation", false);
+    int32_t operation = 0;
+    if (!field)
+        RET_ERR(RtErr::NotSupported);
+    RET_ERR_ON_FAIL(vm::Field::get_instance_value(field, obj, &operation));
+    if (operation != 1 && operation != 2)
+        RET_ERR(RtErr::Argument);
+    if (!queue_job)
+    {
+        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass,
+                                                metadata::RtModuleDef::get_corlib_module()->get_class_by_name("System.Threading.ThreadPool", false, true));
+        RET_ERR_ON_FAIL(vm::Class::initialize_methods(klass));
+        queue_job = vm::Class::get_method_for_name(klass, "UnsafeQueueCustomWorkItem", 2, false);
+        if (!queue_job)
+            RET_ERR(RtErr::NotSupported);
+    }
+    if (!io_running)
+    {
+        if (!vm::start_io_selector_worker())
+            RET_ERR(RtErr::NotSupported);
+        io_running = true;
+    }
+    jobs.push_back({++next_job, static_cast<Socket>(EvalStackOp::get_param<intptr_t>(p, 0)), static_cast<short>(operation == 1 ? POLLIN : POLLOUT), obj});
+    gc::GcRoots::register_slot(&jobs.back().object);
+    io_changed.notify_one();
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+static RtResultVoid io_remove(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* p, Stack*) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto handle = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(p, 0));
+    std::list<Job> removed;
+    for (auto it = jobs.begin(); it != jobs.end();)
+    {
+        auto current = it++;
+        if (current->socket == handle)
+            removed.splice(removed.end(), jobs, current);
+    }
+    RtErr outcome = RtErr::None;
+    for (auto& job : removed)
+    {
+        auto result = complete_job(job, true);
+        if (result.is_err())
+            outcome = result.unwrap_err();
+        gc::GcRoots::unregister_slot(&job.object);
+    }
+    return outcome;
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
 utils::Span<vm::InternalCallEntry> socket_internal_calls()
 {
     static vm::InternalCallEntry entries[] = {
-        {"System.Net.Sockets.Socket::SetSocketOption_icall(System.IntPtr,System.Net.Sockets.SocketOptionLevel,System.Net.Sockets.SocketOptionName,System.Object,System.Byte[],System.Int32,System.Int32&)",nullptr,set_option},
+        {"System.IOSelector::Add(System.IntPtr,System.IOSelectorJob)", nullptr, io_add},
+        {"System.IOSelector::Remove(System.IntPtr)", nullptr, io_remove},
+        {"System.Net.Sockets.Socket::SetSocketOption_icall(System.IntPtr,System.Net.Sockets.SocketOptionLevel,System.Net.Sockets.SocketOptionName,System."
+         "Object,System.Byte[],System.Int32,System.Int32&)",
+         nullptr, set_option},
         {"System.Net.Sockets.Socket::IsProtocolSupported(System.Net.NetworkInformation.NetworkInterfaceComponent)", nullptr, protocol_supported},
         {"System.Net.Sockets.Socket::Socket_icall(System.Net.Sockets.AddressFamily,System.Net.Sockets.SocketType,System.Net.Sockets.ProtocolType,System.Int32&"
          ")",

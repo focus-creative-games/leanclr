@@ -32,6 +32,14 @@ namespace interp
 void visit_flow_roots(gc::GcVisitObjectRoot, void*);
 }
 
+namespace icalls
+{
+void run_io_worker(void*);
+bool io_selector_idle();
+void stop_io_selector();
+unsigned io_selector_workers();
+} // namespace icalls
+
 namespace vm
 {
 static RtThread* main_thread = nullptr;
@@ -396,15 +404,23 @@ bool request_pool_worker()
     return true;
 }
 
+bool start_io_selector_worker()
+{
+    return spawn_worker<icalls::run_io_worker>(nullptr);
+}
+
 bool stop_services()
 {
-    if (workers != unsigned(timer_scheduler != nullptr) || attached.size() > 1 + pool_size + workers)
+    if (workers != unsigned(timer_scheduler != nullptr) ||
+        (!icalls::io_selector_idle() || attached.size() > 1 + pool_size + workers + icalls::io_selector_workers()))
         return false;
     if (!stopped.wait_for(execution, std::chrono::seconds(1), [] { return !pending && !running && (!timer_scheduler || timer_wait); }))
         return false;
-    if (workers != unsigned(timer_scheduler != nullptr) || attached.size() != 1 + pool_size + workers)
+    if (workers != unsigned(timer_scheduler != nullptr) ||
+        (!icalls::io_selector_idle() || attached.size() > 1 + pool_size + workers + icalls::io_selector_workers()))
         return false;
     services_stopping = true;
+    icalls::stop_io_selector();
 
     if (timer_scheduler)
         wake_event_waiters();
