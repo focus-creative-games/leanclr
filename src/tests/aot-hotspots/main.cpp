@@ -615,6 +615,29 @@ int main(int argc, char** argv)
             wait[i] = std::chrono::duration<double, std::milli>(acquired - before).count();
             pause[i] = std::chrono::duration<double, std::milli>(Clock::now() - before).count();
         }
+#if LEANCLR_GC_MARK_SWEEP
+        double slice_wait[100], slice_pause[100];
+        for (int i = 0; i < samples; ++i)
+        {
+            std::this_thread::sleep_for(std::chrono::microseconds(200));
+            auto request = Clock::now();
+            leanclr_enter_execution();
+            auto acquired = Clock::now();
+            if (!vm::GC::is_incremental())
+                require(leanclr_gc_begin(0), "contended begin");
+            else
+                require(leanclr_gc_step(100000, 1024) >= 0, "contended slice");
+            leanclr_leave_execution();
+            slice_wait[i] = std::chrono::duration<double, std::milli>(acquired - request).count();
+            slice_pause[i] = std::chrono::duration<double, std::milli>(Clock::now() - request).count();
+        }
+        if (bench)
+        {
+            std::sort(slice_wait, slice_wait + 100);
+            std::sort(slice_pause, slice_pause + 100);
+            std::printf("SliceGC wait99 %.4f total99 %.4f max %.4f ms\n", slice_wait[98], slice_pause[98], slice_pause[99]);
+        }
+#endif
         stop = true;
         for (auto& worker : workers)
             worker.join();
@@ -632,6 +655,8 @@ int main(int argc, char** argv)
 #endif
 #if LEANCLR_GC_MARK_SWEEP
     using Heap = gc::MarkSweepHeap;
+    while (Heap::incremental_active())
+        leanclr_gc_step(0, 4096);
     auto before = Heap::incremental_fallbacks();
     require(Heap::begin_incremental(1), "tiny budget");
     require(Heap::step_incremental(0, 1) == 3, "scratch fallback");
@@ -655,6 +680,11 @@ int main(int argc, char** argv)
     };
     auto run_gc_case = [](const metadata::RtMethodInfo* m) { require(vm::Runtime::invoke_with_run_cctor(m, nullptr, nullptr).is_ok(), m->name); };
     auto* mutate = method_for("MutateSlice");
+    auto* native_value = method_for("NativeGcValue");
+    auto native_array = vm::Runtime::invoke_with_run_cctor(method_for("NativeGcTarget"), nullptr, nullptr);
+    require(native_array.is_ok(), "native target");
+    auto* target = leanclr_retain_object(native_array.unwrap());
+    require(target != nullptr, "native array root");
 #ifdef HOTSPOT_AOT
     require(mutate->invoker_type == metadata::RtInvokerType::Aot, "AOT slice mutation");
 #endif
@@ -667,13 +697,40 @@ int main(int argc, char** argv)
         if (state == 0)
             break;
         require(state == 1 || state == 2, "mutation fallback");
+        if (!sweep && state == 2)
+            invoke_finalizer_case("SnapshotCommit");
         sweep |= state == 2;
         run_gc_case(mutate);
+        auto leaf = vm::Runtime::invoke_with_run_cctor(native_value, nullptr, nullptr);
+        require(leaf.is_ok(), "native GC value");
+        auto* array = static_cast<vm::RtArray*>(leanclr_handle_target(target));
+        vm::Array::get_array_data_start_as<vm::RtObject*>(array)[123] = leaf.unwrap();
     }
+    leanclr_release_handle(target);
     require(sweep && Heap::incremental_fallbacks() == before + 2, "completed sweep");
     invoke_finalizer_case("VerifySlices");
     Heap::collect();
     invoke_finalizer_case("VerifySlices");
+
+    auto drain = []
+    {
+        require(leanclr_gc_begin(0), "begin finalizer cycle");
+        for (int i = 0; i < 10000; ++i)
+        {
+            auto status = leanclr_gc_step(100000, 256);
+            if (!status)
+                return;
+            require(status == 1 || status == 2, "finalizer fallback");
+        }
+        require(false, "finalizer cycle timeout");
+    };
+    invoke_finalizer_case("PrepareFinalizerArray");
+    drain();
+    invoke_finalizer_case("VerifyFinalizerAlive");
+    invoke_finalizer_case("ReleaseGC");
+    drain();
+    drain();
+    invoke_finalizer_case("VerifyFinalizerReleased");
 
     if (const char* mode = std::getenv("LEANCLR_GC_BENCH"))
     {
@@ -681,6 +738,7 @@ int main(int argc, char** argv)
         bool sliced = std::strcmp(mode, "inc") == 0;
         require(sliced || std::strcmp(mode, "full") == 0, "invalid GC benchmark mode");
         vm::GC::set_mode(gc::GCMode::MANUAL);
+        gc::GcPressure::set_config({512 * 1024, 8 * 1024 * 1024});
         invoke_finalizer_case("PrepareGcBench");
         auto* batch = method_for("GcBenchBatch");
 #ifdef HOTSPOT_AOT
@@ -695,6 +753,7 @@ int main(int argc, char** argv)
         int64_t peak = 0;
         uint64_t scratch = 0;
         auto initial = Heap::incremental_fallbacks();
+        uint64_t remark[cycles]{}, weak[cycles]{};
         double total = 0;
         auto begin = Clock::now();
         for (int c = 0; c < cycles; ++c)
@@ -724,6 +783,8 @@ int main(int argc, char** argv)
                 measure([&] { Heap::collect(); });
             if (sliced)
                 scratch = std::max(scratch, Heap::incremental_peak());
+            if (sliced)
+                Heap::phase_times(remark[c], weak[c]);
             worst.push_back(longest);
         }
         double sec = std::chrono::duration<double>(Clock::now() - begin).count();
@@ -736,6 +797,10 @@ int main(int argc, char** argv)
                     "fallback %llu\n",
                     mode, pauses.size(), pct(50), pct(95), pct(99), pauses.back(), worst[98], total, cycles * batches * 32 / sec, (long long)peak,
                     (unsigned long long)scratch, (long long)rss, (unsigned long long)(Heap::incremental_fallbacks() - initial));
+        std::sort(remark, remark + cycles);
+        std::sort(weak, weak + cycles);
+        if (sliced)
+            std::printf("GCphases remark99 %.4f weak99 %.4f ms\n", remark[98] * 1e-6, weak[98] * 1e-6);
         invoke_finalizer_case("VerifyGcBench");
     }
 #endif

@@ -174,7 +174,7 @@ public static class HotspotFixtures
         var work = System.Threading.Tasks.Task.Run(() => System.Threading.Thread.CurrentThread.IsThreadPoolThread ? 42 : -1);
         if (!work.Wait(5000) || work.Result != 42) throw new Exception();
     }
-    sealed class GcNode { public object Value; public GcNode Child; }
+    sealed class GcNode { public object Value; public object Reflected; public GcNode Child; }
     static GcNode gcNode;
     static Leaf[] gcArray;
     static Pair[] gcPairs;
@@ -188,9 +188,12 @@ public static class HotspotFixtures
         revision=0;
         PrepareWeak();
     }
+    public static Leaf[] NativeGcTarget() { return gcArray; }
+    public static Leaf NativeGcValue() { return new Leaf {Value=revision}; }
     public static void MutateSlice()
     {
         ++revision;
+        typeof(GcNode).GetField("Reflected").SetValue(gcNode,new Leaf {Value=revision});
         gcArray[0]=new Leaf { Value=revision };
         ChangeSlot(ref gcPairs[0].Ref,revision);
         Array.Copy(gcPairs,0,gcPairs,128,1);
@@ -198,9 +201,21 @@ public static class HotspotFixtures
         System.Threading.Interlocked.Exchange(ref gcNode.Value,new Leaf { Value=revision });
         if(revision==3) gcNode.Child=new GcNode { Value=new Leaf { Value=71 } };
     }
+    static int committed;
+    public static void SnapshotCommit()
+    {
+        committed=revision;
+        gcPairs[1].Ref=gcArray[0];
+        gcPairs[2].Ref=gcArray[123];
+        gcPairs[3].Ref=gcNode.Reflected;
+        gcPairs[4].Ref=gcNode.Value;
+        gcPairs[5].Ref=gcPairs[128].Ref;
+    }
     public static void VerifySlices()
     {
-        if(revision<3 || gcArray[0].Value!=revision ||
+        for(int i=1;i<=5;i++)
+            if(((Leaf)gcPairs[i].Ref).Value!=committed) throw new Exception("lost a committed edge");
+        if(revision<3 || gcArray[0].Value!=revision || gcArray[123].Value!=revision || ((Leaf)gcNode.Reflected).Value!=revision ||
            ((Leaf)gcNode.Value).Value!=revision || ((Leaf)gcPairs[128].Ref).Value!=revision ||
            ((Leaf)gcNode.Child.Value).Value!=71) throw new Exception();
         CheckWeak();
