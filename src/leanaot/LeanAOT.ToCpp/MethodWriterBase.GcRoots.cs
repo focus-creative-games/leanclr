@@ -20,7 +20,7 @@ namespace LeanAOT.ToCpp
         }
 
         private bool? _isolatedLoop;
-        private bool _heapLoop, _heapWriter, _heapGraph;
+        private bool _heapLoop, _heapWriter, _heapGraph, _heapDeferred;
         private bool IsIsolatedLoop()
         {
             var m = _method.MethodDef;
@@ -31,12 +31,23 @@ namespace LeanAOT.ToCpp
             bool heap = m.Parameters.Any(p => NeedsRootType(p.Type));
             if (!heap && m.ReturnType.ElementType != ElementType.I4) return false;
             if (heap && (_method.IsGeneric || m.Parameters.Count > 8)) return false;
-            bool loop = false;
+            bool loop = false, branch = false;
+            uint prefix = 0;
             foreach (var inst in m.Body.Instructions)
             {
                 int b = (ushort)inst.OpCode.Value;
                 if (b >= 0x2b && b <= 0x44)
-                    loop |= inst.Operand is Instruction target && target.Offset <= inst.Offset;
+                {
+                    branch = true;
+                    if (inst.Operand is not Instruction target || target.Offset < prefix) return false;
+                    loop |= target.Offset <= inst.Offset;
+                }
+                else if (!branch && b is 0x73 or 0x8d)
+                {
+                    if (_method.IsGeneric || (!heap && !m.Body.Variables.Any(v => NeedsRootType(v.Type)))) return false;
+                    _heapDeferred = _heapGraph = heap = true;
+                    prefix = inst.Offset + (uint)inst.GetSize();
+                }
                 else if (heap && b is 0x7b or 0x7d)
                 {
                     var field = _metadataService.GetFieldDetail((IField)inst.Operand).FieldBase;
@@ -78,6 +89,8 @@ namespace LeanAOT.ToCpp
             if (roots.Count != 0)
                 _rootCapacityExpressions.Add(string.Join(" + ", roots.Select(r => $"((sizeof({r.Type}) + sizeof(uintptr_t) - 1) / sizeof(uintptr_t))")));
             _bodyWriter.AddLine($"___aot_roots.assign({{{string.Join(", ", roots.Select(r => $"leanclr::codegen::AotRootRange::from({r.Name})"))}}});");
+            if (_heapLoop && _heapDeferred && instruction.Operand is Instruction back && back.Offset <= instruction.Offset)
+                _bodyWriter.AddLine("___claim.begin();");
             _bodyWriter.AddLine("leanclr::vm::poll();");
         }
 
@@ -111,6 +124,11 @@ namespace LeanAOT.ToCpp
             _localsWriter.AddLine($"leanclr::codegen::AotRootScope ___aot_roots(___aot_root_buffer, sizeof(___aot_root_buffer) / sizeof(uintptr_t), {(ranges.Count == 0 ? "nullptr" : "___aot_stable_roots")}, {ranges.Count});");
             if (_heapLoop)
             {
+                if (_heapDeferred)
+                {
+                    _localsWriter.AddLine($"leanclr::vm::HeapScope ___claim(nullptr, 0, {(_heapWriter ? "true" : "false")}, true, true);");
+                    return;
+                }
                 var receivers = _parameterVariables.Where(p => NeedsRootType(p.Type)).Select(GetParameterName).ToList();
                 _localsWriter.AddLine($"const void* ___receivers[] = {{{string.Join(", ", receivers)}}};");
                 _localsWriter.AddLine($"leanclr::vm::HeapScope ___claim(___receivers, {receivers.Count}, {(_heapWriter ? "true" : "false")}, {(_heapGraph ? "true" : "false")});");

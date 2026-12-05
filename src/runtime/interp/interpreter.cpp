@@ -51,7 +51,7 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
         auto* info = const_cast<RtInterpMethodInfo*>(result.unwrap());
         // A closed loop cannot discover new receivers, take addresses or call out.
         uint8_t mask = 0;
-        bool writer = false, graph = false;
+        bool writer = false, graph = false, deferred = false;
         auto eligible = [&]
         {
             auto scalar = [](const metadata::RtTypeSig* t)
@@ -82,7 +82,8 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
                 return false;
             auto* pc = methodBody.code;
             auto* end = pc + methodBody.code_size;
-            bool loop = false;
+            bool loop = false, branch = false;
+            const uint8_t* prefix = pc;
             while (pc < end)
             {
                 const il::OpCodeInfo* op = nullptr;
@@ -91,8 +92,26 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
                     return false;
                 unsigned b = *pc;
                 if (b >= 0x2b && b <= 0x44)
-                    loop |= (pc[size - 1] & 0x80) != 0;
-                else if (mask && (b == 0x7b || b == 0x7d))
+                {
+                    branch = true;
+                    if ((pc[size - 1] & 0x80) != 0)
+                    {
+                        int64_t delta = static_cast<int8_t>(pc[1]);
+                        if (size == 5)
+                            delta = int64_t(uint32_t(pc[1]) | (uint32_t(pc[2]) << 8) | (uint32_t(pc[3]) << 16) | (uint32_t(pc[4]) << 24)) - (int64_t(1) << 32);
+                        if ((pc + size - prefix) + delta < 0)
+                            return false;
+                        loop = true;
+                    }
+                }
+                else if (!branch && (b == 0x73 || b == 0x8d))
+                {
+                    // Constructors and array allocation remain exclusive. No branch
+                    // may re-enter the prologue after acquiring shared execution.
+                    deferred = graph = true;
+                    prefix = pc + size;
+                }
+                else if ((mask || deferred) && (b == 0x7b || b == 0x7d))
                 {
                     // Reference loads open the receiver set and require per-object synchronization.
                     uint32_t token = uint32_t(pc[1]) | (uint32_t(pc[2]) << 8) | (uint32_t(pc[3]) << 16) | (uint32_t(pc[4]) << 24);
@@ -110,10 +129,10 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
                     }
                     writer |= b == 0x7d;
                 }
-                else if (mask && b == 0x9a)
+                else if ((mask || deferred) && b == 0x9a)
                     graph = true;
-                else if (mask && (b == 0x14 || b == 0x94 || b == 0x96 || b == 0x98 || b == 0x99 || (b >= 0x9e && b <= 0xa1) || b == 0x8e ||
-                                  (b >= 0x69 && b <= 0x6c) || (b >= 0x21 && b <= 0x23)))
+                else if ((mask || deferred) && (b == 0x14 || b == 0x94 || b == 0x96 || b == 0x98 || b == 0x99 || (b >= 0x9e && b <= 0xa1) || b == 0x8e ||
+                                                (b >= 0x69 && b <= 0x6c) || (b >= 0x21 && b <= 0x23)))
                     writer |= b >= 0x9e && b <= 0xa1;
                 else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
                            (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) || (b == 0xfe && pc[1] >= 1 && pc[1] <= 5)))
@@ -123,7 +142,8 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
             return loop;
         };
         const bool valid = eligible();
-        info->isolated_loop = valid && !mask;
+        info->isolated_loop = valid && !mask && !deferred;
+        info->heap_deferred = valid && deferred;
         info->heap_arguments = valid ? mask : 0;
         info->heap_writer = writer;
         info->heap_graph = valid && graph;
@@ -537,7 +557,7 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
     goto method_start;
 
 #define LEAVE_FRAME()                                       \
-    if (imi->heap_arguments)                                \
+    if (imi->heap_arguments || imi->heap_deferred)          \
         vm::end_heap();                                     \
     if (isolated)                                           \
     {                                                       \
@@ -656,13 +676,19 @@ method_start:
     const RtInterpMethodInfo* const imi = frame->method->interp_data;
     const void* objects[8];
     vm::HeapClaim heap{objects, 0, imi->heap_writer, imi->heap_graph};
-    if (imi->heap_arguments && vm::context.owns)
+    if (imi->heap_arguments && !imi->heap_deferred && vm::context.owns)
     {
         for (unsigned i = 0; i < 8; ++i)
             if (imi->heap_arguments & (1u << i))
                 objects[heap.count++] = frame->eval_stack_base[i].cptr;
         vm::execution.share(heap);
     }
+    auto branch_offset = [&](int32_t offset)
+    {
+        if (offset <= 0 && imi->heap_deferred && vm::context.owns)
+            vm::execution.share(heap);
+        return vm::branch_offset(offset);
+    };
     const bool isolated = imi->isolated_loop && vm::context.owns;
     static thread_local RtStackObject scratch[64];
     RtStackObject* eval_stack_base = frame->eval_stack_base;

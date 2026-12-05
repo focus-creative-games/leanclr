@@ -15,6 +15,12 @@ public static class HotspotFixtures
         }
         return data[(count - 1) & 31];
     }
+    public static int LocalHeapWork(int count)
+    {
+        var node = new Leaf();
+        for (int i = 0; i < count; i++) node.Value = i;
+        return node.Value;
+    }
     public static int HeapWork(int count)
     {
         return HeapKernel(new Leaf { Value = 1 }, new int[32], count);

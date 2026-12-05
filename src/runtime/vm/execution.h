@@ -217,7 +217,13 @@ class HeapScope
     HeapClaim claim;
 
   public:
-    HeapScope(const void* const* objects, size_t count, bool writer, bool graph = false) : claim{objects, count, writer, graph}
+    HeapScope(const void* const* objects, size_t count, bool writer, bool graph = false, bool deferred = false) : claim{objects, count, writer, graph}
+    {
+        if (!deferred)
+            begin();
+    }
+
+    void begin()
     {
         if (context.owns)
             execution.share(claim);

@@ -482,6 +482,13 @@ int main(int argc, char** argv)
         require(result.is_ok(), "heap invocation");
         return *reinterpret_cast<int32_t*>(result.unwrap() + 1);
     };
+    auto* prefix = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "LocalHeapWork");
+    require(kernel(prefix) == work - 1, "allocation prologue");
+#ifdef HOTSPOT_AOT
+    require(prefix->invoker_type == metadata::RtInvokerType::Aot, "AOT prologue");
+#else
+    require(prefix->interp_data->heap_deferred, "interpreter prologue");
+#endif
     int check = kernel(compute);
     require(kernel(heap) == check, "heap warmup");
     start = Clock::now();
@@ -533,6 +540,45 @@ int main(int argc, char** argv)
             gc::GarbageCollector::collect();
             elapsed = std::chrono::duration<double, std::milli>(Clock::now() - before).count();
         }
+        // Owner plus three mutators. Measure from requesting exclusive
+        // execution until releasing it, including all safe-point waits.
+        std::thread workers[3];
+        std::atomic<int> ready{0};
+        std::atomic<bool> stop{false};
+        for (auto& worker : workers)
+            worker = std::thread(
+                [&]
+                {
+                    require(leanclr_attach_thread(), "collector load attach");
+                    ++ready;
+                    do
+                    {
+                        require(kernel(heap) == check, "collector load result");
+                    } while (!stop.load());
+                    require(leanclr_detach_thread(), "collector load detach");
+                });
+        leanclr_leave_execution();
+        while (ready.load() != 3)
+            std::this_thread::yield();
+        double wait[100], pause[100];
+        for (int i = 0; i < 100; ++i)
+        {
+            std::this_thread::sleep_for(std::chrono::microseconds(200));
+            auto before = Clock::now();
+            leanclr_enter_execution();
+            auto acquired = Clock::now();
+            gc::GarbageCollector::collect();
+            leanclr_leave_execution();
+            wait[i] = std::chrono::duration<double, std::milli>(acquired - before).count();
+            pause[i] = std::chrono::duration<double, std::milli>(Clock::now() - before).count();
+        }
+        stop = true;
+        for (auto& worker : workers)
+            worker.join();
+        leanclr_enter_execution();
+        std::sort(wait, wait + 100);
+        std::sort(pause, pause + 100);
+        std::printf("RequestGC wait99 %.3f total99 %.3f max %.3f ms\n", wait[98], pause[98], pause[99]);
         std::sort(ms, ms + 100);
         std::printf("FullGC used %lld p50 %.3f p99 %.3f max %.3f ms\n", static_cast<long long>(gc::GarbageCollector::get_used_size()), ms[49], ms[98], ms[99]);
     }

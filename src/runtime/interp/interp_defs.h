@@ -97,6 +97,7 @@ struct RtInterpMethodInfo
     uint8_t heap_arguments;
     bool heap_writer;
     bool heap_graph;
+    bool heap_deferred;
     uint32_t code_size;
     const RtInterpResumeEntry* exception_resume_entries;
     uint32_t exception_resume_entry_count;
