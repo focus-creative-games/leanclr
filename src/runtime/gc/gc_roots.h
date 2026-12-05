@@ -19,6 +19,8 @@ typedef void (*GcRootCallback)(vm::RtObject** slot, void* userdata);
 typedef void (*GcVisitObjectRoot)(vm::RtObject* obj, void* userdata);
 typedef void (*GcVisitObjectRootsScan)(GcVisitObjectRoot visit, void* userdata);
 
+class ObjScanner;
+
 class GcRoots
 {
   public:
@@ -28,6 +30,7 @@ class GcRoots
     static void register_ephemerons(vm::RtObject* array);
     static bool is_ephemeron_array(vm::RtArray* array);
     static void trace_ephemerons(GCAliveObjectBitmap& live, bool clear);
+    static void foreach_root(ObjScanner& scanner);
     static void foreach_root(GCAliveObjectBitmap& alive_object_bitmap);
 };
 

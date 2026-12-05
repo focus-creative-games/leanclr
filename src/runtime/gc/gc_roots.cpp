@@ -61,8 +61,7 @@ struct GcMarkContext
 
 static void on_visit_object(vm::RtObject* obj, void* userdata)
 {
-    auto* ctx = static_cast<GcMarkContext*>(userdata);
-    ctx->scanner.visit_object(obj);
+    static_cast<ObjScanner*>(userdata)->visit_object(obj);
 }
 
 // The registry itself is weak. Both the array and the key must be
@@ -133,21 +132,26 @@ void GcRoots::trace_ephemerons(GCAliveObjectBitmap& live, bool clear)
 void GcRoots::foreach_root(GCAliveObjectBitmap& alive_object_bitmap)
 {
     GcMarkContext ctx(alive_object_bitmap);
+    foreach_root(ctx.scanner);
+}
+
+void GcRoots::foreach_root(ObjScanner& scanner)
+{
     for (GcVisitObjectRootsScan visit : s_visit_object_roots)
     {
-        visit(on_visit_object, &ctx);
+        visit(on_visit_object, &scanner);
     }
     for (size_t i = 0; i < s_registered_slots.size(); ++i)
     {
         vm::RtObject* obj = *s_registered_slots[i];
         if (obj != nullptr)
         {
-            on_visit_object(obj, &ctx);
+            on_visit_object(obj, &scanner);
         }
     }
-    vm::GCHandle::foreach_strong_handles(on_visit_object, &ctx);
-    ctx.scanner.visit_all_classes_static_data();
-    ctx.scanner.finish_visit();
+    vm::GCHandle::foreach_strong_handles(on_visit_object, &scanner);
+    scanner.visit_all_classes_static_data();
+    scanner.finish_visit();
 }
 
 } // namespace gc

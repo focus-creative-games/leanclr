@@ -246,6 +246,26 @@ SmallHeapArena* SizeClassPool::find_next_not_full_arena()
     return nullptr;
 }
 
+// The incremental cursor walks the original arenas backwards. New
+// arenas only append; a swapped tail is already swept or newly allocated.
+int64_t SizeClassPool::sweep_arena(const GCAliveObjectBitmap& live, size_t index)
+{
+    auto* arena = _arenas[index];
+    const auto bytes = static_cast<int64_t>(arena->sweep(live) * _block_size);
+    if (arena->is_empty())
+    {
+        if (_current_arena == arena)
+            _current_arena = nullptr;
+        free_arena(arena);
+        _arenas[index] = _arenas.back();
+        _arenas.pop_back();
+        _next_find_not_full_start = 0;
+    }
+    else if (!arena->is_full())
+        _current_arena = arena;
+    return bytes;
+}
+
 void SizeClassPool::sweep(const GCAliveObjectBitmap& alive_object_bitmap, int64_t& freed_bytes)
 {
     for (size_t i = 0; i < _arenas.size();)
