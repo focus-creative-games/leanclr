@@ -19,6 +19,34 @@ public static class HotspotFixtures
     {
         return HeapKernel(new Leaf { Value = 1 }, new int[32], count);
     }
+    public class Link { public Link Next; public int[] Values; }
+    public static int Walk(Link root, int slot, int count)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            var child = root.Next;
+            child.Values[slot] = i;
+        }
+        return root.Next.Values[slot];
+    }
+    static Link common;
+    static void OtherWalker()
+    {
+        if (Walk(new Link { Next = common }, 1, 20000) != 19999) throw new Exception();
+        GC.Collect();
+    }
+    public static void Graph()
+    {
+        common = new Link { Values = new int[2] };
+        var worker = new System.Threading.Thread(OtherWalker);
+        worker.Start();
+        if (Walk(new Link { Next = common }, 0, 20000) != 19999 ||
+            !worker.Join(5000) || common.Values[1] != 19999) throw new Exception();
+        try { HeapKernel(new Leaf(), new int[0], 1); throw new Exception(); }
+        catch (IndexOutOfRangeException) {}
+        try { Walk(new Link(), 0, 1); throw new Exception(); }
+        catch (NullReferenceException) {}
+    }
     public static int Compute(int count)
     {
         int x = 1;

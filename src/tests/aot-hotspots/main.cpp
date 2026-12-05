@@ -417,6 +417,16 @@ int main(int argc, char** argv)
     invoke_finalizer_case("CheckWeak");
     invoke_finalizer_case("ThreadProbe");
     invoke_finalizer_case("Stress");
+    invoke_finalizer_case("Graph");
+    for (const char* name : {"Walk", "HeapKernel"})
+    {
+        const auto* method = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), name);
+#ifdef HOTSPOT_AOT
+        require(method->invoker_type == metadata::RtInvokerType::Aot, name);
+#else
+        require(method->interp_data && method->interp_data->heap_arguments && method->interp_data->heap_graph == (std::strcmp(name, "Walk") == 0), name);
+#endif
+    }
     invoke_finalizer_case("Events");
     invoke_finalizer_case("LockErrors");
 #ifdef HOTSPOT_AOT

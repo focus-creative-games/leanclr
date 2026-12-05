@@ -51,7 +51,7 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
         auto* info = const_cast<RtInterpMethodInfo*>(result.unwrap());
         // A closed loop cannot discover new receivers, take addresses or call out.
         uint8_t mask = 0;
-        bool writer = false;
+        bool writer = false, graph = false;
         auto eligible = [&]
         {
             auto scalar = [](const metadata::RtTypeSig* t) { return !t->is_by_ref() && t->ele_type == metadata::RtElementType::I4; };
@@ -84,16 +84,25 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
                     loop |= (pc[size - 1] & 0x80) != 0;
                 else if (mask && (b == 0x7b || b == 0x7d))
                 {
-                    // Only scalar field loads can preserve the closed set of receivers.
+                    // Reference loads open the receiver set and require per-object synchronization.
                     uint32_t token = uint32_t(pc[1]) | (uint32_t(pc[2]) << 8) | (uint32_t(pc[3]) << 16) | (uint32_t(pc[4]) << 24);
                     if (method->generic_method || method->generic_container)
                         return false;
                     auto field = mod->get_field_by_token(metadata::RtToken::decode(token), {}, nullptr);
-                    if (field.is_err() || !scalar(field.unwrap()->type_sig) || (field.unwrap()->flags & 0x10))
+                    if (field.is_err() || (field.unwrap()->flags & 0x10))
                         return false;
+                    auto* type = field.unwrap()->type_sig;
+                    if (!scalar(type))
+                    {
+                        if (type->is_by_ref() || (type->ele_type != metadata::RtElementType::Class && type->ele_type != metadata::RtElementType::SZArray))
+                            return false;
+                        graph = true;
+                    }
                     writer |= b == 0x7d;
                 }
-                else if (mask && (b == 0x94 || b == 0x9e || b == 0x8e || b == 0x69))
+                else if (mask && b == 0x9a)
+                    graph = true;
+                else if (mask && (b == 0x14 || b == 0x94 || b == 0x9e || b == 0x8e || b == 0x69))
                     writer |= b == 0x9e;
                 else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x15 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
                            (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) || (b == 0xfe && pc[1] >= 1 && pc[1] <= 5)))
@@ -106,6 +115,7 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
         info->isolated_loop = valid && !mask;
         info->heap_arguments = valid ? mask : 0;
         info->heap_writer = writer;
+        info->heap_graph = valid && graph;
     }
     return result;
 }
@@ -634,7 +644,7 @@ method_start:
 {
     const RtInterpMethodInfo* const imi = frame->method->interp_data;
     const void* objects[8];
-    vm::HeapClaim heap{objects, 0, imi->heap_writer};
+    vm::HeapClaim heap{objects, 0, imi->heap_writer, imi->heap_graph};
     if (imi->heap_arguments && vm::context.owns)
     {
         for (unsigned i = 0; i < 8; ++i)

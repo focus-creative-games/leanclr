@@ -39,12 +39,42 @@ struct HeapClaim
     const void* const* objects;
     size_t count;
     bool writer;
+    bool graph = false;
+    std::mutex* stripe = nullptr;
+
+    void release_object()
+    {
+        if (stripe)
+        {
+            stripe->unlock();
+            stripe = nullptr;
+        }
+    }
+
+    // Open graphs protect one receiver at a time. Never hold two stripes
+    // or retain a stripe while parking for GC.
+    void touch(const void* object)
+    {
+        static std::mutex stripes[256];
+        auto address = reinterpret_cast<uintptr_t>(object);
+        auto* target = &stripes[((address >> 3) ^ (address >> 12)) & 255];
+        if (target == stripe)
+            return;
+        release_object();
+        target->lock();
+        stripe = target;
+    }
+
     HeapClaim* next = nullptr;
 
     bool conflicts(const HeapClaim& other) const
     {
         if (!writer && !other.writer)
             return false;
+        // Two graph walkers synchronize through stripes. A closed
+        // writer bypasses those locks and cannot overlap an open graph.
+        if (graph || other.graph)
+            return graph != other.graph;
         for (size_t i = 0; i < count; ++i)
             for (size_t j = 0; j < other.count; ++j)
                 if (objects[i] && objects[i] == other.objects[j])
@@ -87,6 +117,7 @@ class Execution
 
     void drop(HeapClaim* claim)
     {
+        claim->release_object();
         auto** link = &active;
         while (*link != claim)
             link = &(*link)->next;
@@ -160,6 +191,12 @@ class Execution
 inline Execution execution;
 inline unsigned workers = 0;
 
+inline void touch_object(const void* obj)
+{
+    if (context.heap)
+        context.heap->touch(obj);
+}
+
 inline void end_heap()
 {
     if (context.heap)
@@ -171,7 +208,7 @@ class HeapScope
     HeapClaim claim;
 
   public:
-    HeapScope(const void* const* objects, size_t count, bool writer) : claim{objects, count, writer}
+    HeapScope(const void* const* objects, size_t count, bool writer, bool graph = false) : claim{objects, count, writer, graph}
     {
         if (context.owns)
             execution.share(claim);

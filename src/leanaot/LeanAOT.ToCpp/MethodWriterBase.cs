@@ -2689,6 +2689,7 @@ namespace LeanAOT.ToCpp
             }
 
             var objVar = Pop();
+            if (_heapLoop && _heapGraph) _bodyWriter.AddLine($"leanclr::vm::touch_object((const void*){GetEvalVariableName(objVar)});");
             var retVar = PushStack(fd.Type);
             string retTypeName = GetTypeName(retVar);
             string exactFieldTypeName = GetExactTypeName(fd.Type);
@@ -2744,6 +2745,7 @@ namespace LeanAOT.ToCpp
 
             var valueVar = Pop();
             var objVar = Pop();
+            if (_heapLoop && _heapGraph) _bodyWriter.AddLine($"leanclr::vm::touch_object((const void*){GetEvalVariableName(objVar)});");
             string valueStr = GetEvalVariableExprWithCast(valueVar, GetExactTypeName(fd.Type));
             if (objVar.type == EvalDataType.I || objVar.type == EvalDataType.Ref)
             {
@@ -2962,6 +2964,7 @@ namespace LeanAOT.ToCpp
         {
             var indexVar = Pop();
             var arrayVar = Pop();
+            if (_heapLoop && _heapGraph) _bodyWriter.AddLine($"leanclr::vm::touch_object((const void*){GetEvalVariableName(arrayVar)});");
             var retVar = PushStack(elementType);
             EmitCheckNotNull(inst, arrayVar);
             EmitCheckArrayIndexOutOfRange(inst, arrayVar, indexVar);
@@ -2976,6 +2979,7 @@ namespace LeanAOT.ToCpp
             var valueVar = Pop();
             var indexVar = Pop();
             var arrayVar = Pop();
+            if (_heapLoop && _heapGraph) _bodyWriter.AddLine($"leanclr::vm::touch_object((const void*){GetEvalVariableName(arrayVar)});");
             EmitCheckNotNull(inst, arrayVar);
             EmitCheckArrayIndexOutOfRange(inst, arrayVar, indexVar);
             string elementTypeName = GetExactTypeName(elementType);

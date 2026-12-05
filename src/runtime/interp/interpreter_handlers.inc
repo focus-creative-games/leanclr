@@ -1855,6 +1855,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdelemI4)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -1945,6 +1947,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdelemRef)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2046,6 +2050,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StelemI4)
 {
     vm::RtArray* array = get_stack_value_at<vm::RtArray*>(eval_stack_base, ir->arr);
+    if (imi->heap_graph)
+        vm::touch_object(array);
     if (!array)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2358,6 +2364,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdfldI4)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2371,6 +2379,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdfldI8)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2384,6 +2394,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdfldAny)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2498,6 +2510,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StfldI4)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2511,6 +2525,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StfldI8)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -2524,6 +2540,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StfldAny)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4410,6 +4428,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdfldI4Large)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4423,6 +4443,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdfldI4Unaligned)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4436,6 +4458,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdfldI8Large)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4449,6 +4473,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdfldI8Unaligned)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4462,6 +4488,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(LdfldAnyLarge)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4617,6 +4645,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StfldI4Large)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4630,6 +4660,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StfldI4Unaligned)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4643,6 +4675,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StfldI8Large)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4656,6 +4690,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StfldI8Unaligned)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
@@ -4669,6 +4705,8 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN(StfldAnyLarge)
 {
     vm::RtObject* obj = get_stack_value_at<vm::RtObject*>(eval_stack_base, ir->obj);
+    if (imi->heap_graph)
+        vm::touch_object(obj);
     if (!obj)
     {
         RAISE_RUNTIME_ERROR(RtErr::NullReference);
