@@ -202,6 +202,60 @@ Use -pthread for C, C++ and linking. Node test linker options include
 -sPTHREAD_POOL_SIZE=8 -sPROXY_TO_PTHREAD -sNODERAWFS -sEXIT_RUNTIME
 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=2097152.
 
+## Release validation (M6)
+
+Run scripts/test/aot-hotspots.py to build the release test fixture and
+run the standard cases. Run scripts/test/mono-soak.py with --seconds 86400
+for the long run. Use a fresh --output directory to preserve evidence.
+The runner starts four independent processes with their own heaps. The
+AOT binary also exercises explicitly interpreted managed code.
+Each binary spends a complete run in each collector mode.
+
+The workload checks shared objects, managed worker joins, updates through
+byref and native slots between slices, strong handles, weak references,
+finalization, thread pool, timers, UDP and loopback HTTP. It runs full GC
+at periodic checkpoints to measure retained heap and checks for growth
+after warmup. JSON results include duration, cycles, managed bytes, RSS,
+OS handles or descriptors, and fallbacks. A successful process must reach
+runtime shutdown. The watchdog detects a stalled process from outside the
+VM. The CI soak uses ten seconds per process. It checks the code path
+and shutdown on each platform. Use the 24-hour result for release sign-off.
+
+Linux ARM64 runs the Mono reference and LeanCLR with ASan/UBSan on a
+native CI runner. Linux x64 also runs TSan. Windows x64 runs all AOT
+return protocols. Validate Wasm single-thread and pthread builds
+separately. Mobile and macOS ARM64 devices require separate host validation.
+
+A host should install a file loader and any platform callbacks before
+startup, use BCL binaries for its target, and regenerate matching AOT
+modules. Attach every additional host thread before calling VM APIs.
+Leave execution while waiting on native I/O and use strong handles across
+that boundary. Pair every enter with a leave on a host-owned thread.
+For incremental scheduling, start a cycle in exclusive execution,
+call leanclr_gc_step in each available frame budget, and release execution
+between slices. Dispose sockets and timers, finish callbacks, join worker
+threads and detach secondary hosts before requesting shutdown.
+
+### Windows release regression sample
+
+At 36c5dc44, the M4 fixture repeated seven times on the same Windows x64
+i5-13600KF. Values are medians. GC time is ms, throughput is million
+updates/s and memory is MiB. Process RSS includes the expanded M5 fixture.
+
+| Backend | GC | Pause P95 | Pause P99 | Max pause | Cycle P99 | Updates/s (million) | Peak managed | Peak process RSS |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| LeanAOT | Full | 0.554 | 0.595 | 0.606 | 0.595 | 6.295 | 4.422 | 42.98 |
+| LeanAOT | Incremental | 0.011 | 0.046 | 0.217 | 0.202 | 5.016 | 4.486 | 47.55 |
+| Interpreter | Full | 0.551 | 0.593 | 0.624 | 0.593 | 4.739 | 4.423 | 42.90 |
+| Interpreter | Incremental | 0.011 | 0.046 | 0.219 | 0.201 | 3.941 | 4.487 | 47.43 |
+
+The incremental runs had zero full fallback. With three contending heap
+workers, request-to-release P99 was 0.463/0.431 ms for full GC and
+0.233/0.249 ms per incremental step for AOT/interpreter. Compare identical
+fixture revisions for a runtime-only regression. In these samples the
+set of initialized BCL classes, retained roots and compiled application
+methods grew between M4 and M6.
+
 ## Historical compatibility inventory before M3
 
 The name-level scan found 1597 unmatched internal call declarations.
