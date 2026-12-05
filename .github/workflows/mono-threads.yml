@@ -32,3 +32,11 @@ jobs:
       - run: ctest --test-dir out/aot-hotspots/build -C Release --repeat until-fail:10 --output-on-failure
       - if: runner.os == 'Windows'
         run: ./scripts/test/mono-inventory.ps1
+      - name: Annotate sanitizer diagnostics
+        if: failure() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          log=out/aot-hotspots/build/Testing/Temporary/LastTest.log
+          if test -f "$log"; then
+            grep -E 'runtime error:|SUMMARY:|ERROR:|WARNING: ThreadSanitizer|Direct leak|#[0-3] ' "$log" | head -24 | sed 's/^/::error::/' || true
+          fi
