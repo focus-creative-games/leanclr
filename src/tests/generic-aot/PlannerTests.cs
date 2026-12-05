@@ -5,8 +5,34 @@ using LeanAOT.GenerationPlan;
 static class PlannerTests
 {
     static void Check(bool value, string message) { if (!value) throw new Exception(message); }
+
+    private static void CheckOpenGenericArguments()
+    {
+        using var module = new ModuleDefUser("OpenGenericArguments");
+        var typeParameter = new GenericVar(0);
+        var methodParameter = new GenericMVar(0);
+        var pairType = new ClassSig(new TypeRefUser(module, "Fixtures", "Pair`2"));
+        var signature = new GenericInstSig(pairType, typeParameter, new SZArraySig(methodParameter));
+        var typeArgument = module.CorLibTypes.Int32;
+        var methodArgument = module.CorLibTypes.String;
+
+        void CheckArguments(GenericArgumentContext context, TypeSig expectedType, TypeSig expectedMethod, string scope)
+        {
+            var resolved = (GenericInstSig)context.Resolve(signature);
+            Check(ReferenceEquals(resolved.GenericArguments[0], expectedType), $"{scope}: incorrect resolution of !0");
+            Check(resolved.GenericArguments[1] is SZArraySig array && ReferenceEquals(array.Next, expectedMethod),
+                $"{scope}: incorrect resolution of !!0 inside an array");
+        }
+
+        CheckArguments(new GenericArgumentContext(null, null), typeParameter, methodParameter, "no generic scope");
+        CheckArguments(new GenericArgumentContext(new[] { typeArgument }, null), typeArgument, methodParameter, "type scope only");
+        CheckArguments(new GenericArgumentContext(null, new[] { methodArgument }), typeParameter, methodArgument, "method scope only");
+        CheckArguments(new GenericArgumentContext(new[] { typeArgument }, new[] { methodArgument }), typeArgument, methodArgument, "both scopes");
+    }
+
     public static void Main(string[] args)
     {
+        CheckOpenGenericArguments();
         var cache = new AssemblyCache(new MultiDirectoryAssemblyResolver(args.ToList()));
         Manifest Build(int count = 2048, int depth = 32) => new Manifest(new ManifestArgs
         {
