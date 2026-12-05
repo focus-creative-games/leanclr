@@ -102,6 +102,13 @@ void GC::collect(int32_t generation)
 
 int32_t GC::collect_a_little()
 {
+#if LEANCLR_GC_MARK_SWEEP
+    if (is_incremental())
+    {
+        int state = gc::MarkSweepHeap::step_incremental(static_cast<uint64_t>(s_max_time_slice_ns), 0);
+        return state == 1 || state == 2;
+    }
+#endif
     return gc::GarbageCollector::maybe_collect() ? 1 : 0;
 }
 
@@ -153,6 +160,9 @@ int64_t GC::get_total_memory(bool force_full_collection)
 
 void GC::start_incremental_collection()
 {
+#if LEANCLR_GC_MARK_SWEEP
+    gc::MarkSweepHeap::begin_incremental();
+#endif
 }
 
 void GC::enable()
@@ -181,12 +191,16 @@ void GC::set_mode(gc::GCMode mode)
 
 bool GC::is_incremental()
 {
+#if LEANCLR_GC_MARK_SWEEP
+    return gc::MarkSweepHeap::incremental_active();
+#else
     return false;
+#endif
 }
 
 void GC::set_max_time_slice_ns(int64_t maxTimeSlice)
 {
-    s_max_time_slice_ns = maxTimeSlice;
+    s_max_time_slice_ns = maxTimeSlice > 0 ? maxTimeSlice : 0;
 }
 
 int64_t GC::get_max_time_slice_ns()

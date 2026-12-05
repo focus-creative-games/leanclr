@@ -512,6 +512,7 @@ void Runtime::shutdown()
     if (runtime_state == State::Running && (!context.owns || context.direct || context.indirect || context.objects || context.roots ||
                                             context.machine->get_frame_stack_top() || context.thread != Thread::get_main_thread() || !stop_services()))
         return;
+    GC::disable();
     Environment::shutdown();
     runtime_state = State::Stopped;
     if (context.owns)

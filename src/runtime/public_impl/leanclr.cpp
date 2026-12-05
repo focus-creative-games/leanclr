@@ -1,6 +1,7 @@
 
 #include "public/leanclr.h"
 #include "vm/execution.h"
+#include "gc/garbage_collector.h"
 #include "vm/gchandle.h"
 #include "vm/rt_thread.h"
 #include "interp/machine_state.h"
@@ -31,6 +32,39 @@ static_assert(alignof(LeanclrStackObject) == alignof(interp::RtStackObject), "Pu
 extern "C"
 {
 #endif
+
+    bool leanclr_gc_begin(size_t limit)
+    {
+#if LEANCLR_GC_MARK_SWEEP
+        return vm::context.owns && vm::Runtime::get_state() == vm::Runtime::State::Running && gc::MarkSweepHeap::begin_incremental(limit);
+#else
+    return false;
+#endif
+    }
+
+    int32_t leanclr_gc_step(uint64_t ns, uint32_t units)
+    {
+#if LEANCLR_GC_MARK_SWEEP
+        if (vm::context.owns && vm::Runtime::get_state() == vm::Runtime::State::Running)
+            return gc::MarkSweepHeap::step_incremental(ns, units);
+#endif
+        return -1;
+    }
+
+    bool leanclr_gc_stats(uint64_t* fallbacks, uint64_t* peak)
+    {
+#if LEANCLR_GC_MARK_SWEEP
+        if (!vm::context.owns || vm::Runtime::get_state() != vm::Runtime::State::Running)
+            return false;
+        if (fallbacks)
+            *fallbacks = gc::MarkSweepHeap::incremental_fallbacks();
+        if (peak)
+            *peak = gc::MarkSweepHeap::incremental_peak();
+        return true;
+#else
+    return false;
+#endif
+    }
 
     void* leanclr_retain_object(void* obj)
     {
