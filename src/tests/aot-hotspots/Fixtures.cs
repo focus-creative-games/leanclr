@@ -230,7 +230,8 @@ public static class HotspotFixtures
     public sealed class Unrelated { }
     public sealed class Finalized { public static int Count; ~Finalized() { ++Count; } }
     public struct Pair { public long A, B; public object Ref; }
-    public struct Counter { public int Value; public int Add(int x) { return Value += x; } }
+    public interface ICounter { int Add(int x); }
+    public struct Counter : ICounter { public int Value; public int Add(int x) { return Value += x; } }
     public enum Code { High = unchecked((int)0xFEDCBA98) }
     public enum WideCode : long { High = unchecked((long)0xFEDCBA9876543210UL) }
     public interface IOut<out T> { T Read(); }
@@ -306,6 +307,7 @@ public static class HotspotFixtures
         Func<object> reference = ReferenceReturn; Check((string)reference() == "ok");
         Action action = VoidCall; Log = 0; action(); Check(Log == 1);
         RefCall byref = RefStep; int x = 7, y; Check(byref(ref x, out y) == 9 && x == 8 && y == 8);
+        ICounter boxedCounter = new Counter { Value = 4 }; Check(boxedCounter.Add(3) == 7);
         Counter counter = new Counter { Value = 7 }; f = counter.Add; Check(f(2) == 9 && f(2) == 11);
         Func<int, int> chain = First; chain += Last; Log = 0; Check(chain(7) == 9 && Log == 12);
         f = Reenter; Check(f(3) == 11);

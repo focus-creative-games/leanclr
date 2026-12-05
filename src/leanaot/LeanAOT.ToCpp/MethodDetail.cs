@@ -278,7 +278,10 @@ namespace LeanAOT.ToCpp
                     first = false;
                 else
                     sb.Append(", ");
-                sb.Append(MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(param.Type, TypeNameRelaxLevel.AbiRelaxed));
+                // Boxed interface receivers and unboxed value type receivers
+                // share the same erased pointer signature at indirect sites.
+                string abi = MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(param.Type, TypeNameRelaxLevel.AbiRelaxed);
+                sb.Append(abi.EndsWith("*", StringComparison.Ordinal) ? "void*" : abi);
             }
             if (genericContext ?? IsGeneric) { sb.Append((first ? "" : ", ") + "const leanclr::metadata::RtMethodInfo*"); first = false; }
             if (output) sb.Append((first ? "" : ", ") + MethodGenerationUtil.GetAbiRelaxedTypeName(_retType) + "*");
