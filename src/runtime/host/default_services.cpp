@@ -11,6 +11,9 @@
 #include <bcrypt.h>
 #endif
 
+#if defined(__EMSCRIPTEN__)
+#include <unistd.h>
+#endif
 namespace leanclr
 {
 namespace host
@@ -49,6 +52,16 @@ bool default_random(uint8_t* buffer, size_t length, RandomKind)
             return false;
         buffer += part;
         length -= part;
+    }
+    return true;
+#elif defined(__EMSCRIPTEN__)
+    while (length)
+    {
+        size_t n = length > 256 ? 256 : length;
+        if (getentropy(buffer, n) != 0)
+            return false;
+        buffer += n;
+        length -= n;
     }
     return true;
 #else
