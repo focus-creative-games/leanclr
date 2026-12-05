@@ -176,6 +176,8 @@ public static class HotspotFixtures
     }
     public static void CryptoProbe()
     {
+        if (Enum.GetName(typeof(Code),Code.High)!="High" || Enum.GetName(typeof(WideCode),WideCode.High)!="High")
+            throw new Exception("enum metadata constants");
         byte[] message = System.Text.Encoding.ASCII.GetBytes("abc");
         using (var digest = System.Security.Cryptography.SHA256.Create())
             if (BitConverter.ToString(digest.ComputeHash(message)).Replace("-", "") !=
