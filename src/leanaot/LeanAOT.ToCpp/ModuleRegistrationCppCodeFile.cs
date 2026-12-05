@@ -185,8 +185,8 @@ namespace LeanAOT.ToCpp
                 _implWriter.AddLine("nullptr,");
                 _implWriter.AddLine("0,");
             }
-            const int executionProtocolV1 = 1 << 8;
-            _implWriter.AddLine($"{executionProtocolV1 | ReturnProtocol.Flags},");
+            const int executionProtocolV2 = 2 << 8;
+            _implWriter.AddLine($"{executionProtocolV2 | ReturnProtocol.Flags},");
             _implWriter.DecreaseIndent();
             _implWriter.AddLine("};");
         }

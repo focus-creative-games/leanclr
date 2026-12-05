@@ -292,6 +292,8 @@ int main(int argc, char** argv)
     const metadata::RtAotModuleData* mods[] = {&old};
     metadata::RtAotModulesData legacy{mods, 1, nullptr, 0};
     require(metadata::AotModule::register_aot_modules(&legacy).is_err(), "legacy AOT must be rejected");
+    old.return_protocol |= 1u << 8;
+    require(metadata::AotModule::register_aot_modules(&legacy).is_err(), "v1 untyped dispatch must be rejected");
     vm::Settings::set_aot_modules_data(&g_aot_modules_data);
 #endif
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
