@@ -2266,7 +2266,11 @@ LEANCLR_CASE_BEGIN(LocAlloc)
     void* data;
     if (size > 0)
     {
-        data = imi->init_locals ? alloc::GeneralAllocation::malloc_zeroed(size) : alloc::GeneralAllocation::malloc(size);
+        data = ms.local_alloc(size, imi->init_locals);
+        if (!data)
+        {
+            RAISE_RUNTIME_ERROR(RtErr::OutOfMemory);
+        }
     }
     else
     {

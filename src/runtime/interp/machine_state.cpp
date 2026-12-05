@@ -211,9 +211,34 @@ void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) cons
     }
 }
 
+void* MachineState::local_alloc(size_t bytes, bool zero)
+{
+    if (bytes > SIZE_MAX - sizeof(Allocation))
+        return nullptr;
+    const auto size = bytes + sizeof(Allocation);
+    auto* a = static_cast<Allocation*>(zero ? alloc::GeneralAllocation::malloc_zeroed(size) : alloc::GeneralAllocation::malloc(size));
+    if (!a)
+        return nullptr;
+    a->previous = _allocations;
+    a->depth = _frame_stack_top;
+    _allocations = a;
+    return a + 1;
+}
+
+void MachineState::free_locals(uint32_t depth)
+{
+    while (_allocations && _allocations->depth > depth)
+    {
+        auto* a = _allocations;
+        _allocations = a->previous;
+        alloc::GeneralAllocation::free(a);
+    }
+}
+
 void MachineState::release()
 {
     auto& ms = get_global_machine_state();
+    ms.free_locals(0);
     alloc::GeneralAllocation::free(ms._eval_stack_base);
     alloc::GeneralAllocation::free(ms._frame_stack_base);
     ms._eval_stack_base = nullptr;
@@ -365,7 +390,7 @@ InterpFrame* MachineState::leave_frame(const MachineStateSavePoint& sp, InterpFr
     {
         return nullptr;
     }
-    _frame_stack_top = index;
+    set_frame_stack_top(index);
     _eval_stack_top = frame->old_eval_stack_top;
     return frame - 1;
 }
@@ -398,7 +423,7 @@ void MachineState::leave_frame_from_icall_or_intrinsic(uint32_t old_frame_top)
         std::printf("exit_frame_from_icall_or_intrinsic: token:0x%0x\n", frame->method->token);
     }
 #endif
-    _frame_stack_top = old_frame_top;
+    set_frame_stack_top(old_frame_top);
 }
 
 } // namespace interp

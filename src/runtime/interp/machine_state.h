@@ -119,8 +119,12 @@ class MachineState
         return _frame_stack_top;
     }
 
+    void* local_alloc(size_t bytes, bool zero);
+
     void set_frame_stack_top(uint32_t new_top)
     {
+        if (_allocations)
+            free_locals(new_top);
         _frame_stack_top = new_top;
     }
 
@@ -167,6 +171,15 @@ class MachineState
     InterpFrame* _frame_stack_base = nullptr;
     uint32_t _frame_stack_size = 0;
     uint32_t _frame_stack_top = 0;
+
+    struct alignas(std::max_align_t) Allocation
+    {
+        Allocation* previous;
+        uint32_t depth;
+    };
+
+    Allocation* _allocations = nullptr;
+    void free_locals(uint32_t depth);
 };
 
 struct MachineStateSavePoint
