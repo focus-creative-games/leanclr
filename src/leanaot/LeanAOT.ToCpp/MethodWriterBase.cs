@@ -3,6 +3,7 @@ using dnlib.DotNet;
 using dnlib.DotNet.Emit;
 using LeanAOT.Core;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace LeanAOT.ToCpp
@@ -1109,7 +1110,7 @@ namespace LeanAOT.ToCpp
                 return "-std::numeric_limits<float>::infinity()";
             else
             {
-                string str = value.ToString("R"); // "R" ensures round-trip formatting
+                string str = value.ToString("R", CultureInfo.InvariantCulture); // "R" ensures round-trip formatting
                 // Ensure the string contains a decimal point for valid C++ float literal
                 if (!str.Contains('.') && !str.Contains('E') && !str.Contains('e'))
                     str += ".0";
@@ -1127,7 +1128,7 @@ namespace LeanAOT.ToCpp
                 return "-std::numeric_limits<double>::infinity()";
             else
             {
-                string str = value.ToString("R"); // "R" ensures round-trip formatting
+                string str = value.ToString("R", CultureInfo.InvariantCulture); // "R" ensures round-trip formatting
                 if (!str.Contains('.') && !str.Contains('E') && !str.Contains('e'))
                     str += ".0";
                 return str;
