@@ -4,8 +4,10 @@
 
 namespace leanclr
 {
-RtErr fatal_on_not_implemented_error()
+RtErr fatal_on_not_implemented_error(const char* operation)
 {
+    if (operation)
+        host::Services::log(host::LogLevel::Error, operation);
     panic("Not implemented runtime operation");
 }
 
