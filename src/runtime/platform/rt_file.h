@@ -57,6 +57,8 @@ class File
 
     // Length / type introspection
     static int64_t get_length(intptr_t handle, int32_t* error);
+    static bool flush(intptr_t handle, int32_t* error);
+    static bool set_length(intptr_t handle, int64_t length, int32_t* error);
     static int32_t get_file_type(intptr_t handle, int32_t* error);
 };
 

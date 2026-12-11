@@ -45,6 +45,9 @@ struct FileCallbacks
     int64_t (*seek)(intptr_t, int64_t offset, int32_t origin, int32_t* error);
     int64_t (*get_length)(intptr_t, int32_t* error);
     int32_t (*get_file_type)(intptr_t, int32_t* error);
+    // Optional operations on handles in the same ownership domain.
+    bool (*flush)(intptr_t, int32_t* error) = nullptr;
+    bool (*set_length)(intptr_t, int64_t length, int32_t* error) = nullptr;
 };
 
 // Error values use the same stable I/O domain as FileCallbacks: 0 success,

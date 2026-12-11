@@ -85,8 +85,9 @@ ServiceCallbacks make_default_services()
     callbacks.random_bytes = default_random;
     callbacks.log = default_log;
     callbacks.debugger_log = default_debugger_log;
-    callbacks.files = {os::File::get_stdin, os::File::get_stdout, os::File::get_stderr, os::File::is_standard_handle, os::File::open,         os::File::close,
-                       os::File::read,      os::File::write,      os::File::seek,       os::File::get_length,         os::File::get_file_type};
+    callbacks.files = {os::File::get_stdin, os::File::get_stdout, os::File::get_stderr, os::File::is_standard_handle, os::File::open,          os::File::close,
+                       os::File::read,      os::File::write,      os::File::seek,       os::File::get_length,         os::File::get_file_type, os::File::flush,
+                       os::File::set_length};
     callbacks.extended = make_default_extended_services();
     return callbacks;
 }

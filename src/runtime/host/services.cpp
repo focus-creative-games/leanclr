@@ -36,7 +36,7 @@ bool Services::configure(const ServiceCallbacks& callbacks)
         return false;
     const auto& f = callbacks.files;
     const bool any_file = f.get_stdin || f.get_stdout || f.get_stderr || f.is_standard_handle || f.open || f.close || f.read || f.write || f.seek ||
-                          f.get_length || f.get_file_type;
+                          f.get_length || f.get_file_type || f.flush || f.set_length;
     const bool all_files = f.get_stdin && f.get_stdout && f.get_stderr && f.is_standard_handle && f.open && f.close && f.read && f.write && f.seek &&
                            f.get_length && f.get_file_type;
     if (any_file && !all_files)

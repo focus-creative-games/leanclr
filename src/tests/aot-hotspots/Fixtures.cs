@@ -251,6 +251,23 @@ public static class HotspotFixtures
             if (!System.IO.File.Exists(path) || System.IO.File.ReadAllText(path) != "test" ||
                 System.IO.Directory.GetFiles(dir).Length != 1) throw new Exception();
         }
+        using (var stream = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.Read))
+        {
+            stream.Position = 1;
+            stream.SetLength(2);
+            if (stream.Length != 2 || stream.Position != 1)
+                throw new Exception("FileStream truncate or position");
+            stream.SetLength(6);
+            stream.Position = 2;
+            if (stream.ReadByte() != 0)
+                throw new Exception("FileStream extend and zero-fill");
+            stream.Position = 0;
+            stream.WriteByte(42);
+            stream.Flush(true);
+            using (var observer = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite))
+                if (observer.Length != 6 || observer.ReadByte() != 42)
+                    throw new Exception("FileStream flush visibility");
+        }
         System.IO.File.Delete(path);
         System.IO.File.Delete(path);
         System.IO.Directory.Delete(dir);

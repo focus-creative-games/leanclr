@@ -332,7 +332,35 @@ static RtResultVoid write_invoker(metadata::RtManagedMethodPointer, const metada
     RET_VOID_OK();
 }
 
+template <bool Resize>
+static RtResultVoid update_file_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                        interp::RtStackObject* ret) noexcept
+{
+    const auto handle = EvalStackOp::get_param<intptr_t>(args, 0);
+    int32_t* error = EvalStackOp::get_param<int32_t*>(args, Resize ? 2 : 1);
+    const auto& files = host::Services::files();
+    int32_t result = 0;
+    if constexpr (Resize)
+    {
+        if (files.set_length)
+            result = files.set_length(handle, EvalStackOp::get_param<int64_t>(args, 1), error);
+        else
+            *error = host::NotSupported;
+    }
+    else
+    {
+        if (files.flush)
+            result = files.flush(handle, error);
+        else
+            *error = host::NotSupported;
+    }
+    EvalStackOp::set_return(ret, result);
+    RET_VOID_OK();
+}
+
 static vm::InternalCallEntry s_internal_call_entries_system_io_monoio[] = {
+    {"System.IO.MonoIO::Flush(System.IntPtr,System.IO.MonoIOError&)", nullptr, update_file_invoker<false>},
+    {"System.IO.MonoIO::SetLength(System.IntPtr,System.Int64,System.IO.MonoIOError&)", nullptr, update_file_invoker<true>},
     {"System.IO.MonoIO::get_AltDirectorySeparatorChar", (vm::InternalCallFunction)&SystemIOMonoIO::get_alt_directory_separator_char,
      get_alt_directory_separator_char_invoker},
     {"System.IO.MonoIO::get_DirectorySeparatorChar", (vm::InternalCallFunction)&SystemIOMonoIO::get_directory_separator_char,

@@ -2,6 +2,8 @@
 #include "rt_io_error_internal.h"
 
 #include <cstdint>
+#include <limits>
+#include "host/services.h"
 
 #ifdef LEANCLR_PLATFORM_WIN
 #define WIN32_LEAN_AND_MEAN
@@ -556,6 +558,60 @@ int32_t File::get_file_type(intptr_t handle, int32_t* error)
 }
 
 #endif // !LEANCLR_PLATFORM_PORTABLE
+
+bool File::flush(intptr_t handle, int32_t* error)
+{
+#if LEANCLR_PLATFORM_PORTABLE
+    (void)handle;
+    set_error(error, host::NotSupported);
+    return false;
+#elif LEANCLR_PLATFORM_WIN
+    const bool ok = ::FlushFileBuffers(reinterpret_cast<HANDLE>(handle)) != 0;
+    set_error(error, ok ? kErrorSuccess : win32_error_to_monoio(::GetLastError()));
+    return ok;
+#elif LEANCLR_PLATFORM_POSIX
+    int result;
+    do
+    {
+        result = ::fsync(static_cast<int>(handle));
+    } while (result == -1 && errno == EINTR);
+    set_error(error, result == 0 ? kErrorSuccess : errno_to_io_error(errno));
+    return result == 0;
+#endif
+}
+
+bool File::set_length(intptr_t handle, int64_t length, int32_t* error)
+{
+    if (length < 0)
+    {
+        set_error(error, kErrorInvalidParameter);
+        return false;
+    }
+#if LEANCLR_PLATFORM_PORTABLE
+    (void)handle;
+    set_error(error, host::NotSupported);
+    return false;
+#elif LEANCLR_PLATFORM_WIN
+    FILE_END_OF_FILE_INFO info{};
+    info.EndOfFile.QuadPart = length;
+    const bool ok = ::SetFileInformationByHandle(reinterpret_cast<HANDLE>(handle), FileEndOfFileInfo, &info, sizeof(info)) != 0;
+    set_error(error, ok ? kErrorSuccess : win32_error_to_monoio(::GetLastError()));
+    return ok;
+#elif LEANCLR_PLATFORM_POSIX
+    if (length > (std::numeric_limits<off_t>::max)())
+    {
+        set_error(error, kErrorInvalidParameter);
+        return false;
+    }
+    int result;
+    do
+    {
+        result = ::ftruncate(static_cast<int>(handle), static_cast<off_t>(length));
+    } while (result == -1 && errno == EINTR);
+    set_error(error, result == 0 ? kErrorSuccess : errno_to_io_error(errno));
+    return result == 0;
+#endif
+}
 
 } // namespace os
 } // namespace leanclr
