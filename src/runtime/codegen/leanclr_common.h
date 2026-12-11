@@ -7,6 +7,7 @@
 #include <cstring>
 #include <limits>
 #include <initializer_list>
+#include <type_traits>
 #include <algorithm>
 #include "utils/integer_math.h"
 #include "vm/rt_managed_types.h"
@@ -343,6 +344,48 @@ namespace leanclr
 {
 namespace codegen
 {
+
+// Runtime API bindings know the managed signature and the native function
+// declaration. Convert argument values instead of calling a native function
+// through a function pointer manufactured from the managed signature.
+template <class Native, class Managed>
+inline Native adapt_runtime_argument(Managed value) noexcept
+{
+    if constexpr (std::is_convertible_v<Managed, Native>)
+    {
+        return static_cast<Native>(value);
+    }
+    else if constexpr (std::is_pointer_v<Native> && std::is_pointer_v<Managed>)
+    {
+        using Mutable = std::remove_cv_t<std::remove_pointer_t<Managed>>;
+        return reinterpret_cast<Native>(const_cast<Mutable*>(value));
+    }
+    else if constexpr ((std::is_pointer_v<Native> && std::is_integral_v<Managed>) || (std::is_integral_v<Native> && std::is_pointer_v<Managed>))
+    {
+        static_assert(sizeof(Native) == sizeof(Managed), "Runtime API integer must be pointer-sized");
+        return reinterpret_cast<Native>(value);
+    }
+    else if constexpr ((std::is_integral_v<Native> || std::is_enum_v<Native>) && (std::is_integral_v<Managed> || std::is_enum_v<Managed>))
+    {
+        return static_cast<Native>(value);
+    }
+    else
+    {
+        static_assert(sizeof(Native) == sizeof(Managed) && std::is_trivially_copyable_v<Native> && std::is_trivially_copyable_v<Managed>,
+                      "Runtime API value layout must match the managed signature");
+        Native target{};
+        std::memcpy(&target, &value, sizeof(target));
+        return target;
+    }
+}
+
+template <class Result, class... Native, class... Managed>
+inline Result invoke_runtime_api(Result (*function)(Native...), Managed... args)
+{
+    static_assert(sizeof...(Native) == sizeof...(Managed), "Runtime API argument count must match the managed signature");
+    return function(adapt_runtime_argument<Native>(args)...);
+}
+
 #if LEANCLR_GC_MARK_SWEEP || LEANCLR_GC_ZERO_GC
 struct AotRootRange
 {

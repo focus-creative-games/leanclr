@@ -16,16 +16,12 @@ namespace LeanAOT.ToCpp
             var argsStr = MethodGenerationUtil.CreateMethodFunctionArgsWithoutCast(_method);
             string namespaceStr = _entry.MethodKind == MethodKind.ICall || _entry.MethodKind == MethodKind.ICallNewObj ? "leanclr::icalls" : "leanclr::intrinsics";
             string funcFullName = $"{namespaceStr}::{_entry.Func}";
+            string nativeArgs = argsStr.Length == 0 ? "" : ", " + argsStr;
+            string call = $"leanclr::codegen::invoke_runtime_api(&{funcFullName}{nativeArgs})";
             if (_method.IsVoidReturn)
-            {
-                _bodyWriter.AddLine($"return (({_method.CreateMethodFunctionTypeDefineWithoutName(false)}){funcFullName})({argsStr});");
-            }
+                _bodyWriter.AddLine($"return {call};");
             else
-            {
-                string relaxRetTypeName = MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(_method.RetType, TypeNameRelaxLevel.AbiRelaxed);
-                _bodyWriter.AddLine($"using __RetType = leanclr::core::function_return<decltype({funcFullName})>::type;");
-                _bodyWriter.AddLine($"return (({_method.CreateOverrideRetTypeRelaxMethodFunctionTypeDefine("", "__RetType")}){funcFullName})({argsStr}).cast<{relaxRetTypeName}>();");
-            }
+                _bodyWriter.AddLine($"return {call}.cast<{MethodGenerationUtil.GetAbiRelaxedTypeName(_method.RetType)}>();");
         }
     }
 }

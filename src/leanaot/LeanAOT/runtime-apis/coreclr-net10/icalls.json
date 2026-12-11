@@ -15,11 +15,6 @@
     "header": "bcl/coreclr-net10/icalls/system_array.h"
   },
   {
-    "name": "System.Enum::GetEnumValuesAndNames",
-    "func": "SystemEnum::get_enum_values_and_names",
-    "header": "bcl/coreclr-net10/icalls/system_enum.h"
-  },
-  {
     "name": "System.Environment::get_ExitCode",
     "func": "SystemEnvironment::get_exit_code",
     "header": "bcl/coreclr-net10/icalls/system_environment.h"

@@ -266,6 +266,20 @@ internal static class Program
         return false;
     }
 
+    private enum SparseValues : ushort
+    {
+        Second = 29,
+        First = 7
+    }
+
+    private static void TestEnumMetadata()
+    {
+        var values = Enum.GetValues<SparseValues>();
+        var names = Enum.GetNames<SparseValues>();
+        Require(values.Length == 2 && values[0] == SparseValues.First && values[1] == SparseValues.Second, "enum values and ordering");
+        Require(names.Length == 2 && names[0] == "First" && names[1] == "Second", "enum names and ordering");
+    }
+
     private static void TestBasics()
     {
         TestPairArithmetic();

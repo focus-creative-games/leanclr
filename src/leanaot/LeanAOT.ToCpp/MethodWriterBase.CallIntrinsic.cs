@@ -259,18 +259,12 @@ namespace LeanAOT.ToCpp
             var argsStr = CreateMethodFunctionArgsWithCast(methodDetail, args);
             string namespaceStr = entry.MethodKind == MethodKind.ICall || entry.MethodKind == MethodKind.ICallNewObj ? "leanclr::icalls" : "leanclr::intrinsics";
             string funcFullName = $"{namespaceStr}::{entry.Func}";
+            string nativeArgs = argsStr.Length == 0 ? "" : ", " + argsStr;
+            string call = $"leanclr::codegen::invoke_runtime_api(&{funcFullName}{nativeArgs})";
             if (methodDetail.IsVoidReturn)
-            {
-                EmitThrowOnError(inst, $"(({methodDetail.CreateMethodFunctionTypeDefineWithoutName(false)}){funcFullName})({argsStr})");
-            }
+                EmitThrowOnError(inst, call);
             else
-            {
-                string relaxRetTypeName = MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(methodDetail.RetType, TypeNameRelaxLevel.AbiRelaxed);
-                _bodyWriter.BeginBlock();
-                _bodyWriter.AddLine($"using __RetType = leanclr::core::function_return<decltype({funcFullName})>::type;");
-                EmitAssignOrThrow(inst, retVar, $"(({methodDetail.CreateOverrideRetTypeRelaxMethodFunctionTypeDefine("", "__RetType")}){funcFullName})({argsStr})");
-                _bodyWriter.EndBlock();
-            }
+                EmitAssignOrThrow(inst, retVar, call);
         }
 
         private void DefineLengthsAndBoundsVar(List<EvalVariable> args, int rank)
