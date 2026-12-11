@@ -75,3 +75,7 @@ Native 剩余失败为 `TC_System_Console::TreatControlCAsInput_ToggleWithoutThr
 在 Mono minimal 中，委托和完成回调在当前线程执行。返回的
 `IAsyncResult.CompletedSynchronously` 为 true，`AsyncWaitHandle` 已经置位。
 `EndInvoke` 只消费一次结果，回写 `ref/out` 参数并在调用失败时重抛目标异常。
+
+CoreCLR minimal 提供同样的单线程委托兼容行为。它使用 CoreLib 的
+`TaskToAsyncResult` 封装已完成的结果。这是 LeanCLR 的兼容扩展，
+标准 .NET 10 运行时会对委托的这两个方法报告平台不支持。

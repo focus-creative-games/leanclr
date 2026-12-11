@@ -177,7 +177,7 @@ RtResultVoid Delegate::begin_invoke_delegate_invoker(metadata::RtManagedMethodPo
             DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, byref_like, Class::is_by_ref_like(klass));
             if (byref_like)
                 RET_ERR(RtErr::NotSupported);
-            UNWRAP_OR_RET_ERR_ON_FAIL(value, LEANCLR_BOX_OBJECT(klass, address, "Delegate.BeginInvoke"));
+            UNWRAP_OR_RET_ERR_ON_FAIL(value, LEANCLR_BOX_OBJECT_INTERNAL(klass, address, "Delegate.BeginInvoke"));
         }
         else
         {

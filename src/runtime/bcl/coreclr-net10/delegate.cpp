@@ -14,7 +14,7 @@
 #include "interp/machine_state.h"
 #include "metadata/metadata_cache.h"
 #include "metadata/module_def.h"
-#include "utils/hashmap.h"
+#include "alloc/scoped_buffer.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -23,27 +23,17 @@ namespace leanclr
 {
 namespace vm
 {
-constexpr size_t MAX_DELEGATE_RESULT_OBJECT_SIZE = 1024;
-
 namespace
 {
 
-struct AsyncDelegateResult
-{
-    uint16_t stack_object_size = 0;
-    interp::RtStackObject ret_buffer[MAX_DELEGATE_RESULT_OBJECT_SIZE];
-};
-
-utils::HashMap<RtObject*, AsyncDelegateResult> s_asyncDelegateResults;
-static interp::RtStackObject s_tempReturnValueBuffer[MAX_DELEGATE_RESULT_OBJECT_SIZE];
-
-static RtResultVoid invoke_delegate_target_with_roots(const metadata::RtMethodInfo* target_method, interp::RtStackObject* args) noexcept
+static RtResultVoid invoke_delegate_target_with_roots(const metadata::RtMethodInfo* target_method, interp::RtStackObject* args,
+                                                      interp::RtStackObject* result_buffer) noexcept
 {
     interp::MachineState& machine_state = interp::MachineState::get_global_machine_state();
     uint32_t old_frame_top = machine_state.enter_frame_from_icall_or_intrinsic(
         target_method, args, static_cast<uint32_t>(target_method->total_arg_stack_object_size), interp::InterpFrameRootScanMode::MethodArguments);
     RtResultVoid result =
-        CAST_AS_NOEXCEP_INVOKE_METHOD_POINTER(target_method->invoke_method_ptr)(target_method->method_ptr, target_method, args, s_tempReturnValueBuffer);
+        CAST_AS_NOEXCEP_INVOKE_METHOD_POINTER(target_method->invoke_method_ptr)(target_method->method_ptr, target_method, args, result_buffer);
     machine_state.leave_frame_from_icall_or_intrinsic(old_frame_top);
     return result;
 }
@@ -119,7 +109,7 @@ static RtResult<RtArray*> create_object_array_for_delegate_args(const metadata::
     RET_OK(arg_array);
 }
 
-static RtResultVoid unbox_object_array_thunk_return(const metadata::RtMethodInfo* delegate_invoke_method) noexcept
+static RtResultVoid unbox_object_array_thunk_return(const metadata::RtMethodInfo* delegate_invoke_method, interp::RtStackObject* result_buffer) noexcept
 {
     if (delegate_invoke_method->ret_stack_object_size == 0)
     {
@@ -128,48 +118,21 @@ static RtResultVoid unbox_object_array_thunk_return(const metadata::RtMethodInfo
 
     const metadata::RtTypeSig* return_type_sig = delegate_invoke_method->return_type;
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, return_class, Class::get_class_from_typesig(return_type_sig));
-    RtObject* result_obj = s_tempReturnValueBuffer[0].obj;
+    RtObject* result_obj = result_buffer[0].obj;
     if (Class::is_value_type(return_class))
     {
         if (result_obj == nullptr)
         {
             RET_ERR(RtErr::NullReference);
         }
-        RET_ERR_ON_FAIL(Object::unbox_any(result_obj, return_class, s_tempReturnValueBuffer, true));
+        RET_ERR_ON_FAIL(Object::unbox_any(result_obj, return_class, result_buffer, true));
     }
     else
     {
-        s_tempReturnValueBuffer[0].obj = result_obj;
+        result_buffer[0].obj = result_obj;
     }
 
     RET_VOID_OK();
-}
-
-RtResult<metadata::RtClass*> get_completed_task_class_for_result(const metadata::RtTypeSig* result_type)
-{
-    metadata::RtModuleDef* corlib = Assembly::get_corlib()->mod;
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, task_def, corlib->get_class_by_name("System.Threading.Tasks.Task`1", false, true));
-    const metadata::RtTypeSig* generic_args[1] = {result_type};
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtGenericInst*, task_inst, metadata::MetadataCache::get_pooled_generic_inst(generic_args, 1));
-    return GenericClass::get_class(Class::get_type_def_gid(task_def), task_inst);
-}
-
-RtResult<RtObject*> create_completed_task_for_result(const metadata::RtMethodInfo* invoke_method, interp::RtStackObject* result_buffer)
-{
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, task_klass, get_completed_task_class_for_result(invoke_method->return_type));
-    RET_ERR_ON_FAIL(Class::initialize_all(task_klass));
-    const metadata::RtMethodInfo* ctor = Class::get_method_for_name(task_klass, ".ctor", 1, false);
-    if (ctor == nullptr)
-    {
-        RET_ERR(RtErr::MissingMethod);
-    }
-
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(RtObject*, task_obj, LEANCLR_NEWOBJ_INTERNAL(task_klass, "Delegate::create_completed_task_for_result"));
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, is_value_type, Type::is_value_type(invoke_method->return_type));
-    const void* ctor_args[1] = {is_value_type ? static_cast<const void*>(result_buffer)
-                                              : static_cast<const void*>(interp::EvalStackOp::get_param<RtObject*>(result_buffer, 0))};
-    RET_ERR_ON_FAIL(Runtime::invoke_with_run_cctor(ctor, task_obj, ctor_args));
-    RET_OK(task_obj);
 }
 
 } // namespace
@@ -332,6 +295,11 @@ RtResultVoid Delegate::invoke_delegate_invoker(metadata::RtManagedMethodPointer 
         del_count = 1;
     }
 
+    alloc::ScopedBuffer<interp::RtStackObject, 4> return_storage;
+    if (!return_storage.try_allocate_zeroed(method->ret_stack_object_size == 0 ? 1 : method->ret_stack_object_size))
+        RET_ERR(RtErr::OutOfMemory);
+    auto* result_buffer = return_storage.data();
+
     int32_t delegate_param_count = method->parameter_count;
     for (size_t i = 0; i < del_count; ++i)
     {
@@ -354,8 +322,8 @@ RtResultVoid Delegate::invoke_delegate_invoker(metadata::RtManagedMethodPointer 
                              method->parent->namespaze, method->parent->name, method->name, delegate_param_count, target_method->parent->namespaze,
                              target_method->parent->name, target_method->name, static_cast<void*>(thunk_args), static_cast<void*>(arg_array));
             }
-            RET_ERR_ON_FAIL(invoke_delegate_target_with_roots(target_method, thunk_args));
-            RET_ERR_ON_FAIL(unbox_object_array_thunk_return(method));
+            RET_ERR_ON_FAIL(invoke_delegate_target_with_roots(target_method, thunk_args, result_buffer));
+            RET_ERR_ON_FAIL(unbox_object_array_thunk_return(method, result_buffer));
             continue;
         }
         interp::RtStackObject* final_args;
@@ -413,71 +381,15 @@ RtResultVoid Delegate::invoke_delegate_invoker(metadata::RtManagedMethodPointer 
                          final_args != nullptr ? final_args[0].ptr : nullptr, final_args != nullptr ? final_args[1].ptr : nullptr,
                          final_args != nullptr ? final_args[2].ptr : nullptr);
         }
-        RET_ERR_ON_FAIL(invoke_delegate_target_with_roots(target_method, final_args));
+        RET_ERR_ON_FAIL(invoke_delegate_target_with_roots(target_method, final_args, result_buffer));
     }
     // If there is a return value, set it to the ret buffer
     if (method->ret_stack_object_size > 0)
     {
-        std::memcpy(ret, s_tempReturnValueBuffer, method->ret_stack_object_size * sizeof(interp::RtStackObject));
+        std::memcpy(ret, result_buffer, method->ret_stack_object_size * sizeof(interp::RtStackObject));
     }
     RET_VOID_OK();
 }
 
-RtResultVoid Delegate::begin_invoke_delegate_invoker(metadata::RtManagedMethodPointer method_pointer, const metadata::RtMethodInfo* method,
-                                                     const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
-{
-    (void)method_pointer;
-    RET_ERR_ON_FAIL(Class::initialize_methods(const_cast<metadata::RtClass*>(method->parent)));
-    const metadata::RtMethodInfo* invoke_method = Class::get_method_for_name(method->parent, "Invoke", -1, false);
-    if (invoke_method == nullptr)
-    {
-        RET_ERR(RtErr::MissingMethod);
-    }
-    if (invoke_method->ret_stack_object_size > MAX_DELEGATE_RESULT_OBJECT_SIZE)
-    {
-        RET_ERR(RtErr::NotSupported);
-    }
-
-    interp::RtStackObject result_buffer[MAX_DELEGATE_RESULT_OBJECT_SIZE];
-    std::memset(result_buffer, 0, sizeof(result_buffer));
-    RET_ERR_ON_FAIL(invoke_delegate_invoker(nullptr, invoke_method, params, result_buffer));
-
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(RtObject*, task_obj, create_completed_task_for_result(invoke_method, result_buffer));
-    AsyncDelegateResult stored_result{};
-    stored_result.stack_object_size = invoke_method->ret_stack_object_size;
-    if (invoke_method->ret_stack_object_size > 0)
-    {
-        std::memcpy(stored_result.ret_buffer, result_buffer, invoke_method->ret_stack_object_size * sizeof(interp::RtStackObject));
-    }
-    s_asyncDelegateResults[task_obj] = stored_result;
-    interp::EvalStackOp::set_return(ret, task_obj);
-    RET_VOID_OK();
-}
-
-RtResultVoid Delegate::end_invoke_delegate_invoker(metadata::RtManagedMethodPointer method_pointer, const metadata::RtMethodInfo* method,
-                                                   const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
-{
-    (void)method_pointer;
-    if (method->parameter_count <= 0)
-    {
-        RET_ERR(RtErr::Argument);
-    }
-    RtObject* async_result = interp::EvalStackOp::get_param<RtObject*>(params, method->parameter_count);
-    auto it = s_asyncDelegateResults.find(async_result);
-    if (it == s_asyncDelegateResults.end())
-    {
-        RET_ERR(RtErr::Argument);
-    }
-    const AsyncDelegateResult& result = it->second;
-    if (method->ret_stack_object_size > 0)
-    {
-        if (result.stack_object_size < method->ret_stack_object_size)
-        {
-            RET_ERR(RtErr::ExecutionEngine);
-        }
-        std::memcpy(ret, result.ret_buffer, method->ret_stack_object_size * sizeof(interp::RtStackObject));
-    }
-    RET_VOID_OK();
-}
 } // namespace vm
 } // namespace leanclr

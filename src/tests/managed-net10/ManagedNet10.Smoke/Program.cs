@@ -207,6 +207,65 @@ internal static class Program
         await TestAsync();
     }
 
+    private delegate long AsyncOperation(long offset, ref int value, out object copied);
+
+    private static long AsyncTarget(long offset, ref int value, out object copied)
+    {
+        copied = "from target";
+        if (value < 0) throw new ArgumentException("async target");
+        return offset + ++value;
+    }
+
+    private static void TestAsyncDelegates()
+    {
+        AsyncOperation call = AsyncTarget;
+        var state = new object();
+        IAsyncResult? observed = null;
+        int value = 5;
+        object copy = state;
+        var result = call.BeginInvoke(0x100000000, ref value, out copy, ar =>
+        {
+            Require(ar.IsCompleted && ar.CompletedSynchronously && ReferenceEquals(ar.AsyncState, state), "delegate APM callback");
+            observed = ar;
+            GC.Collect();
+        }, state);
+        Require(ReferenceEquals(result, observed) && value == 5 && ReferenceEquals(copy, state), "delegate APM argument snapshot");
+        var wait = result.AsyncWaitHandle;
+        Require(wait.WaitOne(0) && wait.WaitOne(0), "delegate APM wait handle");
+        wait.Dispose();
+
+        var other = new AsyncOperation(AsyncTarget);
+        Require(RejectOtherAsyncResult(other, result), "delegate APM result ownership");
+        Require(call.EndInvoke(ref value, out copy, result) == 0x100000006 && value == 6 && (string)copy == "from target", "delegate APM result");
+        Require(RejectRepeatedAsyncResult(call, result), "delegate APM duplicate EndInvoke");
+        Require(ObserveAsyncTargetFailure(call), "delegate APM captured target exception");
+    }
+
+    private static bool RejectOtherAsyncResult(AsyncOperation call, IAsyncResult result)
+    {
+        int value = 0;
+        try { call.EndInvoke(ref value, out _, result); }
+        catch (ArgumentException) { return true; }
+        return false;
+    }
+
+    private static bool RejectRepeatedAsyncResult(AsyncOperation call, IAsyncResult result)
+    {
+        int value = 0;
+        try { call.EndInvoke(ref value, out _, result); }
+        catch (InvalidOperationException) { return true; }
+        return false;
+    }
+
+    private static bool ObserveAsyncTargetFailure(AsyncOperation call)
+    {
+        int value = -1;
+        var result = call.BeginInvoke(1, ref value, out _, null, null);
+        try { call.EndInvoke(ref value, out _, result); }
+        catch (ArgumentException e) { return e.Message == "async target"; }
+        return false;
+    }
+
     private static void TestBasics()
     {
         TestPairArithmetic();
