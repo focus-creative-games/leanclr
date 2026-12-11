@@ -94,10 +94,10 @@ interpreted BCL.
 | API area | Verified contract | Remaining differences |
 |---|---|---|
 | DNS | Local hostname and localhost address resolution | Aliases are empty. Reverse DNS and resolver-specific failures need a wider matrix. |
-| TCP | IPv4 loopback, asynchronous accept and receive, GC during pending I/O, read timeout polling, half-close | IPv6 has native address conversion but no reference round trip. Some socket flags, vectored I/O, cancellation of already blocking syscalls, socket duplication, and general socket options remain open. |
+| TCP | IPv4 and IPv6 loopback where available, asynchronous accept and receive, GC during pending I/O, socket option round trip, read readiness polling and half-close | Vectored I/O, cancellation of already blocking syscalls, socket duplication and uncommon socket options remain outside the gate. |
 | UDP | Loopback payload, source endpoint and receive timeout configuration | Multicast, broadcast behavior and IPv6 are unverified. |
-| HTTP | Direct local HTTP with HttpWebRequest and explicit proxy disable | HTTPS, certificate validation, proxy discovery, HTTP authentication, and pooling under load require dedicated tests and bindings. |
-| Cryptography | SHA-256, HMAC-SHA256, AES-128 known answers and nonzero random bytes | Native TLS providers, certificate stores and platform key management are open. |
+| HTTP | Direct loopback HTTP with HttpWebRequest and HttpClient, and HTTPS with HttpClient over BTLS | Proxy discovery, HTTP authentication and pooling under load remain outside the gate. |
+| Cryptography | SHA-256, HMAC-SHA256, AES-128 known answers, nonzero random bytes and BTLS certificate validation | OS certificate store integration, revocation and platform key management are outside the gate. |
 | Dynamic code | Mono executes a DynamicMethod. LeanCLR reports NotSupportedException, which can be wrapped during static initialization. | Reflection.Emit, DynamicMethod and dependent libraries that require runtime code generation are unsupported. |
 | External dependencies | Missing native and internal bindings report a managed error on the tested paths. | AppDomain creation and remoting, COM, registry, UI/web browser libraries, external process control and other native dependencies remain incomplete. |
 
@@ -120,6 +120,36 @@ in the vendored assemblies. It also includes the facades and can miss
 runtime or interpreter-provided bindings. It therefore serves as a
 review queue and does not measure working APIs. Native imports require
 separate signature, platform and end-to-end checks.
+
+## Mono BCL follow-up
+
+Reflection resolves methods and constructors on constructed generic
+types, including closed method instantiations. The service fixture
+checks generic collection access, atomic replacement with backup, UTC
+file times, FileStream resizing and durable flush. It also checks region
+data, common culture formatting and the POSIX default locale selected
+by the host. Delegate BeginInvoke runs on the Mono work queue in this
+profile. The work item publishes completion and signals the wait handle
+before invoking the callback. EndInvoke waits for completion, applies
+ref/out values or propagates a target exception.
+
+### Native HTTPS
+
+Configure the native runtime with `-DLEANCLR_ENABLE_MONO_BTLS=ON` and
+provide libffi at build time. Deploy a BTLS library matching the Mono BCL
+for the target architecture. Set `LEANCLR_MONO_BTLS_LIBRARY` to the
+absolute path of that deployed library. Set `MONO_TLS_PROVIDER=btls` to
+explicitly select the Mono BTLS provider. This configuration is available
+for 64-bit native hosts. The portable and Wasm builds keep the existing
+host adaptation boundary.
+
+`scripts/test/mono-tls-contracts.py --library <path>` uses an ephemeral
+loopback CA and server certificate. It validates an HTTPS response, an
+untrusted issuer, an invalid hostname, cancellation, timeout and teardown
+in both LeanCLR backends. The certificate trust change is confined to the
+test process. The Linux CI fixture compares with the matching Debian Mono
+runtime and BTLS library. The local Windows fixture uses the Windows Mono
+BCL with a native BTLS build from upstream Mono source.
 
 ## Incremental mark and sweep (M4)
 
