@@ -278,14 +278,14 @@ static void integer_cases()
     std::puts("Formal managed integer return tests passed: 7");
 }
 
-static RtResult<int64_t> legacy_wide_target(vm::RtObject*, int64_t value) noexcept
+static RtResult<int64_t> legacy_wide_target(void*, int64_t value) noexcept
 {
     if (value == 13)
         return RtErr::OutOfMemory;
     return value;
 }
 
-static RtErr status_out_wide_target(vm::RtObject*, int64_t value, int64_t* output) noexcept
+static RtErr status_out_wide_target(void*, int64_t value, int64_t* output) noexcept
 {
     if (value == 13)
         return RtErr::OutOfMemory;

@@ -75,3 +75,8 @@ Native 剩余失败为 `TC_System_Console::TreatControlCAsInput_ToggleWithoutThr
 在 Mono minimal 中，委托和完成回调在当前线程执行。返回的
 `IAsyncResult.CompletedSynchronously` 为 true，`AsyncWaitHandle` 已经置位。
 `EndInvoke` 只消费一次结果，回写 `ref/out` 参数并在调用失败时重抛目标异常。
+
+### LeanAOT 间接调用 ABI
+
+单线程分支的 LeanAOT 模块使用类型化的间接调用入口。升级运行时后，
+请用同版本 LeanAOT 重新生成并构建所有 AOT 模块。运行时会拒绝旧协议的模块。

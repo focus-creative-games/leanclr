@@ -341,6 +341,28 @@ namespace leanclr
 {
 namespace codegen
 {
+// Dispatch uses canonical managed argument types. Convert arguments in a
+// typed thunk, never by calling through an incompatible function pointer.
+template <auto F, typename Canonical, typename Exact = decltype(F)>
+struct DispatchEntry;
+
+template <auto F, typename R, typename... A, typename... B>
+struct DispatchEntry<F, R (*)(A...) noexcept, R (*)(B...) noexcept>
+{
+    static R invoke(A... args) noexcept
+    {
+        return F((B)args...);
+    }
+
+    static constexpr auto pointer() noexcept
+    {
+        if constexpr (std::is_same_v<R (*)(A...) noexcept, decltype(F)>)
+            return F;
+        else
+            return &invoke;
+    }
+};
+
 struct AotRootRange
 {
     const void* address;

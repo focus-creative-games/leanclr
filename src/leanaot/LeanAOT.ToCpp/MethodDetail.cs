@@ -259,6 +259,12 @@ namespace LeanAOT.ToCpp
             return $"typedef {CreateRelaxMethodFunctionTypeDefine(cppTypedefName)}";
         }
 
+        public string DispatchEntry(bool virtualCall)
+        {
+            string target = virtualCall && ShouldGenerateVirtualMethod ? VirtualMethodUniqueName : UniqueName;
+            return $"leanclr::codegen::DispatchEntry<&{target}, {CreateRelaxMethodFunctionPointerTypeForCast()}>::pointer()";
+        }
+
         public string CreateRelaxMethodFunctionPointerTypeForCast(bool? genericContext = null, bool? lightweight = null, bool? packedInt32 = null, bool? statusOut = null, bool skipThis = false)
         {
             return CreateMethodFunctionPointerType(TypeNameRelaxLevel.AbiRelaxed, genericContext, lightweight, packedInt32, statusOut, skipThis);
@@ -266,7 +272,7 @@ namespace LeanAOT.ToCpp
 
         public string CreateInvokerTargetType()
         {
-            return CreateMethodFunctionPointerType(TypeNameRelaxLevel.Exactly, null, null, null, null, false);
+            return CreateRelaxMethodFunctionPointerTypeForCast();
         }
 
         private string CreateMethodFunctionPointerType(TypeNameRelaxLevel parameterTypes, bool? genericContext, bool? lightweight, bool? packedInt32,
@@ -283,7 +289,10 @@ namespace LeanAOT.ToCpp
                     first = false;
                 else
                     sb.Append(", ");
-                sb.Append(MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(param.Type, parameterTypes));
+                // Boxed interface receivers and unboxed value type receivers
+                // share the same erased pointer signature at indirect sites.
+                string abi = MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(param.Type, parameterTypes);
+                sb.Append(abi.EndsWith("*", StringComparison.Ordinal) ? "void*" : abi);
             }
             if (genericContext ?? IsGeneric) { sb.Append((first ? "" : ", ") + "const leanclr::metadata::RtMethodInfo*"); first = false; }
             if (output) sb.Append((first ? "" : ", ") + MethodGenerationUtil.GetAbiRelaxedTypeName(_retType) + "*");

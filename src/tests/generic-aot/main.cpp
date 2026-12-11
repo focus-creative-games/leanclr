@@ -25,28 +25,28 @@ extern metadata::RtAotModulesData g_aot_modules_data;
 static std::string dlls;
 static bool injected_error;
 
-static RtResult<vm::RtObject*> legacy_reference(vm::RtObject*) noexcept
+static RtResult<vm::RtObject*> legacy_reference(void*) noexcept
 {
     if (injected_error)
         return RtErr::OutOfMemory;
     return static_cast<vm::RtObject*>(nullptr);
 }
 
-static codegen::AotPointerResult<vm::RtObject*> scalar_reference(vm::RtObject*) noexcept
+static codegen::AotPointerResult<vm::RtObject*> scalar_reference(void*) noexcept
 {
     if (injected_error)
         return RtErr::OutOfMemory;
     return static_cast<vm::RtObject*>(nullptr);
 }
 
-static RtResultVoid legacy_void(vm::RtObject*) noexcept
+static RtResultVoid legacy_void(void*) noexcept
 {
     if (injected_error)
         return RtErr::OutOfMemory;
     return core::Unit{};
 }
 
-static codegen::AotVoidResult scalar_void(vm::RtObject*) noexcept
+static codegen::AotVoidResult scalar_void(void*) noexcept
 {
     if (injected_error)
         return RtErr::OutOfMemory;
@@ -102,7 +102,7 @@ static int32_t invoke_int(const metadata::RtMethodInfo* method, const void** arg
 }
 
 template <typename T>
-static RtResult<T> legacy_integer(vm::RtObject*, T value) noexcept
+static RtResult<T> legacy_integer(void*, T value) noexcept
 {
     if (injected_error)
         return RtErr::OutOfMemory;
@@ -110,12 +110,12 @@ static RtResult<T> legacy_integer(vm::RtObject*, T value) noexcept
 }
 
 template <typename T>
-static codegen::AotInt32Result<T> packed_integer(vm::RtObject* object, T value) noexcept
+static codegen::AotInt32Result<T> packed_integer(void* object, T value) noexcept
 {
     return legacy_integer(object, value);
 }
 
-static RtResult<int32_t> legacy_generic_integer(vm::RtObject*, const metadata::RtMethodInfo* context) noexcept
+static RtResult<int32_t> legacy_generic_integer(void*, const metadata::RtMethodInfo* context) noexcept
 {
     check(context && context->generic_method && context->generic_method->generic_context.class_inst, "generic mixed ABI context missing");
     if (injected_error)
@@ -123,7 +123,7 @@ static RtResult<int32_t> legacy_generic_integer(vm::RtObject*, const metadata::R
     return INT32_MIN;
 }
 
-static codegen::AotInt32Result<int32_t> packed_generic_integer(vm::RtObject* object, const metadata::RtMethodInfo* context) noexcept
+static codegen::AotInt32Result<int32_t> packed_generic_integer(void* object, const metadata::RtMethodInfo* context) noexcept
 {
     return legacy_generic_integer(object, context);
 }
