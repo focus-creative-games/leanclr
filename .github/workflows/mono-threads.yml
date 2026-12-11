@@ -28,7 +28,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           mkdir -p out/reference
-          docker run -d --name reference -v "$PWD:$PWD" -w "$PWD" debian:trixie-slim sleep infinity
+          docker run -d --network host --name reference -v "$PWD:$PWD" -w "$PWD" debian:trixie-slim sleep infinity
           docker exec reference sh -ec '
             apt-get update -qq
             apt-get install -y mono-runtime libmono-system-core4.0-cil libmono-system-security4.0-cil libmono-system-net-http4.0-cil
@@ -36,17 +36,24 @@ jobs:
             mkdir -p out/reference
             cp -L /usr/lib/mono/4.5/*.dll out/reference/
           '
-          sha256sum out/reference/{mscorlib,System}.dll
+          sudo apt-get install -y libffi-dev
+          docker cp reference:/usr/lib/libmono-btls-shared.so out/reference/
+          sha256sum out/reference/{mscorlib.dll,System.dll,libmono-btls-shared.so}
           printf '#!/bin/sh\nexec docker exec reference mono "$@"\n' > "$RUNNER_TEMP/mono-reference"
           chmod +x "$RUNNER_TEMP/mono-reference"
           echo "LEANCLR_MONO_BCL=$PWD/out/reference" >> "$GITHUB_ENV"
           echo "LEANCLR_MONO_REFERENCE=$RUNNER_TEMP/mono-reference" >> "$GITHUB_ENV"
-      - run: python scripts/test/aot-hotspots.py ${{ matrix.args }}
+      - run: python scripts/test/aot-hotspots.py ${{ matrix.args }} ${{ runner.os == 'Linux' && '--btls' || '' }}
         env:
           DOTNET_ROLL_FORWARD: LatestPatch
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
           TSAN_OPTIONS: halt_on_error=1
       - run: ctest --test-dir out/aot-hotspots/build -C Release --repeat until-fail:10 --output-on-failure
+      - if: runner.os == 'Linux'
+        run: python scripts/test/mono-tls-contracts.py --library out/reference/libmono-btls-shared.so
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          TSAN_OPTIONS: halt_on_error=1
       - run: python scripts/test/mono-soak.py --seconds 10
         env:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1

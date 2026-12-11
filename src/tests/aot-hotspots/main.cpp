@@ -467,6 +467,8 @@ int main(int argc, char** argv)
     invoke_finalizer_case("CryptoProbe");
     invoke_finalizer_case("HttpProbe");
     invoke_finalizer_case("HttpClientProbe");
+    if (std::getenv("LEANCLR_TEST_TLS_PORT"))
+        invoke_finalizer_case("TlsProbe");
     invoke_finalizer_case("EmitDifference");
 #endif
     auto* walker = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), "WalkInterpreted");

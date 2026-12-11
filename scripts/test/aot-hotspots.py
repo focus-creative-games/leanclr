@@ -16,6 +16,7 @@ def main():
     ap.add_argument('--gc-debug', action='store_true')
     ap.add_argument('--sanitizers', choices=['address,undefined', 'thread'])
     ap.add_argument('--roslyn', action='store_true')
+    ap.add_argument('--btls', action='store_true')
     opts = ap.parse_args()
     os.environ['MSBuildEnableWorkloadResolver'] = 'false'
     out = ROOT / ('out/aot-hotspots-debug' if opts.gc_debug else 'out/aot-hotspots')
@@ -37,7 +38,7 @@ def main():
         version, path = sdk.split(' [', 1)
         compiler = ['dotnet', Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll', '/langversion:5']
     run([*compiler, '/nologo', '/noconfig', '/optimize+', '/nostdlib+', '/target:exe', '/out:' + str(stage / 'HotspotFixtures.dll'),
-         '/r:' + str(bcl / 'mscorlib.dll'), '/r:' + str(bcl / 'System.dll'), '/r:' + str(bcl / 'System.Net.Http.dll'), SOURCE / 'Fixtures.cs'], 'csc')
+         '/r:' + str(bcl / 'mscorlib.dll'), '/r:' + str(bcl / 'System.dll'), '/r:' + str(bcl / 'System.Net.Http.dll'), '/r:' + str(bcl / 'Mono.Security.dll'), SOURCE / 'Fixtures.cs'], 'csc')
     shutil.copy2(bcl / 'mscorlib.dll', stage)
     for assembly in ['System','Mono.Security','System.Configuration','System.Xml','System.Security','System.Numerics','System.Core','System.Net.Http']:
         shutil.copy2(bcl / (assembly + '.dll'), stage)
@@ -66,7 +67,8 @@ def main():
             platform.append('-DLEANCLR_SANITIZERS=' + opts.sanitizers)
         run(['cmake', '-S', SOURCE, '-B', build, *platform, '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release',
              '-DHOTSPOT_AOT_CPP=' + str(generated), '-DHOTSPOT_DLLS=' + str(stage),
-             '-DLEANCLR_GC_DEBUG=' + ('ON' if opts.gc_debug else 'OFF')], name + '-configure')
+             '-DLEANCLR_GC_DEBUG=' + ('ON' if opts.gc_debug else 'OFF'),
+             '-DLEANCLR_ENABLE_MONO_BTLS=' + ('ON' if opts.btls else 'OFF')], name + '-configure')
         run(['cmake', '--build', build, '--config', 'Release', '--parallel', '4'], name + '-build')
         run(['ctest', '--test-dir', build, '-C', 'Release', '--output-on-failure'], name + '-test')
     print('Hotspot boundary tests passed', flush=True)

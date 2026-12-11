@@ -191,6 +191,65 @@ public static class HotspotFixtures
             if(!serving.Wait(5000))throw new Exception("HTTP server timeout");
         }
     }
+    public static void TlsProbe()
+    {
+        TlsProbeImpl(Environment.GetEnvironmentVariable("LEANCLR_TEST_TLS_PORT"),
+            Environment.GetEnvironmentVariable("LEANCLR_TEST_TLS_CERT"));
+    }
+
+    static void TlsProbeImpl(string portText, string certPath)
+    {
+        int port = int.Parse(portText, System.Globalization.CultureInfo.InvariantCulture);
+        var old = Mono.Security.Interface.MonoTlsSettings.DefaultSettings;
+        var settings = old.Clone();
+        var trust = new System.Security.Cryptography.X509Certificates.X509CertificateCollection();
+        trust.Add(new System.Security.Cryptography.X509Certificates.X509Certificate2(
+            System.IO.File.ReadAllBytes(certPath)));
+        settings.TrustAnchors = trust;
+        Mono.Security.Interface.MonoTlsSettings.DefaultSettings = settings;
+        try
+        {
+            using (var handler = new System.Net.Http.HttpClientHandler { UseProxy = false })
+            using (var client = new System.Net.Http.HttpClient(handler))
+            {
+                client.Timeout = TimeSpan.FromSeconds(5);
+                var url = "https://localhost:" + port + "/";
+                if (client.GetStringAsync(url).GetAwaiter().GetResult() != "secure")
+                    throw new Exception("HTTPS response");
+                using (var cancel = new System.Threading.CancellationTokenSource())
+                {
+                    cancel.CancelAfter(100);
+                    try
+                    {
+                        using (client.GetAsync(url + "stall", cancel.Token).GetAwaiter().GetResult()) { }
+                        throw new Exception("HTTPS request ignored cancellation");
+                    }
+                    catch (OperationCanceledException) { }
+                }
+            }
+
+            using (var tcp = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork))
+            {
+                tcp.Connect(System.Net.IPAddress.Loopback, port);
+                tcp.ReceiveTimeout = 5000;
+                tcp.SendTimeout = 5000;
+                using (var ssl = new System.Net.Security.SslStream(tcp.GetStream()))
+                {
+                    try
+                    {
+                        ssl.AuthenticateAsClient("invalid.test");
+                        throw new Exception("HTTPS accepted a mismatched hostname");
+                    }
+                    catch (System.Security.Authentication.AuthenticationException) { }
+                }
+            }
+        }
+        finally
+        {
+            Mono.Security.Interface.MonoTlsSettings.DefaultSettings = old;
+        }
+    }
+
     public static void CryptoProbe()
     {
         if (Enum.GetName(typeof(Code),Code.High)!="High" || Enum.GetName(typeof(WideCode),WideCode.High)!="High")
@@ -792,6 +851,12 @@ public static class HotspotFixtures
     }
 
     public static int Main(string[] args) {
+        if (args.Length == 3 && args[0] == "tls")
+        {
+            TlsProbeImpl(args[1], args[2]);
+            Console.WriteLine("Mono TLS contracts passed");
+            return 0;
+        }
         if(args.Length==1 && args[0]=="services"){
             Services(); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe(); HttpClientProbe();
             if(EmitConstant()!=42)throw new Exception("Mono Reflection.Emit");
