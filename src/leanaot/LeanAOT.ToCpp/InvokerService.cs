@@ -33,16 +33,12 @@ namespace LeanAOT.ToCpp
             return _virtualMethodInvokerInfos.Values.ToList();
         }
 
-        private string GetInvokerName(IMethod method)
-        {
-            MethodDetail methodDetail = _metadataService.GetMethodDetail(method);
-            string hash = HashUtil.CreateMd5Hash(MethodGenerationUtil.CreateRelaxedMethodFunctionTypeDeclaring(methodDetail) + (methodDetail.UsesStatusOut ? "|status-out" : ""));
-            return $"leanclr_generated_invoke_method_{hash}";
-        }
-
         public MethodInvokerInfo GetInvoker(IMethod method)
         {
-            string invokerName = GetInvokerName(method);
+            var body = GlobalServices.Inst.ReferenceSharing?.Canonicalize(method) ?? method;
+            var bodyDetail = _metadataService.GetMethodDetail(body);
+            string hash = HashUtil.CreateMd5Hash(bodyDetail.CreateInvokerTargetType());
+            string invokerName = $"leanclr_generated_invoke_method_{hash}";
             if (_methodInvokerInfos.TryGetValue(invokerName, out var info))
             {
                 return info;
@@ -50,7 +46,7 @@ namespace LeanAOT.ToCpp
             var newInfo = new MethodInvokerInfo
             {
                 name = invokerName,
-                method = method,
+                method = body,
             };
             _methodInvokerInfos[invokerName] = newInfo;
             return newInfo;

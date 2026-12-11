@@ -261,6 +261,17 @@ namespace LeanAOT.ToCpp
 
         public string CreateRelaxMethodFunctionPointerTypeForCast(bool? genericContext = null, bool? lightweight = null, bool? packedInt32 = null, bool? statusOut = null, bool skipThis = false)
         {
+            return CreateMethodFunctionPointerType(TypeNameRelaxLevel.AbiRelaxed, genericContext, lightweight, packedInt32, statusOut, skipThis);
+        }
+
+        public string CreateInvokerTargetType()
+        {
+            return CreateMethodFunctionPointerType(TypeNameRelaxLevel.Exactly, null, null, null, null, false);
+        }
+
+        private string CreateMethodFunctionPointerType(TypeNameRelaxLevel parameterTypes, bool? genericContext, bool? lightweight, bool? packedInt32,
+            bool? statusOut, bool skipThis)
+        {
             var sb = new StringBuilder();
             bool output = ReturnProtocol.UsesStatusOut(_retType, statusOut ?? (!lightweight.HasValue && GlobalServices.Inst.Config.StatusOutAotReturns));
             sb.Append(output ? "leanclr::RtErr" : MethodGenerationUtil.GetResultTypeName(_retType, lightweight, packedInt32));
@@ -272,7 +283,7 @@ namespace LeanAOT.ToCpp
                     first = false;
                 else
                     sb.Append(", ");
-                sb.Append(MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(param.Type, TypeNameRelaxLevel.AbiRelaxed));
+                sb.Append(MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(param.Type, parameterTypes));
             }
             if (genericContext ?? IsGeneric) { sb.Append((first ? "" : ", ") + "const leanclr::metadata::RtMethodInfo*"); first = false; }
             if (output) sb.Append((first ? "" : ", ") + MethodGenerationUtil.GetAbiRelaxedTypeName(_retType) + "*");

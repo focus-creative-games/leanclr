@@ -48,8 +48,8 @@ namespace LeanAOT.ToCpp
             IMethod method = info.method;
             _forwardDeclaration.AddMethodForwardDeclaration(method);
             MethodDetail methodDetail = GlobalServices.Inst.MetadataService.GetMethodDetail(method);
-            // Canonical body declarations erase reference parameters. Stack
-            // offsets still name the actual signature's exact pointer types.
+            // Decode arguments and form the function pointer using the
+            // same types as the emitted body, including a shared generic body.
             foreach (var parameter in methodDetail.ParamsIncludeThis)
                 _forwardDeclaration.AddTypeForwardDefine(parameter.Type);
 
@@ -58,7 +58,7 @@ namespace LeanAOT.ToCpp
             _invokerImplWriter.AddLine($"{ConstStrings.RtResultVoidTypeName} {info.name}({ConstStrings.ManagedMethodPointerTypeName} method_ptr, {ConstStrings.MethodInfoPtrTypeName} method, const {ConstStrings.StackObjectTypeName}* args, {ConstStrings.StackObjectTypeName}* ret){ConstStrings.CppFunctionNoexcept}");
             _invokerImplWriter.AddLine("{");
             _invokerImplWriter.IncreaseIndent();
-            var castFnPtrType = methodDetail.CreateRelaxMethodFunctionPointerTypeForCast();
+            var castFnPtrType = methodDetail.CreateInvokerTargetType();
             if (methodDetail.ParamCountIncludeThis > 0)
             {
                 _invokerImplWriter.AddLine("constexpr size_t ARG0_OFFSET = 0;");
@@ -68,7 +68,7 @@ namespace LeanAOT.ToCpp
                     _invokerImplWriter.AddLine($"constexpr size_t ARG{paramIndex + 1}_OFFSET = ARG{paramIndex}_OFFSET + {VmFunctionNames.GetStackObjectSizeForType}<{MethodGenerationUtil.GetExactTypeName(param.Type)}>();");
                 }
             }
-            string args = string.Join(", ", methodDetail.ParamsIncludeThis.Select((param, index) => $"*({MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(param.Type, TypeNameRelaxLevel.AbiRelaxed)}*)(args + ARG{index}_OFFSET)"));
+            string args = string.Join(", ", methodDetail.ParamsIncludeThis.Select((param, index) => $"*({MethodGenerationUtil.GetExactTypeName(param.Type)}*)(args + ARG{index}_OFFSET)"));
             args = methodDetail.WithMethodContext(args, "method");
             if (methodDetail.IsVoidReturn)
             {
