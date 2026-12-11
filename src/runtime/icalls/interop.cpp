@@ -7,6 +7,8 @@
 #include "vm/assembly.h"
 #include "vm/field.h"
 #include "vm/rt_array.h"
+#include "vm/runtime.h"
+#include "vm/method.h"
 #include "metadata/module_def.h"
 #include "host/services.h"
 #include "bcl/mono/platform/kernel32.h"
@@ -1126,6 +1128,33 @@ static RtResultVoid process_data_invoker(metadata::RtManagedMethodPointer, const
 }
 
 #if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
+// The Win32 filesystem wrapper carries an absolute timestamp. Construct
+// a UTC DateTimeOffset so reading it does not require loading local zone data.
+static RtResultVoid file_time_to_offset_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* args,
+                                                interp::RtStackObject* ret) noexcept
+{
+    const auto* source = interp::EvalStackOp::get_param<const FILETIME*>(args, 0);
+    if (!source)
+        RET_ERR(RtErr::NullReference);
+    interp::RtStackObject utc_arg{};
+    utc_arg.u64 = (uint64_t(source->dwHighDateTime) << 32) | source->dwLowDateTime;
+
+    auto* corlib = metadata::RtModuleDef::get_corlib_module();
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, date_time, corlib->get_class_by_name("System.DateTime", false, true));
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, date_offset, vm::Class::get_class_from_typesig(method->return_type));
+    RET_ERR_ON_FAIL(vm::Class::initialize_methods(date_time));
+    RET_ERR_ON_FAIL(vm::Class::initialize_methods(date_offset));
+    auto* from_file_time = vm::Class::get_method_for_name(date_time, "FromFileTimeUtc", 1, false);
+    const metadata::RtTypeSig* types[] = {date_time->by_val};
+    auto* ctor = vm::Method::find_matched_method_in_class_by_name_and_signature(date_offset, ".ctor", types, 1);
+    if (!from_file_time || !ctor)
+        RET_ERR(RtErr::NotSupported);
+    interp::RtStackObject ctor_args[2]{};
+    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_with_run_cctor(from_file_time, &utc_arg, &ctor_args[1]));
+    ctor_args[0].ptr = ret;
+    return vm::Runtime::invoke_stackobject_arguments_without_run_cctor(ctor, ctor_args, nullptr);
+}
+
 static RtResultVoid get_network_params_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
                                                interp::RtStackObject* ret) noexcept
 {
@@ -1148,6 +1177,7 @@ static RtResultVoid get_network_params_invoker(metadata::RtManagedMethodPointer,
 
 static vm::InternalCallEntry s_interop_internal_call_entries[] = {
 #if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
+    {"Interop/Kernel32/FILE_TIME::ToDateTimeOffset()", nullptr, file_time_to_offset_invoker},
     {"System.Net.NetworkInformation.Win32NetworkInterface::GetNetworkParams(System.IntPtr,System.Int32&)", nullptr, get_network_params_invoker},
 #endif
     {"System.Diagnostics.Process::GetProcessData(System.Int32,System.Int32,System.Int32&)", nullptr, process_data_invoker},

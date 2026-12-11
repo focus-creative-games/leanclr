@@ -314,6 +314,20 @@ public static class HotspotFixtures
                 if (observer.Length != 6 || observer.ReadByte() != 42)
                     throw new Exception("FileStream flush visibility");
         }
+        var replacement = System.IO.Path.Combine(dir, "replacement.txt");
+        var backup = System.IO.Path.Combine(dir, "backup.txt");
+        System.IO.File.WriteAllText(path, "previous");
+        System.IO.File.WriteAllText(replacement, "next");
+        System.IO.File.Replace(replacement, path, backup);
+        if (System.IO.File.Exists(replacement) || System.IO.File.ReadAllText(path) != "next" ||
+            System.IO.File.ReadAllText(backup) != "previous")
+            throw new Exception("File.Replace contents or backup");
+
+        var modified = new DateTime(2024, 6, 1, 12, 30, 0, DateTimeKind.Utc);
+        System.IO.File.SetLastWriteTimeUtc(path, modified);
+        if (System.IO.File.GetLastWriteTimeUtc(path) != modified)
+            throw new Exception("File last write time");
+        System.IO.File.Delete(backup);
         System.IO.File.Delete(path);
         System.IO.File.Delete(path);
         System.IO.Directory.Delete(dir);
