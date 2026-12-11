@@ -10,7 +10,11 @@ ROOT = Path(__file__).resolve().parents[2]
 output = ROOT / 'out/net10-linear-baseline'
 for directory in ['src/runtime', 'src/tests/net10-contracts']:
     shutil.copytree(ROOT / directory, output / directory, dirs_exist_ok=True)
-for name in ['src/tests/aot-returns/test_assert.h', 'src/benchmarks/aot-baseline/nodefs.js']:
+for name in [
+    'src/tests/aot-returns/test_assert.h',
+    'src/tests/runtime-regressions/container-allocation.cpp',
+    'src/benchmarks/aot-baseline/nodefs.js',
+]:
     target = output / name
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / name, target)
