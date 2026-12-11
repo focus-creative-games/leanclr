@@ -403,6 +403,75 @@ static RtResultVoid protocol_supported(metadata::RtManagedMethodPointer, const m
     RET_VOID_OK();
 }
 
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+static bool map_integer_option(int& level, int& option)
+{
+    if (level == 65535)
+    {
+        level = SOL_SOCKET;
+        switch (option)
+        {
+        case 4:
+            option = SO_REUSEADDR;
+            return true;
+        case 8:
+            option = SO_KEEPALIVE;
+            return true;
+        case 32:
+            option = SO_BROADCAST;
+            return true;
+        case 4097:
+            option = SO_SNDBUF;
+            return true;
+        case 4098:
+            option = SO_RCVBUF;
+            return true;
+        case 4099:
+            option = SO_SNDLOWAT;
+            return true;
+        case 4100:
+            option = SO_RCVLOWAT;
+            return true;
+        case 4101:
+            option = SO_SNDTIMEO;
+            return true;
+        case 4102:
+            option = SO_RCVTIMEO;
+            return true;
+        case 4103:
+            option = SO_ERROR;
+            return true;
+        default:
+            return false;
+        }
+    }
+    if (level == 6 && option == 1)
+    {
+        level = IPPROTO_TCP;
+        option = TCP_NODELAY;
+        return true;
+    }
+    if (level == 41 && option == 27)
+    {
+        level = IPPROTO_IPV6;
+        option = IPV6_V6ONLY;
+        return true;
+    }
+    if (level == 0 && option == 14)
+    {
+        level = IPPROTO_IP;
+#if defined(IP_MTU_DISCOVER)
+        option = IP_MTU_DISCOVER;
+        return true;
+#elif defined(IP_DONTFRAGMENT)
+        option = IP_DONTFRAGMENT;
+        return true;
+#endif
+    }
+    return false;
+}
+#endif
+
 static RtResultVoid set_option(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack*) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
@@ -411,67 +480,13 @@ static RtResultVoid set_option(metadata::RtManagedMethodPointer, const metadata:
     if (args[3].obj || args[4].obj)
         RET_VOID_OK();
     int level = args[1].i32, option = args[2].i32, value = args[5].i32;
-    const auto s = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
-    if (level == 65535)
-    {
-        level = SOL_SOCKET;
-        switch (option)
-        {
-        case 4:
-            option = SO_REUSEADDR;
-            break;
-        case 8:
-            option = SO_KEEPALIVE;
-            break;
-        case 32:
-            option = SO_BROADCAST;
-            break;
-        case 4097:
-            option = SO_SNDBUF;
-            break;
-        case 4098:
-            option = SO_RCVBUF;
-            break;
-        case 4099:
-            option = SO_SNDLOWAT;
-            break;
-        case 4100:
-            option = SO_RCVLOWAT;
-            break;
-        case 4101:
-            option = SO_SNDTIMEO;
-            break;
-        case 4102:
-            option = SO_RCVTIMEO;
-            break;
-        default:
-            RET_VOID_OK();
-        }
-    }
-    else if (level == 6 && option == 1)
-    {
-        level = IPPROTO_TCP;
-        option = TCP_NODELAY;
-    }
-    else if (level == 41 && option == 27)
-    {
-        level = IPPROTO_IPV6;
-        option = IPV6_V6ONLY;
-    }
-    else if (level == 0 && option == 14)
-    {
-        level = IPPROTO_IP;
+    if (!map_integer_option(level, option) || (level == SOL_SOCKET && option == SO_ERROR))
+        RET_VOID_OK();
 #if defined(IP_MTU_DISCOVER)
-        option = IP_MTU_DISCOVER;
+    if (level == IPPROTO_IP && option == IP_MTU_DISCOVER)
         value = value ? IP_PMTUDISC_DO : IP_PMTUDISC_DONT;
-#elif defined(IP_DONTFRAGMENT)
-        option = IP_DONTFRAGMENT;
-#else
-        RET_VOID_OK();
 #endif
-    }
-    else
-        RET_VOID_OK();
+    const auto s = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
     const char* data = reinterpret_cast<const char*>(&value);
     Length len = sizeof(value);
 #if LEANCLR_PLATFORM_POSIX
@@ -755,17 +770,39 @@ static RtResultVoid get_option(metadata::RtManagedMethodPointer, const metadata:
     auto* err = EvalStackOp::get_param<int32_t*>(args, 4);
     *val = nullptr;
     *err = 10042;
-    if (args[1].i32 != 65535 || args[2].i32 != 4103)
+    int level = args[1].i32, option = args[2].i32;
+    if (!map_integer_option(level, option))
         RET_VOID_OK();
     int value = 0;
     Length length = sizeof(value);
+    char* data = reinterpret_cast<char*>(&value);
+#if LEANCLR_PLATFORM_POSIX
+    timeval tv{};
+    const bool is_timeout = level == SOL_SOCKET && (option == SO_RCVTIMEO || option == SO_SNDTIMEO);
+    if (is_timeout)
+    {
+        data = reinterpret_cast<char*>(&tv);
+        length = sizeof(tv);
+    }
+#endif
     const auto s = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
-    *err = getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&value), &length) == 0 ? 0 : error();
+    *err = getsockopt(s, level, option, data, &length) == 0 ? 0 : error();
     if (!*err)
     {
 #if LEANCLR_PLATFORM_POSIX
-        if (value)
+        if (is_timeout)
+        {
+            const int64_t msec = tv.tv_sec > INT32_MAX / 1000 ? INT32_MAX : static_cast<int64_t>(tv.tv_sec) * 1000 + (tv.tv_usec + 999) / 1000;
+            value = static_cast<int>(msec > INT32_MAX ? INT32_MAX : msec);
+        }
+        else if (level == SOL_SOCKET && option == SO_ERROR && value)
+        {
             value = socket_error(value);
+        }
+#endif
+#if defined(IP_MTU_DISCOVER)
+        if (level == IPPROTO_IP && option == IP_MTU_DISCOVER)
+            value = value == IP_PMTUDISC_DO || value == IP_PMTUDISC_PROBE;
 #endif
         UNWRAP_OR_RET_ERR_ON_FAIL(*val, LEANCLR_BOX_OBJECT_INTERNAL(vm::Class::get_corlib_types().cls_int32, &value, "SocketOption"));
     }

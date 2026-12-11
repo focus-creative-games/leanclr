@@ -222,12 +222,25 @@ public static class HotspotFixtures
     }
     public static void SocketProbe()
     {
-        var ep = new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0);
-        using (var listener = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+        SocketProbeImpl(System.Net.IPAddress.Loopback);
+        if (System.Net.Sockets.Socket.OSSupportsIPv6)
+            SocketProbeImpl(System.Net.IPAddress.IPv6Loopback);
+    }
+
+    static void SocketProbeImpl(System.Net.IPAddress address)
+    {
+        var ep = new System.Net.IPEndPoint(address, 0);
+        using (var listener = new System.Net.Sockets.Socket(address.AddressFamily,
             System.Net.Sockets.SocketType.Stream,System.Net.Sockets.ProtocolType.Tcp))
-        using (var client = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+        using (var client = new System.Net.Sockets.Socket(address.AddressFamily,
             System.Net.Sockets.SocketType.Stream,System.Net.Sockets.ProtocolType.Tcp))
         {
+            client.NoDelay = true;
+            client.ReceiveTimeout = 2000;
+            client.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Socket, System.Net.Sockets.SocketOptionName.KeepAlive, true);
+            if (!client.NoDelay || client.ReceiveTimeout < 2000 ||
+                (int)client.GetSocketOption(System.Net.Sockets.SocketOptionLevel.Socket, System.Net.Sockets.SocketOptionName.KeepAlive) == 0)
+                throw new Exception("TCP socket option round trip");
             listener.Bind(ep);
             listener.Listen(1);
             var connecting=listener.BeginAccept(null,null);
