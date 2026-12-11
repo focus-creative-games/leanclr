@@ -125,9 +125,23 @@ public static class HotspotFixtures
     {
         Func<int, int> fail = Fail;
         var result = fail.BeginInvoke(7, null, null);
-        try { fail.EndInvoke(result); }
+        try
+        {
+            try { fail.EndInvoke(result); }
+            finally { Check(LeaveNestedAsyncCatch() == 7); }
+        }
         catch (ArgumentException) { return true; }
         return false;
+    }
+
+    static int LeaveNestedAsyncCatch()
+    {
+        try
+        {
+            try { throw new InvalidOperationException(); }
+            catch (InvalidOperationException) { return 7; }
+        }
+        finally { GC.KeepAlive("cleanup"); }
     }
 
     public static int Delegates()

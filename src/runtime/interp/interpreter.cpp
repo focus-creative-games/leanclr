@@ -163,17 +163,6 @@ void push_throw_flow(vm::RtException* ex, InterpFrame* frame, const void* ip)
     s_exception_flows.push_back(flow);
 }
 
-void pop_throw_flow(vm::RtException* ex, InterpFrame* frame)
-{
-    assert(!s_exception_flows.empty());
-    ExceptionFlow& flow = s_exception_flows.back();
-    assert(flow.throw_flow);
-    auto& data = flow.throw_data;
-    assert(data.ex == ex);
-    assert(data.frame == frame);
-    s_exception_flows.pop_back();
-}
-
 void pop_leave_flow(InterpFrame* frame)
 {
     assert(!s_exception_flows.empty());
@@ -256,27 +245,12 @@ void setup_filter_checker(const RtInterpExceptionClause* clause)
     data.cur_clause = clause;
 }
 
-void setup_filter_handler(const RtInterpMethodInfo* imi, InterpFrame* frame, const void* handler_start_ip)
+const RtInterpExceptionClause* get_pending_filter_clause(InterpFrame* frame)
 {
-    assert(!s_exception_flows.empty());
-    ExceptionFlow& flow = s_exception_flows.back();
-    assert(flow.throw_flow);
-    auto& data = flow.throw_data;
-    assert(!data.handled);
-    assert(data.cur_clause);
-    assert(imi->codes + data.cur_clause->handler_begin_offset == handler_start_ip);
-
-    ExceptionFlow new_flow = {};
-    new_flow.throw_flow = true;
-    auto& new_data = new_flow.throw_data;
-    new_data.ex = data.ex;
-    new_data.frame = data.frame;
-    new_data.ip = data.ip;
-    new_data.next_search_clause_idx = data.next_search_clause_idx;
-    new_data.cur_clause = nullptr;
-    new_data.handled = true;
-    pop_outscope_flows(imi, frame, handler_start_ip);
-    s_exception_flows.push_back(new_flow);
+    auto* flow = peek_top_exception_flow();
+    assert(flow->throw_flow && flow->throw_data.frame == frame && !flow->throw_data.handled);
+    assert(flow->throw_data.cur_clause && flow->throw_data.cur_clause->flags == metadata::RtILExceptionClauseType::Filter);
+    return flow->throw_data.cur_clause;
 }
 
 void setup_catch_handler(const RtInterpMethodInfo* imi, InterpFrame* frame, const RtInterpExceptionClause* clause, const void* handler_start_ip)
@@ -592,6 +566,7 @@ unwind_exception_handler:
         if (cur_flow->throw_flow)
         {
             auto& data = cur_flow->throw_data;
+            assert(data.frame == frame);
             vm::RtException* ex = data.ex;
             uint32_t throw_ip_offset = static_cast<uint32_t>(reinterpret_cast<const uint8_t*>(data.ip) - imi->codes);
             bool handled = false;
@@ -619,7 +594,7 @@ unwind_exception_handler:
                 }
                 case metadata::RtILExceptionClauseType::Filter:
                 {
-                    ip = imi->codes + clause->handler_begin_offset;
+                    ip = imi->codes + clause->filter_begin_offset;
                     setup_filter_checker(clause);
                     set_stack_value_at<vm::RtException*>(eval_stack_base, imi->total_arg_and_local_stack_object_size, ex);
                     handled = true;
@@ -649,7 +624,10 @@ unwind_exception_handler:
                     vm::Exception::set_current_exception(ex);
                     RET_ERR(RtErr::ManagedException);
                 }
-                push_throw_flow(ex, frame, frame->ip);
+                // An exception escaping a filter rejects the filter and
+                // resumes the search for the original exception.
+                if (!is_in_filter_check_flow(frame))
+                    push_throw_flow(ex, frame, frame->ip);
                 // unwind to previous frame to continue searching
                 continue;
             }
@@ -657,6 +635,7 @@ unwind_exception_handler:
         else
         {
             auto& data = cur_flow->leave_data;
+            assert(data.frame == frame);
             if (data.remain_finally_clause_count == 0)
             {
                 ip = reinterpret_cast<const uint8_t*>(data.target_ip);

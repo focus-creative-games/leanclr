@@ -64,7 +64,7 @@ struct RtInterpExceptionClause
 
     bool is_in_filter_block(uint32_t il_offset) const
     {
-        return flags == metadata::RtILExceptionClauseType::Filter && filter_begin_offset <= il_offset && il_offset < handler_end_offset;
+        return flags == metadata::RtILExceptionClauseType::Filter && filter_begin_offset <= il_offset && il_offset < handler_begin_offset;
     }
 };
 
