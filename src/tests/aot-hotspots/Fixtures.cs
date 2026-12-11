@@ -375,6 +375,12 @@ public static class HotspotFixtures
                     throw new Exception("HTTPS request ignored timeout");
                 }
                 catch (OperationCanceledException) { }
+                catch (System.Net.Http.HttpRequestException ex)
+                {
+                    // MonoWebRequestHandler wraps the legacy WebRequest timeout.
+                    var timeout = ex.InnerException as System.Net.WebException;
+                    if (timeout == null || timeout.Status != System.Net.WebExceptionStatus.Timeout) throw;
+                }
             }
             Console.WriteLine("TLS trusted certificate and hostname mismatch");
             CheckTlsAuthentication(port, "localhost", true);
