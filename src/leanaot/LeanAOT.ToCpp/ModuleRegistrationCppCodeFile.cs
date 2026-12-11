@@ -154,7 +154,7 @@ namespace LeanAOT.ToCpp
                     MethodInvokerInfo invoker = invokerService.GetInvoker(method);
                     _forwardDeclaration.AddInvokerForwardDeclaration(invoker);
                     MethodDetail md = GlobalServices.Inst.MetadataService.GetMethodDetail(method);
-                    _implWriter.AddLine($"{{ 0x{method.MDToken.ToInt32():X8}, ({ConstStrings.ManagedMethodPointerTypeName}){md.UniqueName}, ({ConstStrings.ManagedMethodPointerTypeName}){(md.ShouldGenerateVirtualMethod ? md.VirtualMethodUniqueName : md.UniqueName)}, ({ConstStrings.InvokeMethodPointerTypeName}){invoker.name} }},");
+                    _implWriter.AddLine($"{{ 0x{method.MDToken.ToInt32():X8}, ({ConstStrings.ManagedMethodPointerTypeName}){md.DispatchEntry(false)}, ({ConstStrings.ManagedMethodPointerTypeName}){md.DispatchEntry(true)}, ({ConstStrings.InvokeMethodPointerTypeName}){invoker.name} }},");
                 }
             }
             else
@@ -185,7 +185,8 @@ namespace LeanAOT.ToCpp
                 _implWriter.AddLine("nullptr,");
                 _implWriter.AddLine("0,");
             }
-            _implWriter.AddLine($"{ReturnProtocol.Flags},");
+            const int dispatchProtocol = 3 << 8;
+            _implWriter.AddLine($"{dispatchProtocol | ReturnProtocol.Flags},");
             _implWriter.DecreaseIndent();
             _implWriter.AddLine("};");
         }

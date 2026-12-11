@@ -387,6 +387,28 @@ inline Result invoke_runtime_api(Result (*function)(Native...), Managed... args)
 }
 
 #if LEANCLR_GC_MARK_SWEEP || LEANCLR_GC_ZERO_GC
+// Dispatch uses canonical managed argument types. Convert arguments in a
+// typed thunk, never by calling through an incompatible function pointer.
+template <auto F, typename Canonical, typename Exact = decltype(F)>
+struct DispatchEntry;
+
+template <auto F, typename R, typename... A, typename... B>
+struct DispatchEntry<F, R (*)(A...) noexcept, R (*)(B...) noexcept>
+{
+    static R invoke(A... args) noexcept
+    {
+        return F((B)args...);
+    }
+
+    static constexpr auto pointer() noexcept
+    {
+        if constexpr (std::is_same_v<R (*)(A...) noexcept, decltype(F)>)
+            return F;
+        else
+            return &invoke;
+    }
+};
+
 struct AotRootRange
 {
     const void* address;

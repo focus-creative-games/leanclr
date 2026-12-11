@@ -3,6 +3,7 @@
 #include "vm/rt_exception.h"
 #include "host/services.h"
 #include "alloc/general_allocation.h"
+#include "metadata/aot_module.h"
 #include "metadata/module_def.h"
 #include "vm/assembly.h"
 #include "vm/class.h"
@@ -248,6 +249,12 @@ int main(int argc, char** argv)
     require(alloc::GeneralAllocation::set_memory_callbacks(callbacks), "install failure injection before startup");
     require(host::Services::set_file_loader(load), "Set loader");
 #ifdef HOTSPOT_AOT
+    auto old = *g_aot_modules_data.modules[0];
+    old.return_protocol &= 7;
+    const metadata::RtAotModuleData* modules[] = {&old};
+    const metadata::RtAotModulesData legacy{modules, 1, nullptr, 0};
+    auto legacy_result = metadata::AotModule::register_aot_modules(&legacy);
+    require(legacy_result.is_err() && legacy_result.unwrap_err() == RtErr::BadImageFormat, "reject AOT modules with the legacy indirect call ABI");
     vm::Settings::set_aot_modules_data(&g_aot_modules_data);
 #endif
     require(vm::Runtime::initialize().is_ok(), "Initialize runtime");
