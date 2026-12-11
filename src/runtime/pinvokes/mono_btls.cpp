@@ -10,13 +10,16 @@
 #include <cstring>
 #include <ffi.h>
 #include "bcl/mono/managed_layouts.h"
+#include "gc/gc_roots.h"
 #include "metadata/metadata_name.h"
 #include "metadata/module_def.h"
 #include "vm/class.h"
 #include "vm/execution.h"
 #include "vm/method.h"
+#include "vm/object.h"
 #include "vm/rt_array.h"
 #include "vm/runtime.h"
+#include "vm/rt_exception.h"
 #include "vmutils/safehandle.h"
 #include "host/services.h"
 #include "utils/scope_guard.h"
@@ -277,6 +280,54 @@ static RtResultVoid invoke_btls(metadata::RtManagedMethodPointer, const metadata
     RET_VOID_OK();
 }
 
+static RtResultVoid add_trust_collection(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const RtStackObject* args,
+                                         RtStackObject*) noexcept
+{
+    if (!args[0].obj)
+        RET_ERR(RtErr::NullReference);
+
+    const auto* add_lookup = vm::Class::get_method_for_name(method->parent, "AddLookup", 1, false);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, collection_class,
+                                            method->parent->image->get_class_by_name("Mono.Btls.MonoBtlsX509LookupMonoCollection", false, true));
+    RET_ERR_ON_FAIL(vm::Class::initialize_all(collection_class));
+    const auto* constructor = vm::Class::get_method_for_name(collection_class, ".ctor", 2, false);
+    const auto* dispose = vm::Class::get_method_for_name(collection_class, "Dispose", 0, true);
+    if (!args[1].obj)
+        RET_ERR(RtErr::ArgumentNull);
+    if (!add_lookup || !constructor || !dispose)
+        RET_ERR(RtErr::NotSupported);
+
+    // AddLookup records the result in the store's owning dictionary. The
+    // stock AddCollection leaves the lookup and its GCHandle callback cycle
+    // outside this dictionary, so disposing the store cannot release them.
+    constexpr int32_t managed_lookup = 3;
+    RtStackObject lookup_args[2]{}, lookup{};
+    lookup_args[0] = args[0];
+    lookup_args[1].i32 = managed_lookup;
+    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(add_lookup, lookup_args, &lookup));
+    if (!lookup.obj)
+        RET_ERR(RtErr::InvalidOperation);
+    const auto* add_mono = vm::Class::get_method_for_name(lookup.obj->klass, "AddMono", 1, false);
+    if (!add_mono)
+        RET_ERR(RtErr::NotSupported);
+
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, collection, LEANCLR_NEWOBJ_INTERNAL(collection_class, "MonoBtlsX509Store.AddCollection"));
+    RtStackObject init_args[] = {RtStackObject{}, args[1], args[2]};
+    init_args[0].obj = collection;
+    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(constructor, init_args, nullptr));
+    RtStackObject add_args[] = {lookup, init_args[0]};
+    auto result = vm::Runtime::invoke_stackobject_arguments_without_run_cctor(add_mono, add_args, nullptr);
+    if (result.is_err())
+    {
+        vm::RtObject* original = vm::Exception::get_current_exception();
+        gc::GcRoots::register_slot(&original);
+        (void)vm::Runtime::invoke_stackobject_arguments_without_run_cctor(dispose, init_args, nullptr);
+        vm::Exception::set_current_exception(static_cast<vm::RtException*>(original));
+        gc::GcRoots::unregister_slot(&original);
+    }
+    return result;
+}
+
 static RtResultVoid get_subject_name_hash(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const RtStackObject* args,
                                           RtStackObject* ret) noexcept
 {
@@ -361,6 +412,9 @@ void register_btls_imports()
         if (!vm::PInvokes::get_pinvoke(entry.signature))
             vm::PInvokes::register_pinvoke(entry.signature, entry.function, invoke_btls);
     vm::InternalCalls::register_internal_call("Mono.Btls.MonoBtlsX509::GetSubjectNameHash()", nullptr, get_subject_name_hash);
+    vm::InternalCalls::register_internal_call(
+        "Mono.Btls.MonoBtlsX509Store::AddCollection(System.Security.Cryptography.X509Certificates.X509CertificateCollection,Mono.Btls.MonoBtlsX509TrustKind)",
+        nullptr, add_trust_collection);
     available = true;
 #endif
 }
