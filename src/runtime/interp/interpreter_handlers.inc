@@ -3039,8 +3039,9 @@ LEANCLR_CASE_BEGIN_LITE(EndFilter)
     int32_t cond = get_stack_value_at<int32_t>(eval_stack_base, ir->cond);
     if (cond)
     {
-        ip = reinterpret_cast<const uint8_t*>(ir + 1);
-        setup_filter_handler(imi, frame, ip);
+        const auto* clause = get_pending_filter_clause(frame);
+        ip = imi->codes + clause->handler_begin_offset;
+        setup_catch_handler(imi, frame, clause, ip);
         vm::RtException* ex = get_exception_in_last_throw_flow(frame, static_cast<uint32_t>(ip - imi->codes));
         set_stack_value_at<vm::RtException*>(eval_stack_base, imi->total_arg_and_local_stack_object_size, ex);
     }

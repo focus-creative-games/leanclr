@@ -124,6 +124,39 @@ public static class HotspotFixtures
         }
     }
 
+    static bool EvaluateExceptionFilter(int value, ref int count)
+    {
+        ++count;
+        if (value < 0)
+            throw new Exception("filter failure");
+        return value > 0;
+    }
+
+    public static void ExceptionFilterProbe() { ExceptionFilterProbeImpl(true); }
+
+    static void ExceptionFilterProbeImpl(bool includeThrowingFilter)
+    {
+        var expected = new InvalidOperationException("original exception");
+        int count = 0;
+        try
+        {
+            throw expected;
+        }
+        catch (InvalidOperationException) when (includeThrowingFilter && EvaluateExceptionFilter(-1, ref count))
+        {
+            throw new Exception("A throwing filter was selected");
+        }
+        catch (InvalidOperationException) when (EvaluateExceptionFilter(0, ref count))
+        {
+            throw new Exception("A false filter was selected");
+        }
+        catch (InvalidOperationException actual) when (EvaluateExceptionFilter(1, ref count))
+        {
+            if (!Object.ReferenceEquals(actual, expected) || count != (includeThrowingFilter ? 3 : 2))
+                throw new Exception("Filter evaluation order or original exception");
+        }
+    }
+
     public static void CultureProbe()
     {
         string text = "a\u4e2d\ud83c\udf0d";
@@ -912,6 +945,11 @@ public static class HotspotFixtures
     }
 
     public static int Main(string[] args) {
+        if (args.Length == 1 && args[0] == "filters")
+        {
+            ExceptionFilterProbe();
+            return 0;
+        }
         if (args.Length == 3 && args[0] == "tls")
         {
             TlsProbeImpl(args[1], args[2]);
@@ -919,7 +957,7 @@ public static class HotspotFixtures
             return 0;
         }
         if(args.Length==1 && args[0]=="services"){
-            Services(); AsyncDelegateProbe(); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe(); HttpClientProbe();
+            Services(); AsyncDelegateProbe(); ExceptionFilterProbeImpl(false); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe(); HttpClientProbe();
             if(EmitConstant()!=42)throw new Exception("Mono Reflection.Emit");
             Console.WriteLine("Mono service contracts passed (including Reflection.Emit reference)");
             return 0;

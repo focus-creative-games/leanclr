@@ -15,7 +15,7 @@ def main():
     ap.add_argument('--all-protocols', action='store_true')
     ap.add_argument('--gc-debug', action='store_true')
     ap.add_argument('--sanitizers', choices=['address,undefined', 'thread'])
-    ap.add_argument('--roslyn', action='store_true')
+    ap.add_argument('--roslyn', action='store_true', help=argparse.SUPPRESS)
     ap.add_argument('--btls', action='store_true')
     opts = ap.parse_args()
     os.environ['MSBuildEnableWorkloadResolver'] = 'false'
@@ -31,12 +31,9 @@ def main():
             raise RuntimeError((out / (label + '.log')).read_text(errors='replace')[-3500:])
 
     bcl = Path(os.getenv('LEANCLR_MONO_BCL', ROOT / 'src/libraries/mono-4.5'))
-    if os.name == 'nt' and not opts.roslyn:
-        compiler = [Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe']
-    else:
-        sdk = subprocess.check_output(['dotnet', '--list-sdks'], text=True).splitlines()[-1]
-        version, path = sdk.split(' [', 1)
-        compiler = ['dotnet', Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll', '/langversion:5']
+    sdk = subprocess.check_output(['dotnet', '--list-sdks'], text=True).splitlines()[-1]
+    version, path = sdk.split(' [', 1)
+    compiler = ['dotnet', Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll', '/langversion:6']
     run([*compiler, '/nologo', '/noconfig', '/optimize+', '/nostdlib+', '/target:exe', '/out:' + str(stage / 'HotspotFixtures.dll'),
          '/r:' + str(bcl / 'mscorlib.dll'), '/r:' + str(bcl / 'System.dll'), '/r:' + str(bcl / 'System.Net.Http.dll'), '/r:' + str(bcl / 'Mono.Security.dll'), SOURCE / 'Fixtures.cs'], 'csc')
     shutil.copy2(bcl / 'mscorlib.dll', stage)
