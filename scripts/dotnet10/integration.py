@@ -42,7 +42,11 @@ def main():
             process = subprocess.run(list(map(str, command)), cwd=ROOT, stdout=stream,
                                      stderr=subprocess.STDOUT, timeout=timeout, env=environment)
         if process.returncode:
-            raise RuntimeError(f'{path}: {process.returncode}\n{path.read_text(encoding="utf-8", errors="replace")[-4000:]}')
+            details = path.read_text(encoding="utf-8", errors="replace")[-4000:]
+            if os.environ.get('GITHUB_ACTIONS') == 'true':
+                annotation = details.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                print(f'::error title={path.name}::{annotation}', flush=True)
+            raise RuntimeError(f'{path}: {process.returncode}\n{details}')
     native = output / 'native'
     contracts = output / 'contracts'
     for source, build, label in [('src/tools/leanrun', native, 'runner'), ('src/tests/net10-contracts', contracts, 'contracts')]:

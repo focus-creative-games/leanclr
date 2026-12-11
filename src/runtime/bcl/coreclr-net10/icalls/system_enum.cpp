@@ -121,20 +121,11 @@ RtResult<bool> SystemEnum::get_enum_values_and_names(vm::RtReflectionRuntimeType
     RET_OK(sorted);
 }
 
-static RtResult<const metadata::RtTypeSig*> get_type_sig_from_qcall_type_handle(void* qcall_type_handle, void* native_handle) noexcept
-{
-    if (native_handle != nullptr)
-    {
-        return vm::Reflection::get_type_sig_from_runtime_type_handle_arg(native_handle);
-    }
-
-    return vm::Reflection::get_type_sig_from_runtime_type_handle_arg(qcall_type_handle);
-}
-
 RtResultVoid SystemEnum::get_enum_values_and_names_qcall(void* qcall_type_handle, void* native_handle, vm::RtArray** values, vm::RtArray** names,
                                                          bool get_names) noexcept
 {
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtTypeSig*, type_sig, get_type_sig_from_qcall_type_handle(qcall_type_handle, native_handle));
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtTypeSig*, type_sig,
+                                            vm::Reflection::get_type_sig_from_qcall_type_handle(qcall_type_handle, native_handle));
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, vm::Class::get_class_from_typesig(type_sig));
     auto result = vm::Enum::get_enum_storage_values_and_names(klass, get_names);
     RET_ERR_ON_FAIL(result);
@@ -202,21 +193,10 @@ static RtResultVoid internal_get_underlying_type_invoker(metadata::RtManagedMeth
     RET_VOID_OK();
 }
 
-/// @icall: System.Enum::GetEnumValuesAndNames
-static RtResultVoid get_enum_values_and_names_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method,
-                                                      const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
+/// @icall: System.Enum::GetEnumValuesAndNames(System.RuntimeType,System.UInt64[]&,System.String[]&)
+static RtResultVoid get_enum_values_and_names_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                      interp::RtStackObject* ret) noexcept
 {
-    if (method->return_type->ele_type == metadata::RtElementType::Void && method->parameter_count == 4)
-    {
-        auto qcall_type_handle = EvalStackOp::get_param<void*>(params, 0);
-        auto native_handle = EvalStackOp::get_param<void*>(params, 1);
-        auto values_ptr = EvalStackOp::get_param<vm::RtArray**>(params, 2);
-        auto names_ptr = EvalStackOp::get_param<vm::RtArray**>(params, 3);
-        bool get_names = EvalStackOp::get_param<int32_t>(params, 4) != 0;
-        RET_ERR_ON_FAIL(SystemEnum::get_enum_values_and_names_qcall(qcall_type_handle, native_handle, values_ptr, names_ptr, get_names));
-        RET_VOID_OK();
-    }
-
     vm::RtReflectionRuntimeType* enum_klass = EvalStackOp::get_param<vm::RtReflectionRuntimeType*>(params, 0);
     vm::RtArray* values = nullptr;
     vm::RtArray* names = nullptr;
@@ -277,7 +257,8 @@ static RtResultVoid enum_get_hash_code_invoker(metadata::RtManagedMethodPointer,
 static vm::InternalCallEntry s_internal_call_entries_system_enum[] = {
     {"System.Enum::InternalCompareTo", (vm::InternalCallFunction)&SystemEnum::internal_compare_to, internal_compare_to_invoker},
     {"System.Enum::InternalGetUnderlyingType", (vm::InternalCallFunction)&SystemEnum::internal_get_underlying_type, internal_get_underlying_type_invoker},
-    {"System.Enum::GetEnumValuesAndNames", (vm::InternalCallFunction)&SystemEnum::get_enum_values_and_names, get_enum_values_and_names_invoker},
+    {"System.Enum::GetEnumValuesAndNames(System.RuntimeType,System.UInt64[]&,System.String[]&)",
+     (vm::InternalCallFunction)&SystemEnum::get_enum_values_and_names, get_enum_values_and_names_invoker},
     {"System.Enum::InternalBoxEnum", (vm::InternalCallFunction)&SystemEnum::internal_box_enum, internal_box_enum_invoker},
     {"System.Enum::get_value", (vm::InternalCallFunction)&SystemEnum::get_value, enum_get_value_invoker},
     {"System.Enum::InternalHasFlag", (vm::InternalCallFunction)&SystemEnum::internal_has_flag, internal_has_flag_invoker},
