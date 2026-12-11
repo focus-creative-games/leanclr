@@ -69,6 +69,67 @@ public static class HotspotFixtures
         return 0;
     }
 
+    public static int AsyncDelegates()
+    {
+        RefCall call = RefStep;
+        var state = new object();
+        IAsyncResult seen = null;
+        int x = 7, y = -1;
+        var result = call.BeginInvoke(ref x, out y, ar =>
+        {
+            Check(ar.IsCompleted && ar.CompletedSynchronously && object.ReferenceEquals(ar.AsyncState, state));
+            seen = ar;
+            GC.Collect();
+        }, state);
+        Check(object.ReferenceEquals(result, seen) && x == 7 && y == -1);
+        var wait = result.AsyncWaitHandle;
+        Check(wait.WaitOne(0) && wait.WaitOne(0));
+        wait.Close();
+        var other = new RefCall(RefStep);
+        Check(RejectWrongAsyncDelegate(other, result));
+        Check(call.EndInvoke(ref x, out y, result) == 9 && x == 8 && y == 8);
+        Check(RejectRepeatedAsyncEnd(call, result));
+
+        Func<int, int> fallback = StaticInterpreted;
+        Check(fallback.EndInvoke(fallback.BeginInvoke(3, null, null)) == 9);
+        Func<int, int> chain = First;
+        chain += Last;
+        Log = 0;
+        Check(chain.EndInvoke(chain.BeginInvoke(7, null, null)) == 9 && Log == 12);
+        Func<Pair, Pair> large = Large;
+        var pending = large.BeginInvoke(new Pair { A = 17, B = 19, Ref = state }, null, null);
+        GC.Collect();
+        var value = large.EndInvoke(pending);
+        Check(value.A == 36 && value.B == 19 && object.ReferenceEquals(value.Ref, state));
+        Check(AsyncTargetThrowsAtEnd());
+        return 0;
+    }
+
+    static bool RejectWrongAsyncDelegate(RefCall other, IAsyncResult result)
+    {
+        int x = 0, y;
+        try { other.EndInvoke(ref x, out y, result); }
+        catch (ArgumentException) { return true; }
+        return false;
+    }
+
+    static bool RejectRepeatedAsyncEnd(RefCall call, IAsyncResult result)
+    {
+        int x = 0, y;
+        try { call.EndInvoke(ref x, out y, result); }
+        catch (InvalidOperationException) { return true; }
+        return false;
+    }
+
+    static bool AsyncTargetThrowsAtEnd()
+    {
+        Func<int, int> fail = Fail;
+        var result = fail.BeginInvoke(7, null, null);
+        try { fail.EndInvoke(result); }
+        catch (ArgumentException) { return true; }
+        return false;
+    }
+
     public static int Delegates()
     {
         Log = 0; Func<int> delayed = Delayed.Read; Check(Log == 0); Check(delayed() == 41 && Log == 100);

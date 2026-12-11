@@ -256,7 +256,7 @@ int main(int argc, char** argv)
     auto type = assembly.unwrap()->mod->get_class_by_name("HotspotFixtures", false, false);
     require(type.is_ok() && type.unwrap(), "Find fixture class");
     require(vm::Class::initialize_all(type.unwrap()).is_ok(), "Initialize fixture class");
-    for (const char* name : {"Casts", "Delegates", "Arrays", "Errors"})
+    for (const char* name : {"Casts", "Delegates", "AsyncDelegates", "Arrays", "Errors"})
     {
         auto* method = vm::Method::find_matched_method_in_class_by_name(type.unwrap(), name);
         require(method != nullptr, "Find boundary entry");
@@ -277,7 +277,15 @@ int main(int argc, char** argv)
                 std::fputc('\n', stderr);
             }
             if (error)
+            {
+                for (int32_t i = 0; error->trace_ips && i < vm::Array::get_array_length(error->trace_ips); ++i)
+                {
+                    auto* frame = vm::Array::get_array_data_at<vm::RtStackFrame*>(error->trace_ips, i);
+                    if (frame && frame->method && frame->method->method)
+                        std::fprintf(stderr, "%s::%s\n", frame->method->method->parent->name, frame->method->method->name);
+                }
                 (void)vm::Exception::report_unhandled_exception(error);
+            }
             std::fprintf(stderr, "%s failed: %d %s\n", name, static_cast<int>(result.unwrap_err()),
                          error ? reinterpret_cast<vm::RtObject*>(error)->klass->name : "no managed exception");
         }
