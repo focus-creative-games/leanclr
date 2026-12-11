@@ -175,17 +175,6 @@ void push_throw_flow(vm::RtException* ex, InterpFrame* frame, const void* ip)
     s_exception_flows.push_back(flow);
 }
 
-void pop_throw_flow(vm::RtException* ex, InterpFrame* frame)
-{
-    assert(!s_exception_flows.empty());
-    ExceptionFlow& flow = s_exception_flows.back();
-    assert(flow.throw_flow);
-    auto& data = flow.throw_data;
-    assert(data.ex == ex);
-    assert(data.frame == frame);
-    s_exception_flows.pop_back();
-}
-
 void pop_leave_flow(InterpFrame* frame)
 {
     assert(!s_exception_flows.empty());
@@ -612,6 +601,7 @@ unwind_exception_handler:
         if (cur_flow->throw_flow)
         {
             auto& data = cur_flow->throw_data;
+            assert(data.frame == frame);
             vm::RtException* ex = data.ex;
             uint32_t throw_ip_offset = static_cast<uint32_t>(reinterpret_cast<const uint8_t*>(data.ip) - imi->codes);
             bool handled = false;
@@ -680,6 +670,7 @@ unwind_exception_handler:
         else
         {
             auto& data = cur_flow->leave_data;
+            assert(data.frame == frame);
             if (data.remain_finally_clause_count == 0)
             {
                 ip = reinterpret_cast<const uint8_t*>(data.target_ip);

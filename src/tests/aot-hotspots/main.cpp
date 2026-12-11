@@ -460,6 +460,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("Services");
     invoke_finalizer_case("AsyncDelegateProbe");
     invoke_finalizer_case("ExceptionFilterProbe");
+    invoke_finalizer_case("NestedCatchLeaveProbe");
     invoke_finalizer_case("CultureProbe");
 #ifndef __EMSCRIPTEN__
     invoke_finalizer_case("PlatformProbe");

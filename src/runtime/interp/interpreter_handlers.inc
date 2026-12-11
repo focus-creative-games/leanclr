@@ -3015,9 +3015,8 @@ LEANCLR_CASE_BEGIN_LITE(LeaveCatchWithFinally)
     const auto* ir = reinterpret_cast<const ll::LeaveCatchWithFinally*>(ip);
     assert(ir->finally_clauses_count > 0);
     assert(ir->first_finally_clause_index < imi->exception_clause_count);
-    vm::RtException* ex = get_exception_in_last_throw_flow(frame, static_cast<uint32_t>(ip - imi->codes));
-    pop_throw_flow(ex, frame);
     const uint8_t* target_ip = ip + branch_offset(ir->target_offset);
+    pop_outscope_flows(imi, frame, target_ip);
     const RtInterpExceptionClause* finally_clause = &imi->exception_clauses[ir->first_finally_clause_index];
     push_leave_flow(frame, ip, target_ip, finally_clause, ir->first_finally_clause_index + 1, ir->finally_clauses_count - 1);
     ip = imi->codes + finally_clause->handler_begin_offset;
@@ -3027,9 +3026,9 @@ LEANCLR_CASE_END_LITE()
 LEANCLR_CASE_BEGIN_LITE(LeaveCatchWithoutFinally)
 {
     const auto* ir = reinterpret_cast<const ll::LeaveCatchWithoutFinally*>(ip);
-    vm::RtException* ex = get_exception_in_last_throw_flow(frame, static_cast<uint32_t>(ip - imi->codes));
-    pop_throw_flow(ex, frame);
-    ip += branch_offset(ir->target_offset);
+    const uint8_t* target_ip = ip + branch_offset(ir->target_offset);
+    pop_outscope_flows(imi, frame, target_ip);
+    ip = target_ip;
 }
 LEANCLR_CASE_END_LITE()
 

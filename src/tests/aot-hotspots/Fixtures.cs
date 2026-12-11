@@ -157,6 +157,40 @@ public static class HotspotFixtures
         }
     }
 
+    static int LeaveNestedCatch()
+    {
+        try
+        {
+            try { throw new ArgumentException("inner"); }
+            catch (ArgumentException) { return 7; }
+        }
+        finally
+        {
+            GC.KeepAlive("cleanup");
+        }
+    }
+
+    public static void NestedCatchLeaveProbe()
+    {
+        var original = new InvalidOperationException("outer");
+        bool caught = false;
+        try
+        {
+            try { throw original; }
+            finally
+            {
+                if (LeaveNestedCatch() != 7)
+                    throw new Exception("Nested catch result");
+            }
+        }
+        catch (InvalidOperationException actual)
+        {
+            caught = Object.ReferenceEquals(actual, original);
+        }
+        if (!caught)
+            throw new Exception("Nested catch corrupted the ambient exception");
+    }
+
     public static void CultureProbe()
     {
         string text = "a\u4e2d\ud83c\udf0d";
@@ -990,7 +1024,7 @@ public static class HotspotFixtures
             return 0;
         }
         if(args.Length==1 && args[0]=="services"){
-            Services(); AsyncDelegateProbe(); ExceptionFilterProbeImpl(false); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe(); HttpClientProbe();
+            Services(); AsyncDelegateProbe(); ExceptionFilterProbeImpl(false); NestedCatchLeaveProbe(); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe(); HttpClientProbe();
             if(EmitConstant()!=42)throw new Exception("Mono Reflection.Emit");
             Console.WriteLine("Mono service contracts passed (including Reflection.Emit reference)");
             return 0;

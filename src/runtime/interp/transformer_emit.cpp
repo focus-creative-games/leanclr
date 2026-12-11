@@ -87,14 +87,10 @@ Transformer::LeaveSurroundingBlockType Transformer::get_leave_surrounding_block_
             continue;
         }
 
+        if (clause.is_in_handler_block(il_src) && !clause.is_in_handler_block(il_target))
+            return LeaveSurroundingBlockType::CatchOrFilter;
         if (clause.is_in_try_block(il_src) && !clause.is_in_try_block(il_target))
-        {
             result = LeaveSurroundingBlockType::Try;
-        }
-        else if (clause.is_in_handler_block(il_src) && !clause.is_in_handler_block(il_target))
-        {
-            result = LeaveSurroundingBlockType::CatchOrFilter;
-        }
     }
 
     return result;
