@@ -37,8 +37,8 @@ jobs:
             cp -L /usr/lib/mono/4.5/*.dll out/reference/
           '
           sudo apt-get install -y libffi-dev
-          docker cp reference:/usr/lib/libmono-btls-shared.so out/reference/
-          sha256sum out/reference/{mscorlib.dll,System.dll,libmono-btls-shared.so}
+          sha256sum out/reference/{mscorlib.dll,System.dll}
+          python scripts/test/build-mono-btls.py --output out/mono-btls-native
           printf '#!/bin/sh\nexec docker exec -e LC_ALL -e LEANCLR_TEST_CULTURE reference mono "$@"\n' > "$RUNNER_TEMP/mono-reference"
           chmod +x "$RUNNER_TEMP/mono-reference"
           echo "LEANCLR_MONO_BCL=$PWD/out/reference" >> "$GITHUB_ENV"
@@ -52,7 +52,7 @@ jobs:
           TSAN_OPTIONS: halt_on_error=1
       - run: ctest --test-dir out/aot-hotspots/build -C Release --repeat until-fail:10 --output-on-failure
       - if: runner.os == 'Linux'
-        run: python scripts/test/mono-tls-contracts.py --library out/reference/libmono-btls-shared.so
+        run: python scripts/test/mono-tls-contracts.py --library out/mono-btls-native/libmono-btls-shared.so
         env:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
           TSAN_OPTIONS: halt_on_error=1

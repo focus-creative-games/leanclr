@@ -136,8 +136,10 @@ ref/out values or propagates a target exception.
 ### Native HTTPS
 
 Configure the native runtime with `-DLEANCLR_ENABLE_MONO_BTLS=ON` and
-provide libffi at build time. Deploy a BTLS library matching the Mono BCL
-for the target architecture. Set `LEANCLR_MONO_BTLS_LIBRARY` to the
+provide libffi at build time. Build the pinned Mono BTLS library with
+`python scripts/test/build-mono-btls.py --output out/mono-btls-native`.
+That build includes ownership fixes for native trust and lookup objects.
+Deploy the resulting library for the target architecture. Set `LEANCLR_MONO_BTLS_LIBRARY` to the
 absolute path of that deployed library. Set `MONO_TLS_PROVIDER=btls` to
 explicitly select the Mono BTLS provider. This configuration is available
 for 64-bit native hosts. The portable and Wasm builds keep the existing
