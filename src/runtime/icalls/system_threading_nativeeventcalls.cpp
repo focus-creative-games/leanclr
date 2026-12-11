@@ -97,9 +97,31 @@ static RtResultVoid close_event_internal_invoker(metadata::RtManagedMethodPointe
     RET_VOID_OK();
 }
 
+static RtResultVoid wait_one_event_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                           interp::RtStackObject* ret) noexcept
+{
+    const auto* handles = EvalStackOp::get_param<const intptr_t*>(params, 0);
+    const int32_t count = EvalStackOp::get_param<int32_t>(params, 1);
+    const int32_t timeout = EvalStackOp::get_param<int32_t>(params, 3);
+    if (!handles || count != 1 || !handles[0])
+        RET_ERR(RtErr::NotSupported);
+    auto* handle = reinterpret_cast<platform::EventHandle*>(handles[0]);
+    if (handle->get().try_wait())
+    {
+        EvalStackOp::set_return(ret, int32_t{0});
+        RET_VOID_OK();
+    }
+    if (timeout != 0)
+        RET_ERR(RtErr::NotSupported);
+    constexpr int32_t wait_timeout = 258;
+    EvalStackOp::set_return(ret, wait_timeout);
+    RET_VOID_OK();
+}
+
 utils::Span<vm::InternalCallEntry> SystemThreadingNativeEventCalls::get_internal_call_entries() noexcept
 {
     static vm::InternalCallEntry s_entries[] = {
+        {"System.Threading.WaitHandle::Wait_internal(System.IntPtr*,System.Int32,System.Boolean,System.Int32)", nullptr, wait_one_event_invoker},
         {"System.Threading.NativeEventCalls::CreateEvent_icall(System.Boolean,System.Boolean,System.Char*,System.Int32,System.Int32&)",
          (vm::InternalCallFunction)&SystemThreadingNativeEventCalls::create_event_icall, create_event_icall_invoker},
         {"System.Threading.NativeEventCalls::SetEvent_internal(System.IntPtr)", (vm::InternalCallFunction)&SystemThreadingNativeEventCalls::set_event_internal,

@@ -69,3 +69,9 @@ Native 剩余失败为 `TC_System_Console::TreatControlCAsInput_ToggleWithoutThr
 另外验证了三种 Windows 脚本的解决方案生成、独立输出目录及宿主缓存选择，
 `mono-minimal` 预设静态库构建和 Bash 脚本语法。CI 中的 Linux、ARM64、Wasm
 及 sanitizer/fuzz 配置本次未在本机执行，不应计入上述本地通过结果。
+
+### 单线程运行时中的委托 BeginInvoke / EndInvoke
+
+在 Mono minimal 中，委托和完成回调在当前线程执行。返回的
+`IAsyncResult.CompletedSynchronously` 为 true，`AsyncWaitHandle` 已经置位。
+`EndInvoke` 只消费一次结果，回写 `ref/out` 参数并在调用失败时重抛目标异常。

@@ -7,15 +7,23 @@ namespace leanclr
 namespace platform
 {
 
-/// Single-threaded / WebGL stub: no OS wait/signal; `set`/`reset` are no-ops that still report success.
+/// A portable event for nonblocking waits on the single managed thread.
 class Event
 {
   public:
-    Event(bool /*manual_reset*/, bool /*initial_state*/) noexcept {}
+    Event(bool manual_reset, bool initial_state) noexcept : _manual_reset(manual_reset), _signaled(initial_state)
+    {
+    }
+
     ~Event() noexcept = default;
 
     bool set() noexcept;
     bool reset() noexcept;
+    bool try_wait() noexcept;
+
+  private:
+    bool _manual_reset;
+    bool _signaled;
 };
 
 /// Owns a heap-allocated `Event`; the managed `IntPtr` is a pointer to this wrapper object.
@@ -25,7 +33,10 @@ class EventHandle
     explicit EventHandle(Event* ev) noexcept;
     ~EventHandle() noexcept;
 
-    Event& get() noexcept { return *m_event; }
+    Event& get() noexcept
+    {
+        return *m_event;
+    }
 
     EventHandle(const EventHandle&) = delete;
     EventHandle& operator=(const EventHandle&) = delete;
