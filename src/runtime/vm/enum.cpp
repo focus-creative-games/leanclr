@@ -4,6 +4,7 @@
 #include "field.h"
 #include "object.h"
 #include "rt_string.h"
+#include "utils/little_endian.h"
 
 namespace leanclr
 {
@@ -42,8 +43,10 @@ RtResult<std::tuple<bool, RtArray*, RtArray*>> Enum::get_enum_values_and_names(m
 
     // Create arrays for values and names
     const auto& corlib_types = Class::get_corlib_types();
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(RtArray*, values, LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(corlib_types.cls_uint64, enum_item_count, "Enum::get_enum_values_and_names"));
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(RtArray*, names, LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(corlib_types.cls_string, enum_item_count, "Enum::get_enum_values_and_names"));
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
+        RtArray*, values, LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(corlib_types.cls_uint64, enum_item_count, "Enum::get_enum_values_and_names"));
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
+        RtArray*, names, LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(corlib_types.cls_string, enum_item_count, "Enum::get_enum_values_and_names"));
 
     // Fill arrays
     int32_t index = 0;
@@ -76,23 +79,23 @@ RtResult<std::tuple<bool, RtArray*, RtArray*>> Enum::get_enum_values_and_names(m
             value = static_cast<uint64_t>(*static_cast<const uint8_t*>(rva_data));
             break;
         case metadata::RtElementType::I2:
-            value = static_cast<uint64_t>(static_cast<int16_t>(*static_cast<const int16_t*>(rva_data)));
+            value = static_cast<uint64_t>(utils::LittleEndian::read_i16(rva_data));
             break;
         case metadata::RtElementType::Char:
         case metadata::RtElementType::U2:
-            value = static_cast<uint64_t>(*static_cast<const uint16_t*>(rva_data));
+            value = static_cast<uint64_t>(utils::LittleEndian::read_u16(rva_data));
             break;
         case metadata::RtElementType::I4:
-            value = static_cast<uint64_t>(static_cast<int32_t>(*static_cast<const int32_t*>(rva_data)));
+            value = static_cast<uint64_t>(utils::LittleEndian::read_i32(rva_data));
             break;
         case metadata::RtElementType::U4:
-            value = static_cast<uint64_t>(*static_cast<const uint32_t*>(rva_data));
+            value = static_cast<uint64_t>(utils::LittleEndian::read_u32(rva_data));
             break;
         case metadata::RtElementType::I8:
-            value = static_cast<uint64_t>(*static_cast<const int64_t*>(rva_data));
+            value = static_cast<uint64_t>(utils::LittleEndian::read_i64(rva_data));
             break;
         case metadata::RtElementType::U8:
-            value = *static_cast<const uint64_t*>(rva_data);
+            value = utils::LittleEndian::read_u64(rva_data);
             break;
         default:
             RET_ASSERT_ERR(RtErr::ExecutionEngine);
