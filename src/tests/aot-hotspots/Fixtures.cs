@@ -63,6 +63,61 @@ public static class HotspotFixtures
             result += x + (x = i);
         return result;
     }
+    delegate int AsyncExample(ref int input, out string output);
+    static readonly System.Threading.AsyncLocal<string> asyncMarker = new System.Threading.AsyncLocal<string>();
+
+    static int AsyncTarget(ref int input, out string output)
+    {
+        output = asyncMarker.Value;
+        if (input < 0)
+            throw new InvalidOperationException("async target");
+        input += 2;
+        return input * 3;
+    }
+
+    public static void AsyncDelegateProbe()
+    {
+        AsyncExample call = AsyncTarget;
+        asyncMarker.Value = "caller";
+        try
+        {
+            using (var called = new System.Threading.ManualResetEvent(false))
+            {
+                object state = new object();
+                bool correctCallback = false;
+                int input = 5;
+                string output;
+                var work = call.BeginInvoke(ref input, out output, ar =>
+                {
+                    correctCallback = Object.ReferenceEquals(ar.AsyncState, state) && ar.IsCompleted;
+                    called.Set();
+                }, state);
+                if (!work.AsyncWaitHandle.WaitOne(5000) || !called.WaitOne(5000) || !correctCallback || work.CompletedSynchronously || input != 5)
+                    throw new Exception("Asynchronous delegate completion");
+                int result = call.EndInvoke(ref input, out output, work);
+                if (result != 21 || input != 7 || output != null)
+                    throw new Exception(String.Format("Asynchronous delegate result {0}, input {1}, context '{2}'", result, input, output));
+                work.AsyncWaitHandle.Close();
+                input = -1;
+                work = call.BeginInvoke(ref input, out output, null, null);
+                try
+                {
+                    call.EndInvoke(ref input, out output, work);
+                    throw new Exception("Asynchronous delegate lost the exception");
+                }
+                catch (InvalidOperationException ex)
+                {
+                    if (ex.Message != "async target") throw;
+                }
+                work.AsyncWaitHandle.Close();
+            }
+        }
+        finally
+        {
+            asyncMarker.Value = null;
+        }
+    }
+
     public static void CultureProbe()
     {
         string text = "a\u4e2d\ud83c\udf0d";
@@ -858,7 +913,7 @@ public static class HotspotFixtures
             return 0;
         }
         if(args.Length==1 && args[0]=="services"){
-            Services(); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe(); HttpClientProbe();
+            Services(); AsyncDelegateProbe(); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe(); HttpClientProbe();
             if(EmitConstant()!=42)throw new Exception("Mono Reflection.Emit");
             Console.WriteLine("Mono service contracts passed (including Reflection.Emit reference)");
             return 0;

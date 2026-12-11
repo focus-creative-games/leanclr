@@ -458,6 +458,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("Stress");
     invoke_finalizer_case("Graph");
     invoke_finalizer_case("Services");
+    invoke_finalizer_case("AsyncDelegateProbe");
     invoke_finalizer_case("CultureProbe");
 #ifndef __EMSCRIPTEN__
     invoke_finalizer_case("PlatformProbe");

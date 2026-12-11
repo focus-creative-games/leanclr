@@ -7,13 +7,17 @@
 #include "vm/class.h"
 #include "vm/runtime.h"
 #include "interp/eval_stack_op.h"
+#include "alloc/scoped_buffer.h"
 
 namespace leanclr
 {
 namespace vm
 {
+void register_mono_async_delegate();
+
 RtResultVoid Delegate::initialize()
 {
+    register_mono_async_delegate();
     RET_VOID_OK();
 }
 
@@ -125,9 +129,6 @@ RtResultVoid Delegate::newobj_delegate_invoker(metadata::RtManagedMethodPointer 
     RET_VOID_OK();
 }
 
-constexpr size_t MAX_DELEGATE_RESULT_OBJECT_SIZE = 1024;
-static interp::RtStackObject s_tempReturnValueBuffer[MAX_DELEGATE_RESULT_OBJECT_SIZE];
-
 RtResultVoid Delegate::invoke_delegate_invoker(metadata::RtManagedMethodPointer method_pointer, const metadata::RtMethodInfo* method,
                                                const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
 {
@@ -152,6 +153,10 @@ RtResultVoid Delegate::invoke_delegate_invoker(metadata::RtManagedMethodPointer 
         del_arr = temp_delegate_arr;
         del_count = 1;
     }
+
+    alloc::ScopedBuffer<interp::RtStackObject, 4> return_buffer;
+    if (!return_buffer.try_allocate_zeroed(method->ret_stack_object_size))
+        RET_ERR(RtErr::OutOfMemory);
 
     int32_t delegate_param_count = method->parameter_count;
     for (size_t i = 0; i < del_count; ++i)
@@ -215,26 +220,15 @@ RtResultVoid Delegate::invoke_delegate_invoker(metadata::RtManagedMethodPointer 
             method_pointer = target_method->virtual_method_ptr;
         }
         RET_ERR_ON_FAIL(
-            CAST_AS_NOEXCEP_INVOKE_METHOD_POINTER(target_method->invoke_method_ptr)(method_pointer, target_method, final_args, s_tempReturnValueBuffer));
+            CAST_AS_NOEXCEP_INVOKE_METHOD_POINTER(target_method->invoke_method_ptr)(method_pointer, target_method, final_args, return_buffer.data()));
     }
     // If there is a return value, set it to the ret buffer
     if (method->ret_stack_object_size > 0)
     {
-        std::memcpy(ret, s_tempReturnValueBuffer, method->ret_stack_object_size * sizeof(interp::RtStackObject));
+        std::memcpy(ret, return_buffer.data(), method->ret_stack_object_size * sizeof(interp::RtStackObject));
     }
     RET_VOID_OK();
 }
 
-RtResultVoid Delegate::begin_invoke_delegate_invoker(metadata::RtManagedMethodPointer method_pointer, const metadata::RtMethodInfo* method,
-                                                     const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
-{
-    RETURN_NOT_IMPLEMENTED_ERROR();
-}
-
-RtResultVoid Delegate::end_invoke_delegate_invoker(metadata::RtManagedMethodPointer method_pointer, const metadata::RtMethodInfo* method,
-                                                   const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
-{
-    RETURN_NOT_IMPLEMENTED_ERROR();
-}
 } // namespace vm
 } // namespace leanclr
