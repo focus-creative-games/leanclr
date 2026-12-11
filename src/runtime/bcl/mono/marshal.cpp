@@ -1,5 +1,6 @@
 #include "managed_layouts.h"
 #include "vm/marshal.h"
+#include "pinvokes/mono_btls.h"
 #include "vm/struct_marshal.h"
 
 #include "alloc/general_allocation.h"
@@ -214,6 +215,8 @@ RtResult<metadata::RtNativeMethodPointer> Marshal::get_function_pointer_for_dele
     assert(single != nullptr);
     const metadata::RtMethodInfo* target_method = single->method;
     assert(target_method != nullptr);
+    if (auto bridge = mono::get_btls_callback(target_method))
+        RET_OK(bridge);
     if (Method::is_instance(target_method))
     {
         char msg[1024];

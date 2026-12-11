@@ -78,6 +78,7 @@
 #include "system_windowsconsoledriver.h"
 #include "interop.h"
 #include "leanclr_profile.h"
+#include "pinvokes/mono_btls.h"
 
 namespace leanclr
 {
@@ -94,6 +95,7 @@ static void Append(utils::Vector<T>& entries, const utils::Span<T>& sub_entries)
 
 void InternalCallStubs::get_internal_call_entries(utils::Vector<vm::InternalCallEntry>& entries) noexcept
 {
+    mono::register_btls_imports();
     entries.reserve(1000);
     // append all internal call entries here
     Append(entries, MonoRuntimeClassHandle::get_internal_call_entries());
