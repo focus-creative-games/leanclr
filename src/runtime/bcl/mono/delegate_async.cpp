@@ -63,6 +63,12 @@ struct AsyncMetadata
 
 AsyncMetadata async{};
 
+bool is_unboxable_signature(const metadata::RtTypeSig* type)
+{
+    using metadata::RtElementType;
+    return type->ele_type == RtElementType::Ptr || type->ele_type == RtElementType::FnPtr || type->ele_type == RtElementType::TypedByRef;
+}
+
 RtResultVoid ensure_async_metadata()
 {
     if (async.queue)
@@ -154,6 +160,18 @@ RtResultVoid Delegate::begin_invoke_delegate_invoker(metadata::RtManagedMethodPo
         RET_ERR(RtErr::NullReference);
     if (method->parameter_count < 2)
         RET_ERR(RtErr::ExecutionEngine);
+    if (method->return_type->by_ref || is_unboxable_signature(method->return_type))
+        RET_ERR(RtErr::NotSupported);
+    if (!method->return_type->is_void())
+    {
+        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, Class::get_class_from_typesig(method->return_type));
+        if (Class::is_value_type(klass))
+        {
+            DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, byref_like, Class::is_by_ref_like(klass));
+            if (byref_like)
+                RET_ERR(RtErr::NotSupported);
+        }
+    }
     RET_ERR_ON_FAIL(ensure_async_metadata());
 
     const int32_t count = method->parameter_count - 2;
@@ -170,7 +188,7 @@ RtResultVoid Delegate::begin_invoke_delegate_invoker(metadata::RtManagedMethodPo
     for (int32_t i = 0; i < count; ++i)
     {
         const auto* type = method->parameters[i];
-        if (type->ele_type == metadata::RtElementType::Ptr || type->ele_type == metadata::RtElementType::FnPtr)
+        if (is_unboxable_signature(type))
             RET_ERR(RtErr::NotSupported);
         DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, Class::get_class_from_typesig(type));
         const void* address = type->by_ref ? params[slot].cptr : params + slot;
@@ -179,6 +197,9 @@ RtResultVoid Delegate::begin_invoke_delegate_invoker(metadata::RtManagedMethodPo
         RtObject* value;
         if (Class::is_value_type(klass))
         {
+            DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, byref_like, Class::is_by_ref_like(klass));
+            if (byref_like)
+                RET_ERR(RtErr::NotSupported);
             UNWRAP_OR_RET_ERR_ON_FAIL(value, LEANCLR_BOX_OBJECT(klass, address, "Delegate.BeginInvoke"));
         }
         else

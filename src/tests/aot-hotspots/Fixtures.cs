@@ -97,6 +97,12 @@ public static class HotspotFixtures
                 int result = call.EndInvoke(ref input, out output, work);
                 if (result != 21 || input != 7 || output != null)
                     throw new Exception(String.Format("Asynchronous delegate result {0}, input {1}, context '{2}'", result, input, output));
+                try
+                {
+                    call.EndInvoke(ref input, out output, work);
+                    throw new Exception("Asynchronous delegate accepted a repeated EndInvoke");
+                }
+                catch (InvalidOperationException) { }
                 work.AsyncWaitHandle.Close();
                 input = -1;
                 work = call.BeginInvoke(ref input, out output, null, null);

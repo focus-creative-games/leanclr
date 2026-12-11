@@ -69,6 +69,7 @@ struct CorLibTypes
     metadata::RtClass* cls_out_of_memory_exception;
     metadata::RtClass* cls_bad_image_format_exception;
     metadata::RtClass* cls_file_not_found_exception;
+    metadata::RtClass* cls_invalid_operation_exception;
     metadata::RtClass* cls_sync_lock;
     metadata::RtClass* cls_thread_state;
     metadata::RtClass* cls_thread_static;
