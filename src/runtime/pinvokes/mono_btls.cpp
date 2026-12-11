@@ -283,49 +283,66 @@ static RtResultVoid invoke_btls(metadata::RtManagedMethodPointer, const metadata
 static RtResultVoid add_trust_collection(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const RtStackObject* args,
                                          RtStackObject*) noexcept
 {
-    if (!args[0].obj)
-        RET_ERR(RtErr::NullReference);
-
-    const auto* add_lookup = vm::Class::get_method_for_name(method->parent, "AddLookup", 1, false);
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, collection_class,
-                                            method->parent->image->get_class_by_name("Mono.Btls.MonoBtlsX509LookupMonoCollection", false, true));
-    RET_ERR_ON_FAIL(vm::Class::initialize_all(collection_class));
-    const auto* constructor = vm::Class::get_method_for_name(collection_class, ".ctor", 2, false);
-    const auto* dispose = vm::Class::get_method_for_name(collection_class, "Dispose", 0, true);
-    if (!args[1].obj)
+    const auto* store = args[0].obj;
+    const auto* collection = args[1].obj;
+    if (!store || !collection)
         RET_ERR(RtErr::ArgumentNull);
-    if (!add_lookup || !constructor || !dispose)
+
+    const auto* add_certificate = vm::Class::get_method_for_name(method->parent, "AddCertificate", 1, false);
+    const auto* get_count = vm::Class::get_method_for_name(collection->klass, "get_Count", 0, true);
+    const auto* get_item = vm::Class::get_method_for_name(collection->klass, "get_Item", 1, true);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, certificate_class,
+                                            method->parent->image->get_class_by_name("Mono.Btls.MonoBtlsX509", false, true));
+    RET_ERR_ON_FAIL(vm::Class::initialize_all(certificate_class));
+    const auto* load = vm::Class::get_method_for_name(certificate_class, "LoadFromData", 2, false);
+    const auto* trust = vm::Class::get_method_for_name(certificate_class, "AddExplicitTrust", 1, false);
+    const auto* dispose = vm::Class::get_method_for_name(certificate_class, "Dispose", 0, true);
+    if (!add_certificate || !get_count || !get_item || !load || !trust || !dispose)
         RET_ERR(RtErr::NotSupported);
 
-    // AddLookup records the result in the store's owning dictionary. The
-    // stock AddCollection leaves the lookup and its GCHandle callback cycle
-    // outside this dictionary, so disposing the store cannot release them.
-    constexpr int32_t managed_lookup = 3;
-    RtStackObject lookup_args[2]{}, lookup{};
-    lookup_args[0] = args[0];
-    lookup_args[1].i32 = managed_lookup;
-    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(add_lookup, lookup_args, &lookup));
-    if (!lookup.obj)
-        RET_ERR(RtErr::InvalidOperation);
-    const auto* add_mono = vm::Class::get_method_for_name(lookup.obj->klass, "AddMono", 1, false);
-    if (!add_mono)
-        RET_ERR(RtErr::NotSupported);
-
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, collection, LEANCLR_NEWOBJ_INTERNAL(collection_class, "MonoBtlsX509Store.AddCollection"));
-    RtStackObject init_args[] = {RtStackObject{}, args[1], args[2]};
-    init_args[0].obj = collection;
-    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(constructor, init_args, nullptr));
-    RtStackObject add_args[] = {lookup, init_args[0]};
-    auto result = vm::Runtime::invoke_stackobject_arguments_without_run_cctor(add_mono, add_args, nullptr);
-    if (result.is_err())
+    RtStackObject item_args[2] = {args[1], {}};
+    RtStackObject count{};
+    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(get_count, item_args, &count));
+    for (int32_t i = 0; i < count.i32; ++i)
     {
+        item_args[1].i32 = i;
+        RtStackObject item{}, raw{};
+        RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(get_item, item_args, &item));
+        if (!item.obj)
+            RET_ERR(RtErr::ArgumentNull);
+        const auto* get_raw = vm::Class::get_method_for_name(item.obj->klass, "GetRawCertData", 0, true);
+        if (!get_raw)
+            RET_ERR(RtErr::NotSupported);
+        RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(get_raw, &item, &raw));
+
+        constexpr int32_t der = 1;
+        RtStackObject load_args[] = {raw, {}}, imported{};
+        load_args[1].i32 = der;
+        RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_with_run_cctor(load, load_args, &imported));
+        gc::GcRoots::register_slot(&imported.obj);
+        auto root = utils::make_scope_exit([&] { gc::GcRoots::unregister_slot(&imported.obj); });
+
+        // The store retains its own X509 reference. Avoid the Mono lookup
+        // callback, which transfers an owned reference to an API that
+        // treats callback results as borrowed.
+        auto install = [&]() -> RtResultVoid
+        {
+            RtStackObject trust_args[] = {imported, args[2]};
+            RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(trust, trust_args, nullptr));
+            RtStackObject store_args[] = {args[0], imported};
+            return vm::Runtime::invoke_stackobject_arguments_without_run_cctor(add_certificate, store_args, nullptr);
+        };
+        auto result = install();
         vm::RtObject* original = vm::Exception::get_current_exception();
         gc::GcRoots::register_slot(&original);
-        (void)vm::Runtime::invoke_stackobject_arguments_without_run_cctor(dispose, init_args, nullptr);
-        vm::Exception::set_current_exception(static_cast<vm::RtException*>(original));
+        auto disposed = vm::Runtime::invoke_stackobject_arguments_without_run_cctor(dispose, &imported, nullptr);
+        if (result.is_err())
+            vm::Exception::set_current_exception(static_cast<vm::RtException*>(original));
         gc::GcRoots::unregister_slot(&original);
+        RET_ERR_ON_FAIL(result);
+        RET_ERR_ON_FAIL(disposed);
     }
-    return result;
+    RET_VOID_OK();
 }
 
 static RtResultVoid get_subject_name_hash(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const RtStackObject* args,
