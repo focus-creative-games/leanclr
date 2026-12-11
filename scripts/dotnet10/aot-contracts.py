@@ -16,7 +16,11 @@ def checked(command, log):
     with log.open('w', encoding='utf-8') as stream:
         process = subprocess.run(list(map(str, command)), cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
     if process.returncode:
-        raise RuntimeError(f'{log}: {process.returncode}\n{log.read_text(encoding="utf-8", errors="replace")[-4000:]}')
+        details = log.read_text(encoding="utf-8", errors="replace")[-4000:]
+        if os.environ.get('GITHUB_ACTIONS') == 'true':
+            annotation = details.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            print(f'::error title={log.name}::{annotation}', flush=True)
+        raise RuntimeError(f'{log}: {process.returncode}\n{details}')
 
 
 def main():
