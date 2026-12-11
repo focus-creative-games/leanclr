@@ -60,11 +60,27 @@ def main():
         fixture = Path(temporary)
         key = fixture / 'server.key'
         pem = fixture / 'server.pem'
-        der = fixture / 'server.der'
-        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2',
-                        '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost',
-                        '-keyout', key, '-out', pem], check=True, capture_output=True)
-        subprocess.run(['openssl', 'x509', '-in', pem, '-outform', 'DER', '-out', der], check=True, capture_output=True)
+        request = fixture / 'server.csr'
+        ca_key = fixture / 'ca.key'
+        ca_pem = fixture / 'ca.pem'
+        der = fixture / 'ca.der'
+        extensions = fixture / 'server.ext'
+        extensions.write_text('basicConstraints=critical,CA:FALSE\n'
+                              'keyUsage=critical,digitalSignature,keyEncipherment\n'
+                              'extendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost\n', encoding='ascii')
+        commands = [
+            ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=LeanCLR Test CA',
+             '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign',
+             '-keyout', ca_key, '-out', ca_pem],
+            ['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-keyout', key, '-out', request],
+            ['x509', '-req', '-in', request, '-CA', ca_pem, '-CAkey', ca_key, '-set_serial', '1', '-days', '2',
+             '-extfile', extensions, '-out', pem],
+            ['x509', '-in', ca_pem, '-outform', 'DER', '-out', der],
+        ]
+        for command in commands:
+            result = subprocess.run(['openssl', *command], capture_output=True, text=True)
+            if result.returncode:
+                raise RuntimeError(result.stderr)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(pem, key)
@@ -85,7 +101,7 @@ def main():
                 for name in ('hotspot-aot', 'hotspot-interp'):
                     exe = build / (name + ('.exe' if os.name == 'nt' else ''))
                     logged([exe, managed], out / f'tls-{name}.log', env)
-                print('TLS reference and both LeanCLR backends passed')
+                print('TLS passed on both LeanCLR backends' + (' and reference Mono' if reference else ''))
             finally:
                 server.shutdown()
                 worker.join()

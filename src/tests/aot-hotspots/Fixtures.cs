@@ -297,11 +297,14 @@ public static class HotspotFixtures
     static void TlsProbeImpl(string portText, string certPath)
     {
         int port = int.Parse(portText, System.Globalization.CultureInfo.InvariantCulture);
+        Console.WriteLine("TLS untrusted certificate");
+        CheckTlsAuthentication(port, "localhost", false);
         var old = Mono.Security.Interface.MonoTlsSettings.DefaultSettings;
         var settings = old.Clone();
         var trust = new System.Security.Cryptography.X509Certificates.X509CertificateCollection();
-        trust.Add(new System.Security.Cryptography.X509Certificates.X509Certificate2(
-            System.IO.File.ReadAllBytes(certPath)));
+        var certificate = new System.Security.Cryptography.X509Certificates.X509Certificate2(
+            System.IO.File.ReadAllBytes(certPath));
+        trust.Add(certificate);
         settings.TrustAnchors = trust;
         Mono.Security.Interface.MonoTlsSettings.DefaultSettings = settings;
         try
@@ -311,10 +314,12 @@ public static class HotspotFixtures
             {
                 client.Timeout = TimeSpan.FromSeconds(5);
                 var url = "https://localhost:" + port + "/";
+                Console.WriteLine("TLS HTTP response");
                 if (client.GetStringAsync(url).GetAwaiter().GetResult() != "secure")
                     throw new Exception("HTTPS response");
                 using (var cancel = new System.Threading.CancellationTokenSource())
                 {
+                    Console.WriteLine("TLS HTTP cancellation");
                     cancel.CancelAfter(100);
                     try
                     {
@@ -325,25 +330,50 @@ public static class HotspotFixtures
                 }
             }
 
-            using (var tcp = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork))
+            using (var handler = new System.Net.Http.HttpClientHandler { UseProxy = false })
+            using (var client = new System.Net.Http.HttpClient(handler))
             {
-                tcp.Connect(System.Net.IPAddress.Loopback, port);
-                tcp.ReceiveTimeout = 5000;
-                tcp.SendTimeout = 5000;
-                using (var ssl = new System.Net.Security.SslStream(tcp.GetStream()))
+                Console.WriteLine("TLS HTTP timeout");
+                client.Timeout = TimeSpan.FromMilliseconds(500);
+                try
                 {
-                    try
-                    {
-                        ssl.AuthenticateAsClient("invalid.test");
-                        throw new Exception("HTTPS accepted a mismatched hostname");
-                    }
-                    catch (System.Security.Authentication.AuthenticationException) { }
+                    using (client.GetAsync("https://localhost:" + port + "/stall").GetAwaiter().GetResult()) { }
+                    throw new Exception("HTTPS request ignored timeout");
                 }
+                catch (OperationCanceledException) { }
             }
+            Console.WriteLine("TLS trusted certificate and hostname mismatch");
+            CheckTlsAuthentication(port, "localhost", true);
+            CheckTlsAuthentication(port, "invalid.test", false);
         }
         finally
         {
             Mono.Security.Interface.MonoTlsSettings.DefaultSettings = old;
+            certificate.Dispose();
+        }
+    }
+
+    static void CheckTlsAuthentication(int port, string hostname, bool trusted)
+    {
+        using (var tcp = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork))
+        {
+            tcp.Connect(System.Net.IPAddress.Loopback, port);
+            tcp.ReceiveTimeout = 5000;
+            tcp.SendTimeout = 5000;
+            using (var ssl = new System.Net.Security.SslStream(tcp.GetStream()))
+            {
+                try
+                {
+                    ssl.AuthenticateAsClient(hostname);
+                }
+                catch (System.Security.Authentication.AuthenticationException)
+                {
+                    if (trusted) throw;
+                    return;
+                }
+                if (!trusted || !ssl.IsAuthenticated)
+                    throw new Exception("Unexpected certificate validation result for " + hostname);
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 #include "mono_btls.h"
 
+#include "interp/eval_stack_op.h"
 #include "vm/internal_calls.h"
 #include "vm/pinvoke.h"
 
@@ -276,12 +277,46 @@ static RtResultVoid invoke_btls(metadata::RtManagedMethodPointer, const metadata
     RET_VOID_OK();
 }
 
-static RtResultVoid btls_available(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const RtStackObject*, RtStackObject* ret) noexcept
+static RtResultVoid get_subject_name_hash(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const RtStackObject* args,
+                                          RtStackObject* ret) noexcept
 {
-    ret->i32 = available;
+    if (!args[0].obj)
+        RET_ERR(RtErr::NullReference);
+    const auto* check = vm::Class::get_method_for_name(method->parent, "CheckThrow", 0, true);
+    const auto* handle_getter = vm::Class::get_method_for_name(method->parent, "get_Handle", 0, false);
+    if (!check || !handle_getter)
+        RET_ERR(RtErr::NotSupported);
+
+    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(check, args, nullptr));
+    RtStackObject handle{};
+    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(handle_getter, args, &handle));
+    if (!handle.obj)
+        RET_ERR(RtErr::InvalidOperation);
+
+    using CopyName = void*(LEANCLR_PINVOKE_CALL_CDECL*)(void*);
+    using HashName = int64_t(LEANCLR_PINVOKE_CALL_CDECL*)(void*);
+    using FreeName = void(LEANCLR_PINVOKE_CALL_CDECL*)(void*);
+    const auto copy = reinterpret_cast<CopyName>(lookup("mono_btls_x509_get_subject_name")->function);
+    const auto hash = reinterpret_cast<HashName>(lookup("mono_btls_x509_name_hash")->function);
+    const auto free = reinterpret_cast<FreeName>(lookup("mono_btls_x509_name_free")->function);
+    void* name = copy(reinterpret_cast<void*>(vmutils::SafeHandle::get_handle(handle.obj)));
+    if (!name)
+        RET_ERR(RtErr::OutOfMemory);
+    // The native accessor returns an owned copy. Mono's managed accessor
+    // wraps it in a non-owning handle on the trust-anchor lookup path.
+    ret->i64 = hash(name);
+    free(name);
     RET_VOID_OK();
 }
+
 #endif
+
+static RtResultVoid btls_available(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
+                                   interp::RtStackObject* ret) noexcept
+{
+    ret->i32 = btls_is_available();
+    RET_VOID_OK();
+}
 } // namespace
 
 bool btls_is_available()
@@ -295,6 +330,7 @@ bool btls_is_available()
 
 void register_btls_imports()
 {
+    vm::InternalCalls::register_internal_call("Mono.Net.Security.MonoTlsProviderFactory::IsBtlsSupported()", nullptr, btls_available);
 #if defined(LEANCLR_ENABLE_MONO_BTLS)
     const char* path = nullptr;
     if (host::Services::query_string(host::StringQuery::EnvironmentVariable, "LEANCLR_MONO_BTLS_LIBRARY", &path) || !path || !*path)
@@ -324,7 +360,7 @@ void register_btls_imports()
     for (const auto& entry : imports)
         if (!vm::PInvokes::get_pinvoke(entry.signature))
             vm::PInvokes::register_pinvoke(entry.signature, entry.function, invoke_btls);
-    vm::InternalCalls::register_internal_call("Mono.Net.Security.MonoTlsProviderFactory::IsBtlsSupported()", nullptr, btls_available);
+    vm::InternalCalls::register_internal_call("Mono.Btls.MonoBtlsX509::GetSubjectNameHash()", nullptr, get_subject_name_hash);
     available = true;
 #endif
 }

@@ -328,9 +328,12 @@ int pool_busy()
 {
     if (auto* ex = Exception::get_current_exception())
     {
-        host::Services::logf(host::LogLevel::Error, "Unhandled worker exception: %s", ex->klass->name);
+        host::Services::log(host::LogLevel::Error, "Unhandled worker exception");
         for (auto* e = ex; e; e = e->inner_exception)
         {
+            utils::Utf8StringBuilder description;
+            Exception::format_exception(e, description);
+            host::Services::log(host::LogLevel::Error, description.get_const_chars());
             for (int i = 0; e->trace_ips && i < Array::get_array_length(e->trace_ips); ++i)
             {
                 auto* f = Array::get_array_data_at<RtStackFrame*>(e->trace_ips, i);
