@@ -45,10 +45,19 @@ RtResult<vm::RtReflectionMethod*> SystemReflectionRuntimeMethodInfo::get_method_
             if (method_klass != klass)
             {
                 size_t index = vm::Method::get_method_index_in_class(method);
+                if (index >= klass->method_count)
+                    RET_OK(nullptr);
                 target_method = klass->methods[index];
                 if (target_method == nullptr)
-                {
                     RET_OK(nullptr);
+
+                if (method->generic_method && method->generic_method->generic_context.method_inst)
+                {
+                    const auto* class_inst = vm::Class::is_generic_inst(klass) ? klass->by_val->data.generic_class->class_inst : nullptr;
+                    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, definition,
+                                                            vm::Method::get_method_by_method_def_gid(method->generic_method->base_method_gid));
+                    UNWRAP_OR_RET_ERR_ON_FAIL(target_method,
+                                              vm::GenericMethod::get_method(definition, class_inst, method->generic_method->generic_context.method_inst));
                 }
             }
         }

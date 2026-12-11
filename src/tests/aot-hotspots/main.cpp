@@ -458,6 +458,7 @@ int main(int argc, char** argv)
     invoke_finalizer_case("CultureProbe");
 #ifndef __EMSCRIPTEN__
     invoke_finalizer_case("PlatformProbe");
+    invoke_finalizer_case("GenericBclProbe");
     invoke_finalizer_case("FileProbe");
     invoke_finalizer_case("CompressionProbe");
     invoke_finalizer_case("NetworkProbe");

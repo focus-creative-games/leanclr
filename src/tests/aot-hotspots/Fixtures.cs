@@ -237,6 +237,35 @@ public static class HotspotFixtures
         }
         finally { Environment.SetEnvironmentVariable(name, old); }
     }
+    sealed class ReflectionBox<T>
+    {
+        public ReflectionBox(T value) { Value = value; }
+        public T Value;
+        public U Echo<U>(U value) { return value; }
+    }
+
+    public static void GenericBclProbe()
+    {
+        var open = typeof(ReflectionBox<>);
+        var closed = typeof(ReflectionBox<int>);
+        var constructor = System.Reflection.Emit.TypeBuilder.GetConstructor(closed, open.GetConstructors()[0]);
+        var value = (ReflectionBox<int>)constructor.Invoke(new object[] { 42 });
+        if (constructor.DeclaringType != closed || value.Value != 42)
+            throw new Exception("generic constructor mapping");
+
+        var echo = open.GetMethod("Echo").MakeGenericMethod(typeof(string));
+        var mapped = (System.Reflection.MethodInfo)System.Reflection.MethodBase.GetMethodFromHandle(echo.MethodHandle, closed.TypeHandle);
+        if (mapped.DeclaringType != closed || mapped.GetGenericArguments()[0] != typeof(string) ||
+            (string)mapped.Invoke(value, new object[] { "mapped" }) != "mapped")
+            throw new Exception("generic method mapping");
+
+        var array = new System.Collections.Generic.KeyValuePair<int, string>[1];
+        System.Collections.Generic.IList<System.Collections.Generic.KeyValuePair<int, string>> list = array;
+        list[0] = new System.Collections.Generic.KeyValuePair<int, string>(42, "array");
+        if (list[0].Key != 42 || list[0].Value != "array")
+            throw new Exception("generic array list value");
+    }
+
     public static void FileProbe()
     {
         if (!System.IO.Path.IsPathRooted("/test")) throw new Exception("root separator " + System.IO.Path.DirectorySeparatorChar);
@@ -733,7 +762,7 @@ public static class HotspotFixtures
 
     public static int Main(string[] args) {
         if(args.Length==1 && args[0]=="services"){
-            Services(); CultureProbe(); PlatformProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe();
+            Services(); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe();
             if(EmitConstant()!=42)throw new Exception("Mono Reflection.Emit");
             Console.WriteLine("Mono service contracts passed (including Reflection.Emit reference)");
             return 0;

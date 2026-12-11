@@ -1,6 +1,7 @@
 #include <iterator>
 #include "bcl/mono/managed_layouts.h"
 #include "system_runtimetype.h"
+#include "system_reflection_runtimemethodinfo.h"
 #include "icall_base.h"
 #include "vm/type.h"
 #include "vm/class.h"
@@ -1169,7 +1170,26 @@ static RtResultVoid get_interfaces_invoker(metadata::RtManagedMethodPointer, con
 }
 
 // Internal call registry
+template <bool Constructor>
+static RtResultVoid get_corresponding_inflated_member(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                                      interp::RtStackObject* ret) noexcept
+{
+    auto* type = EvalStackOp::get_param<vm::RtReflectionRuntimeType*>(args, 0);
+    auto* source = EvalStackOp::get_param<vm::RtReflectionMethod*>(args, 1);
+    if (!type || !source)
+        RET_ERR(RtErr::ArgumentNull);
+    if (!source->method || vm::Method::is_ctor(source->method) != Constructor)
+        RET_ERR(RtErr::Argument);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
+        vm::RtReflectionMethod*, result,
+        SystemReflectionRuntimeMethodInfo::get_method_from_handle_internal_type_native(source->method, type->reflection_type.type_handle, true));
+    EvalStackOp::set_return(ret, result);
+    RET_VOID_OK();
+}
+
 static vm::InternalCallEntry s_internal_call_entries_system_runtimetype[] = {
+    {"System.RuntimeType::GetCorrespondingInflatedConstructor(System.Reflection.ConstructorInfo)", nullptr, get_corresponding_inflated_member<true>},
+    {"System.RuntimeType::GetCorrespondingInflatedMethod(System.Reflection.MethodInfo)", nullptr, get_corresponding_inflated_member<false>},
     {"System.RuntimeType::make_array_type", (vm::InternalCallFunction)&SystemRuntimeType::make_array_type, make_array_type_invoker},
     {"System.RuntimeType::make_byref_type", (vm::InternalCallFunction)&SystemRuntimeType::make_byref_type, make_byref_type_invoker},
     {"System.RuntimeType::MakePointerType", (vm::InternalCallFunction)&SystemRuntimeType::make_pointer_type, make_pointer_type_invoker},
