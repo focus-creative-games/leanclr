@@ -63,7 +63,8 @@ enum class StringQuery
     Home,
     TempDirectory,
     CurrentDirectory,
-    NewLine
+    NewLine,
+    LocaleName
 };
 enum class IntegerQuery
 {

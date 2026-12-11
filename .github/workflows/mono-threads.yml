@@ -39,13 +39,15 @@ jobs:
           sudo apt-get install -y libffi-dev
           docker cp reference:/usr/lib/libmono-btls-shared.so out/reference/
           sha256sum out/reference/{mscorlib.dll,System.dll,libmono-btls-shared.so}
-          printf '#!/bin/sh\nexec docker exec reference mono "$@"\n' > "$RUNNER_TEMP/mono-reference"
+          printf '#!/bin/sh\nexec docker exec -e LC_ALL -e LEANCLR_TEST_CULTURE reference mono "$@"\n' > "$RUNNER_TEMP/mono-reference"
           chmod +x "$RUNNER_TEMP/mono-reference"
           echo "LEANCLR_MONO_BCL=$PWD/out/reference" >> "$GITHUB_ENV"
           echo "LEANCLR_MONO_REFERENCE=$RUNNER_TEMP/mono-reference" >> "$GITHUB_ENV"
       - run: python scripts/test/aot-hotspots.py ${{ matrix.args }} ${{ runner.os == 'Linux' && '--btls' || '' }}
         env:
           DOTNET_ROLL_FORWARD: LatestPatch
+          LC_ALL: ${{ runner.os == 'Linux' && 'fr_FR.UTF-8' || '' }}
+          LEANCLR_TEST_CULTURE: ${{ runner.os == 'Linux' && 'fr-FR' || '' }}
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
           TSAN_OPTIONS: halt_on_error=1
       - run: ctest --test-dir out/aot-hotspots/build -C Release --repeat until-fail:10 --output-on-failure

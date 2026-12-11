@@ -160,6 +160,9 @@ public static class HotspotFixtures
     public static void CultureProbe()
     {
         string text = "a\u4e2d\ud83c\udf0d";
+        var expectedCulture = Environment.GetEnvironmentVariable("LEANCLR_TEST_CULTURE");
+        if (!String.IsNullOrEmpty(expectedCulture) && System.Globalization.CultureInfo.CurrentCulture.Name != expectedCulture)
+            throw new Exception("Host culture selection");
         if (System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(text)) != text ||
             1.5.ToString("F1", new System.Globalization.CultureInfo("fr-FR")) != "1,5" ||
             new System.Globalization.RegionInfo("FR").ISOCurrencySymbol != "EUR" ||

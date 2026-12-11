@@ -2,6 +2,7 @@
 #include "bcl/mono/managed_layouts.h"
 #include "system_globalization_cultureinfo.h"
 #include "icall_base.h"
+#include "host/services.h"
 
 #include "utils/string_builder.h"
 #include "utils/string_util.h"
@@ -149,7 +150,23 @@ static RtResultVoid construct_internal_locale_from_name_invoker(metadata::RtMana
 
 RtResult<vm::RtString*> SystemGlobalizationCultureInfo::get_current_locale_name() noexcept
 {
-    RET_OK(vm::String::get_empty_string());
+    const char* locale = nullptr;
+    if (host::Services::query_string(host::StringQuery::LocaleName, nullptr, &locale) || !locale || !*locale)
+        return static_cast<vm::RtString*>(nullptr);
+
+    // POSIX locale identifiers may include an encoding or variant, for
+    // example fr_FR.UTF-8. CultureInfo expects the culture name on its own.
+    char name[85];
+    size_t length = 0;
+    for (; locale[length] && locale[length] != '.' && locale[length] != '@'; ++length)
+    {
+        if (length == sizeof(name) - 1)
+            return static_cast<vm::RtString*>(nullptr);
+        name[length] = locale[length] == '_' ? '-' : locale[length];
+    }
+    name[length] = 0;
+    const auto* culture = find_known_culture_by_name(name);
+    return culture ? vm::String::create_string_from_utf8cstr(idx2string(culture->name)) : static_cast<vm::RtString*>(nullptr);
 }
 
 /// @icall: System.Globalization.CultureInfo::get_current_locale_name

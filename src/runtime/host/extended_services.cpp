@@ -142,6 +142,22 @@ int32_t query_string(StringQuery query, const char* name, const char** value)
 #else
         return NotSupported;
 #endif
+    case StringQuery::LocaleName:
+#if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
+    {
+        wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
+        if (!GetUserDefaultLocaleName(locale, LOCALE_NAME_MAX_LENGTH))
+            return static_cast<int32_t>(GetLastError());
+        return utf8_result(locale, value);
+    }
+#elif LEANCLR_PLATFORM_POSIX && !LEANCLR_PLATFORM_PORTABLE
+        *value = std::getenv("LC_ALL");
+        if (!*value || !**value)
+            *value = std::getenv("LANG");
+        return 0;
+#else
+        return NotSupported;
+#endif
     case StringQuery::OsVersion:
 #if LEANCLR_PLATFORM_POSIX
     {
