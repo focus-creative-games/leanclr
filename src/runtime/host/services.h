@@ -127,6 +127,7 @@ struct ExtendedCallbacks
     int32_t (*remove_directory)(const char*);
     DirectoryCallbacks directories; // complete ownership domain, all or none
     ConsoleCallbacks console;
+    int32_t (*windows_folder_path)(int32_t folder, const char** value);
 };
 
 struct ServiceCallbacks

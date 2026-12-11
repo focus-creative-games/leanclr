@@ -10,6 +10,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <psapi.h>
+#if !LEANCLR_PLATFORM_PORTABLE
+#include <shlobj.h>
+#endif
 #include <direct.h>
 #elif LEANCLR_PLATFORM_POSIX
 #include <unistd.h>
@@ -37,6 +40,19 @@ int32_t utf8_result(const wchar_t* source, const char** value)
     return 0;
 }
 #endif
+#if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
+int32_t windows_folder_path(int32_t folder, const char** value)
+{
+    wchar_t path[MAX_PATH];
+    if (FAILED(SHGetFolderPathW(nullptr, folder, nullptr, SHGFP_TYPE_CURRENT, path)))
+    {
+        *value = nullptr;
+        return 0;
+    }
+    return utf8_result(path, value);
+}
+#endif
+
 int32_t query_string(StringQuery query, const char* name, const char** value)
 {
     static char buffer[4096];
@@ -339,6 +355,9 @@ ExtendedCallbacks make_default_extended_services()
     e.set_environment = set_environment;
     e.environment_names = environment_names;
     e.exit_process = exit_process;
+#if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
+    e.windows_folder_path = windows_folder_path;
+#endif
 #if !LEANCLR_PLATFORM_PORTABLE
     e.console = {platform::RtConsole::isatty, platform::RtConsole::internal_key_available, platform::RtConsole::set_echo, platform::RtConsole::set_break,
                  setup_console};

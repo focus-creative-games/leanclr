@@ -33,7 +33,7 @@ static RtStackObject native_argument(T value)
 }
 
 // Mono carries each callback's owner as a GCHandle in the first argument.
-// Its seven callback methods are static. The ABI adapters are fixed native
+// Its callback methods are static. The ABI adapters are fixed native
 // code and work even when the BCL is interpreted. Invocation never uses an
 // executable trampoline or a function pointer cast to call managed code.
 template <int Kind, class Return, Return Failure, class... Args>
@@ -77,6 +77,7 @@ using Verify = Callback<3, int32_t, 0, void*, int32_t, void*>;
 using Select = Callback<4, int32_t, 0, void*, int32_t, void*, void*>;
 using ServerName = Callback<5, int32_t, 0, void*>;
 using FindSubject = Callback<6, int32_t, 0, void*, void*, void**>;
+using PrintErrors = Callback<7, int32_t, 0, void*, void*, void*>;
 } // namespace
 #endif
 
@@ -109,6 +110,8 @@ metadata::RtNativeMethodPointer get_btls_callback(const metadata::RtMethodInfo* 
         return ServerName::bind(method);
     if (!std::strcmp(name, "Mono.Btls.MonoBtlsX509LookupMono::OnGetBySubject(System.IntPtr,System.IntPtr,System.IntPtr&)"))
         return FindSubject::bind(method);
+    if (!std::strcmp(name, "Mono.Btls.MonoBtlsSsl::PrintErrorsCallback(System.IntPtr,System.IntPtr,System.IntPtr)"))
+        return PrintErrors::bind(method);
 #else
     (void)method;
 #endif

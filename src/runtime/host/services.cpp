@@ -80,6 +80,7 @@ bool Services::configure(const ServiceCallbacks& callbacks)
     OVERRIDE(console.set_echo);
     OVERRIDE(console.set_break);
     OVERRIDE(console.setup);
+    OVERRIDE(windows_folder_path);
 #undef OVERRIDE
     return true;
 }

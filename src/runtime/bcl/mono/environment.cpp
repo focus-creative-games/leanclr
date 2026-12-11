@@ -198,9 +198,17 @@ RtResult<RtArray*> Environment::get_environment_variable_names()
     return result;
 }
 
-RtResult<vm::RtString*> Environment::get_windows_folder_path(int32_t)
+RtResult<vm::RtString*> Environment::get_windows_folder_path(int32_t folder)
 {
-    RETURN_NOT_IMPLEMENTED_ERROR();
+    const auto callback = host::Services::extended().windows_folder_path;
+    const char* path = nullptr;
+    if (callback)
+    {
+        const int32_t error = callback(folder, &path);
+        if (error)
+            return bcl::host_error(error);
+    }
+    return path ? String::create_string_from_utf8cstr(path) : String::get_empty_string();
 }
 
 RtResult<vm::RtArray*> Environment::get_logical_drives()

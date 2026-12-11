@@ -20,6 +20,7 @@
 #include <windows.h>
 #if !LEANCLR_PLATFORM_PORTABLE
 #include <iphlpapi.h>
+#include <wincrypt.h>
 #endif
 #endif
 namespace leanclr
@@ -1155,6 +1156,16 @@ static RtResultVoid file_time_to_offset_invoker(metadata::RtManagedMethodPointer
     return vm::Runtime::invoke_stackobject_arguments_without_run_cctor(ctor, ctor_args, nullptr);
 }
 
+static RtResultVoid crypt_find_oid_info_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                                interp::RtStackObject* ret) noexcept
+{
+    const auto key_type = interp::EvalStackOp::get_param<uint32_t>(args, 0);
+    auto* key = interp::EvalStackOp::get_param<void*>(args, 1);
+    const auto group = interp::EvalStackOp::get_param<uint32_t>(args, 2);
+    interp::EvalStackOp::set_return(ret, ::CryptFindOIDInfo(key_type, key, group));
+    RET_VOID_OK();
+}
+
 static RtResultVoid get_network_params_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
                                                interp::RtStackObject* ret) noexcept
 {
@@ -1178,6 +1189,8 @@ static RtResultVoid get_network_params_invoker(metadata::RtManagedMethodPointer,
 static vm::InternalCallEntry s_interop_internal_call_entries[] = {
 #if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
     {"Interop/Kernel32/FILE_TIME::ToDateTimeOffset()", nullptr, file_time_to_offset_invoker},
+    {"Interop/Crypt32::CryptFindOIDInfo(Interop/Crypt32/CryptOidInfoKeyType,System.IntPtr,System.Security.Cryptography.OidGroup)", nullptr,
+     crypt_find_oid_info_invoker},
     {"System.Net.NetworkInformation.Win32NetworkInterface::GetNetworkParams(System.IntPtr,System.Int32&)", nullptr, get_network_params_invoker},
 #endif
     {"System.Diagnostics.Process::GetProcessData(System.Int32,System.Int32,System.Int32&)", nullptr, process_data_invoker},
