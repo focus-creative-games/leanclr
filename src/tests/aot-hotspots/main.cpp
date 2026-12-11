@@ -60,7 +60,10 @@ static void require(bool ok, const char* message)
     if (!ok)
     {
         std::fprintf(stderr, "%s\n", message);
-        std::exit(1);
+        // Failed tests may still own live runtime workers. Skip global
+        // teardown on this path so it cannot mask the original assertion.
+        std::fflush(nullptr);
+        std::_Exit(1);
     }
 }
 

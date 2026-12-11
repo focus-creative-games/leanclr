@@ -132,9 +132,28 @@ static RtResultVoid hostname(metadata::RtManagedMethodPointer, const metadata::R
 #endif
 }
 
+#if !LEANCLR_PLATFORM_PORTABLE && !defined(__ANDROID__) && (defined(__linux__) || defined(__APPLE__))
+template <bool Domain>
+static RtResultVoid unix_network_name(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                      interp::RtStackObject* ret) noexcept
+{
+    auto* buffer = static_cast<vm::RtArray*>(args[0].obj);
+    const int32_t count = args[1].i32;
+    if (!buffer || count <= 0 || count > buffer->length)
+        RET_ERR(RtErr::Argument);
+    auto* output = vm::Array::get_array_data_start_as<char>(buffer);
+    ret->i32 = Domain ? getdomainname(output, static_cast<size_t>(count)) : gethostname(output, static_cast<size_t>(count));
+    RET_VOID_OK();
+}
+#endif
+
 utils::Span<vm::InternalCallEntry> dns_internal_calls()
 {
     static vm::InternalCallEntry entries[] = {
+#if !LEANCLR_PLATFORM_PORTABLE && !defined(__ANDROID__) && (defined(__linux__) || defined(__APPLE__))
+        {"System.Net.NetworkInformation.CommonUnixIPGlobalProperties::getdomainname(System.Byte[],System.Int32)", nullptr, unix_network_name<true>},
+        {"System.Net.NetworkInformation.CommonUnixIPGlobalProperties::gethostname(System.Byte[],System.Int32)", nullptr, unix_network_name<false>},
+#endif
         {"System.Net.Dns::GetHostByName_icall(System.String,System.String&,System.String[]&,System.String[]&,System.Int32)", nullptr, lookup<false>},
         {"System.Net.Dns::GetHostByAddr_icall(System.String,System.String&,System.String[]&,System.String[]&,System.Int32)", nullptr, lookup<true>},
         {"System.Net.Dns::GetHostName_icall(System.String&)", nullptr, hostname}};
