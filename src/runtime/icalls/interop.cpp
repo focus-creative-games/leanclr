@@ -16,6 +16,9 @@
 
 #if LEANCLR_PLATFORM_WIN
 #include <windows.h>
+#if !LEANCLR_PLATFORM_PORTABLE
+#include <iphlpapi.h>
+#endif
 #endif
 namespace leanclr
 {
@@ -1122,7 +1125,31 @@ static RtResultVoid process_data_invoker(metadata::RtManagedMethodPointer, const
     RET_VOID_OK();
 }
 
+#if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
+static RtResultVoid get_network_params_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                               interp::RtStackObject* ret) noexcept
+{
+    auto* buffer = interp::EvalStackOp::get_param<FIXED_INFO*>(args, 0);
+    auto* length = interp::EvalStackOp::get_param<int32_t*>(args, 1);
+    if (*length < 0)
+    {
+        interp::EvalStackOp::set_return(ret, static_cast<int32_t>(ERROR_INVALID_PARAMETER));
+        RET_VOID_OK();
+    }
+    ULONG size = static_cast<ULONG>(*length);
+    const DWORD status = ::GetNetworkParams(buffer, &size);
+    if (size > INT32_MAX)
+        RET_ERR(RtErr::Overflow);
+    *length = static_cast<int32_t>(size);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(status));
+    RET_VOID_OK();
+}
+#endif
+
 static vm::InternalCallEntry s_interop_internal_call_entries[] = {
+#if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
+    {"System.Net.NetworkInformation.Win32NetworkInterface::GetNetworkParams(System.IntPtr,System.Int32&)", nullptr, get_network_params_invoker},
+#endif
     {"System.Diagnostics.Process::GetProcessData(System.Int32,System.Int32,System.Int32&)", nullptr, process_data_invoker},
     {"System.IO.Compression.DeflateStreamNative::CreateZStream(System.IO.Compression.CompressionMode,System.Boolean,System.IO.Compression.DeflateStreamNative/"
      "UnmanagedReadOrWrite,System.IntPtr)",

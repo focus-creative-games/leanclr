@@ -135,7 +135,10 @@ public static class HotspotFixtures
                 throw new Exception("UDP payload or source");
         }
     }
-    public static void HttpProbe()
+    public static void HttpProbe() { HttpProbeImpl(false); }
+    public static void HttpClientProbe() { HttpProbeImpl(true); }
+
+    static void HttpProbeImpl(bool useHttpClient)
     {
         using (var listener=new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
             System.Net.Sockets.SocketType.Stream,System.Net.Sockets.ProtocolType.Tcp))
@@ -162,14 +165,28 @@ public static class HotspotFixtures
                     }
                 }
             });
-            System.Net.WebRequest.DefaultWebProxy=null;
-            var request=(System.Net.HttpWebRequest)System.Net.WebRequest.Create("http://127.0.0.1:"+port+"/mono");
-            request.Proxy=null;
-            request.Timeout=5000;
-            request.ReadWriteTimeout=5000;
-            using(var response=(System.Net.HttpWebResponse)request.GetResponse())
-            using(var reader=new System.IO.StreamReader(response.GetResponseStream())){
-                if(response.StatusCode!=System.Net.HttpStatusCode.OK || reader.ReadToEnd()!="OK")throw new Exception("HTTP response");
+            string address = "http://127.0.0.1:" + port + "/mono";
+            if (useHttpClient)
+            {
+                using (var handler = new System.Net.Http.HttpClientHandler { UseProxy = false })
+                using (var client = new System.Net.Http.HttpClient(handler))
+                {
+                    client.Timeout = TimeSpan.FromSeconds(5);
+                    if (client.GetStringAsync(address).GetAwaiter().GetResult() != "OK")
+                        throw new Exception("HttpClient response");
+                }
+            }
+            else
+            {
+                System.Net.WebRequest.DefaultWebProxy = null;
+                var request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(address);
+                request.Proxy = null;
+                request.Timeout = 5000;
+                request.ReadWriteTimeout = 5000;
+                using (var response = (System.Net.HttpWebResponse)request.GetResponse())
+                using (var reader = new System.IO.StreamReader(response.GetResponseStream()))
+                    if (response.StatusCode != System.Net.HttpStatusCode.OK || reader.ReadToEnd() != "OK")
+                        throw new Exception("HTTP response");
             }
             if(!serving.Wait(5000))throw new Exception("HTTP server timeout");
         }
@@ -762,7 +779,7 @@ public static class HotspotFixtures
 
     public static int Main(string[] args) {
         if(args.Length==1 && args[0]=="services"){
-            Services(); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe();
+            Services(); CultureProbe(); PlatformProbe(); GenericBclProbe(); FileProbe(); CompressionProbe(); NetworkProbe(); SocketProbe(); DatagramProbe(); CryptoProbe(); HttpProbe(); HttpClientProbe();
             if(EmitConstant()!=42)throw new Exception("Mono Reflection.Emit");
             Console.WriteLine("Mono service contracts passed (including Reflection.Emit reference)");
             return 0;

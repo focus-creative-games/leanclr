@@ -31,7 +31,7 @@ jobs:
           docker run -d --name reference -v "$PWD:$PWD" -w "$PWD" debian:trixie-slim sleep infinity
           docker exec reference sh -ec '
             apt-get update -qq
-            apt-get install -y mono-runtime libmono-system-core4.0-cil libmono-system-security4.0-cil
+            apt-get install -y mono-runtime libmono-system-core4.0-cil libmono-system-security4.0-cil libmono-system-net-http4.0-cil
             mono --version | grep -F 6.12.0.199
             mkdir -p out/reference
             cp -L /usr/lib/mono/4.5/*.dll out/reference/

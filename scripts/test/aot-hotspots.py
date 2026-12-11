@@ -37,9 +37,9 @@ def main():
         version, path = sdk.split(' [', 1)
         compiler = ['dotnet', Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll', '/langversion:5']
     run([*compiler, '/nologo', '/noconfig', '/optimize+', '/nostdlib+', '/target:exe', '/out:' + str(stage / 'HotspotFixtures.dll'),
-         '/r:' + str(bcl / 'mscorlib.dll'), '/r:' + str(bcl / 'System.dll'), SOURCE / 'Fixtures.cs'], 'csc')
+         '/r:' + str(bcl / 'mscorlib.dll'), '/r:' + str(bcl / 'System.dll'), '/r:' + str(bcl / 'System.Net.Http.dll'), SOURCE / 'Fixtures.cs'], 'csc')
     shutil.copy2(bcl / 'mscorlib.dll', stage)
-    for assembly in ['System','Mono.Security','System.Configuration','System.Xml','System.Security','System.Numerics','System.Core']:
+    for assembly in ['System','Mono.Security','System.Configuration','System.Xml','System.Security','System.Numerics','System.Core','System.Net.Http']:
         shutil.copy2(bcl / (assembly + '.dll'), stage)
     if os.getenv('LEANCLR_MONO_REFERENCE'):
         run([os.environ['LEANCLR_MONO_REFERENCE'], stage / 'HotspotFixtures.dll', 'services'], 'mono-reference')
