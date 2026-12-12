@@ -580,9 +580,77 @@ static RtResultVoid fail_initializer(metadata::RtClass* klass, RtErr error)
     RET_ERR(error);
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+namespace
+{
+// Links exist only while an initializer runs or a thread waits. Access is protected
+// by VM admission. Following class ownership afresh avoids retaining an exited worker.
+class ActiveInitializer
+{
+    static ActiveInitializer* first;
+    static thread_local const metadata::RtClass* waiting_for;
+    static std::condition_variable_any changed;
+
+    const metadata::RtClass* klass;
+    const metadata::RtClass** owner_wait = &waiting_for;
+    ActiveInitializer* next = first;
+    ActiveInitializer** previous = &first;
+    bool has_waiters = false;
+
+    static ActiveInitializer* find(const metadata::RtClass* type)
+    {
+        for (auto* entry = first; entry; entry = entry->next)
+            if (entry->klass == type)
+                return entry;
+        return nullptr;
+    }
+
+  public:
+    explicit ActiveInitializer(const metadata::RtClass* type) : klass(type)
+    {
+        if (next)
+            next->previous = &next;
+        first = this;
+    }
+
+    ~ActiveInitializer()
+    {
+        *previous = next;
+        if (next)
+            next->previous = previous;
+        if (has_waiters)
+            changed.notify_all();
+    }
+
+    ActiveInitializer(const ActiveInitializer&) = delete;
+
+    static void wait(const metadata::RtClass* type)
+    {
+        auto* owner = find(type);
+        assert(owner);
+        for (auto* link = owner; link; link = find(*link->owner_wait))
+            if (link->owner_wait == &waiting_for)
+                return; // Recursive access or an initialization dependency cycle.
+        owner->has_waiters = true;
+        waiting_for = type;
+        changed.wait(execution, [&] { return type->cctor_status != metadata::RtCCtorStatus::Initing; });
+        waiting_for = nullptr;
+    }
+};
+
+ActiveInitializer* ActiveInitializer::first = nullptr;
+thread_local const metadata::RtClass* ActiveInitializer::waiting_for = nullptr;
+std::condition_variable_any ActiveInitializer::changed;
+} // namespace
+#endif
+
 static RtResultVoid run_initializer(const metadata::RtClass* type, bool run_module)
 {
     auto* klass = const_cast<metadata::RtClass*>(type);
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (klass->cctor_status == metadata::RtCCtorStatus::Initing)
+        ActiveInitializer::wait(klass);
+#endif
     if (klass->cctor_status == metadata::RtCCtorStatus::Failed)
     {
         const auto& failure = get_s_initializer_failures().at(klass);
@@ -590,10 +658,12 @@ static RtResultVoid run_initializer(const metadata::RtClass* type, bool run_modu
             Exception::set_current_exception(failure.exception);
         RET_ERR(failure.error);
     }
-    // Recursive access on the single runtime thread observes partial initialization.
     if (klass->cctor_status != metadata::RtCCtorStatus::NotInited)
         RET_VOID_OK();
     RET_ERR_ON_FAIL(Class::initialize_all(klass));
+#if defined(LEANCLR_EXECUTION_FULL)
+    ActiveInitializer initializing(klass);
+#endif
     Class::set_cctor_initing(klass);
     if (run_module)
     {
@@ -625,7 +695,7 @@ RtResultVoid Runtime::run_class_static_constructor_hierarchy(const metadata::RtC
         return RtErr::InvalidOperation;
     assert(klass);
     if (klass->cctor_status == metadata::RtCCtorStatus::Initing)
-        RET_VOID_OK();
+        return run_initializer(klass, true);
     if (Class::is_cctor_not_finished(klass))
     {
         RET_ERR_ON_FAIL(run_class_static_constructor(klass));

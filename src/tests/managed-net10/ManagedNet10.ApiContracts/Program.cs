@@ -9,6 +9,11 @@ internal static class Program
             FullWorkerLifecycle();
             return;
         }
+        if (args.Length == 1 && args[0] == nameof(FullTypeInitialization))
+        {
+            FullTypeInitialization();
+            return;
+        }
         if (args.Length == 1 && args[0] == nameof(FullMonitor))
         {
             FullMonitor();
@@ -97,6 +102,81 @@ internal static class Program
         var signal = new Thread(() => manual.Set());
         signal.Start();
         Check(manual.WaitOne(5000) && signal.Join(5000), "manual wait-one handoff");
+    }
+
+    private static int initEntered, releaseInit, readerStarted, initializations;
+    private sealed class SharedType<T>
+    {
+        public static readonly int Value;
+        static SharedType()
+        {
+            Interlocked.Increment(ref initializations);
+            Volatile.Write(ref initEntered, 1);
+            while (Volatile.Read(ref releaseInit) == 0) Thread.Yield();
+            if (typeof(T) == typeof(string)) throw new InvalidOperationException();
+            Value = 42;
+        }
+    }
+
+    private static int ReadInitialized<T>()
+    {
+        try { return SharedType<T>.Value; }
+        catch (TypeInitializationException e) when (e.InnerException is InvalidOperationException) { return -1; }
+    }
+
+    private static void CheckInitialization<T>(int expected)
+    {
+        initEntered = releaseInit = readerStarted = initializations = 0;
+        int a = 0, b = 0;
+        var owner = new Thread(() => a = ReadInitialized<T>());
+        var reader = new Thread(() =>
+        {
+            Volatile.Write(ref readerStarted, 1);
+            b = ReadInitialized<T>();
+        });
+        owner.Start();
+        while (Volatile.Read(ref initEntered) == 0) Thread.Yield();
+        reader.Start();
+        while (Volatile.Read(ref readerStarted) == 0) Thread.Yield();
+        bool returnedEarly = reader.Join(30);
+        Volatile.Write(ref releaseInit, 1);
+        Check(owner.Join(5000) && reader.Join(5000), "type initializer waiter completion");
+        Check(!returnedEarly && a == expected && b == expected && initializations == 1, "type initializer publication");
+    }
+
+    private static int leftEntered, rightEntered;
+    private static class CycleLeft
+    {
+        public static readonly int Value;
+        static CycleLeft()
+        {
+            Volatile.Write(ref leftEntered, 1);
+            while (Volatile.Read(ref rightEntered) == 0) Thread.Yield();
+            Value = CycleRight.Value + 1;
+        }
+    }
+    private static class CycleRight
+    {
+        public static readonly int Value;
+        static CycleRight()
+        {
+            Volatile.Write(ref rightEntered, 1);
+            while (Volatile.Read(ref leftEntered) == 0) Thread.Yield();
+            Value = CycleLeft.Value + 1;
+        }
+    }
+
+    public static void FullTypeInitialization()
+    {
+        CheckInitialization<int>(42);
+        CheckInitialization<string>(-1);
+        int left = 0, right = 0;
+        var first = new Thread(() => left = CycleLeft.Value);
+        var second = new Thread(() => right = CycleRight.Value);
+        first.Start();
+        second.Start();
+        Check(first.Join(5000) && second.Join(5000), "cyclic type initializer completion");
+        Check(left + right == 3 && left * right == 2, "only the cyclic dependency observes partial initialization");
     }
 
     public static void FullMonitor()

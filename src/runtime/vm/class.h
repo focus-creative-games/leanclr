@@ -303,7 +303,11 @@ class Class
 
     static bool is_cctor_not_finished(const metadata::RtClass* klass)
     {
+#if defined(LEANCLR_EXECUTION_FULL)
+        return klass->cctor_status != metadata::RtCCtorStatus::InitSelf && klass->cctor_status != metadata::RtCCtorStatus::InitHierarchy;
+#else
         return klass->cctor_status == metadata::RtCCtorStatus::NotInited || klass->cctor_status == metadata::RtCCtorStatus::Failed;
+#endif
     }
 
     static bool is_cctor_not_finished_hierarchy(const metadata::RtClass* klass)
