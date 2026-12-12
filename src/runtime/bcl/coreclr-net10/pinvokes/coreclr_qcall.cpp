@@ -7407,6 +7407,7 @@ void register_coreclr_qcall_pinvokes() noexcept
     register_windows_tls();
 #elif defined(__linux__)
     register_linux_crypto();
+    register_linux_chain_callback();
     // Windows CoreLib probes the time-zone registry before falling back to
     // the host's TIME_ZONE_INFORMATION. Linux has no Windows registry.
     constexpr auto open_registry_key = +[](intptr_t, const char16_t*, uint32_t, uint32_t, intptr_t* handle) -> int32_t

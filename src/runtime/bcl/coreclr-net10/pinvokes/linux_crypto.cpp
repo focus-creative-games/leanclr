@@ -24,9 +24,11 @@ extern "C"
     int32_t CryptoNative_BioSeek(BIO* bio, int32_t ofs);
     int32_t CryptoNative_BioTell(BIO* bio);
     int32_t CryptoNative_BioWrite(BIO* b, const void* buf, int32_t len);
+    int32_t CryptoNative_CheckX509IpAddress(X509* x509, const uint8_t* addressBytes, int32_t addressBytesLen, const char* hostname, int32_t cchHostname);
     BIO* CryptoNative_CreateMemoryBio(void);
     void CryptoNative_EnsureLibSslInitialized(void);
     int32_t CryptoNative_EnsureOpenSslInitialized(void);
+    void CryptoNative_ErrClearError(void);
     int32_t CryptoNative_EvpDigestOneShot(const EVP_MD* type, const void* source, int32_t sourceSize, uint8_t* md, uint32_t* mdSize);
     const EVP_MD* CryptoNative_EvpMd5(void);
     int32_t CryptoNative_EvpMdSize(const EVP_MD* md);
@@ -34,16 +36,29 @@ extern "C"
     const EVP_MD* CryptoNative_EvpSha256(void);
     const EVP_MD* CryptoNative_EvpSha384(void);
     const EVP_MD* CryptoNative_EvpSha512(void);
+    int32_t CryptoNative_GetAsn1StringBytes(ASN1_STRING* asn1, uint8_t* pBuf, int32_t cBuf);
     int32_t CryptoNative_GetMaxMdSize(void);
+    const ASN1_OBJECT* CryptoNative_GetObjectDefinitionByName(const char* friendlyName);
     int32_t CryptoNative_GetRandomBytes(uint8_t* buf, int32_t num);
+    int32_t CryptoNative_GetX509NameRawBytes(X509_NAME* x509Name, uint8_t* pBuf, int32_t cBuf);
+    const char* CryptoNative_GetX509RootStoreFile(uint8_t* defaultPath);
+    const char* CryptoNative_GetX509RootStorePath(uint8_t* defaultPath);
     X509* CryptoNative_GetX509StackField(STACK_OF(X509) * stack, int loc);
     int32_t CryptoNative_GetX509StackFieldCount(STACK_OF(X509) * stack);
+    int32_t CryptoNative_GetX509Thumbprint(X509* x509, uint8_t* pBuf, int32_t cBuf);
     int32_t CryptoNative_HmacOneShot(const EVP_MD* type, const uint8_t* key, int32_t keySize, const uint8_t* source, int32_t sourceSize, uint8_t* md,
                                      int32_t* mdSize);
     int32_t CryptoNative_IsSslRenegotiatePending(SSL* ssl);
     int32_t CryptoNative_IsSslStateOK(SSL* ssl);
+    int32_t CryptoNative_LookupFriendlyNameByOid(const char* oidValue, const char** friendlyName);
+    STACK_OF(X509) * CryptoNative_NewX509Stack(void);
+    int32_t CryptoNative_ObjObj2Txt(char* buf, int32_t buf_len, const ASN1_OBJECT* a);
+    int32_t CryptoNative_ObjTxt2Nid(const char* sn);
     int64_t CryptoNative_OpenSslVersionNumber(void);
+    X509* CryptoNative_PemReadX509FromBio(BIO* bio);
+    int32_t CryptoNative_PushX509StackField(STACK_OF(X509) * stack, X509* x509);
     X509* CryptoNative_ReadX509AsDerFromBio(BIO* bio);
+    void CryptoNative_RecursiveFreeX509Stack(STACK_OF(X509) * stack);
     SSL* CryptoNative_SslCreate(SSL_CTX* ctx);
     SSL_CTX* CryptoNative_SslCtxCreate(const SSL_METHOD* method);
     void CryptoNative_SslCtxDestroy(SSL_CTX* ctx);
@@ -75,9 +90,35 @@ extern "C"
     const SSL_METHOD* CryptoNative_SslV2_3Method(void);
     int32_t CryptoNative_SslWrite(SSL* ssl, const void* buf, int32_t num, int32_t* error);
     int32_t CryptoNative_Tls13Supported(void);
+    X509_STORE* CryptoNative_X509ChainNew(X509Stack* systemTrust, X509Stack* userTrust);
     int32_t CryptoNative_X509CheckPurpose(X509* x, int32_t id, int32_t ca);
     void CryptoNative_X509Destroy(X509* a);
+    ASN1_OCTET_STRING* CryptoNative_X509ExtensionGetData(X509_EXTENSION* x);
+    ASN1_OBJECT* CryptoNative_X509ExtensionGetOid(X509_EXTENSION* x);
+    ASN1_OCTET_STRING* CryptoNative_X509FindExtensionData(X509* x, int32_t nid);
+    X509_EXTENSION* CryptoNative_X509GetExt(X509* x, int32_t loc);
+    int32_t CryptoNative_X509GetExtCount(X509* x);
+    X509_NAME* CryptoNative_X509GetIssuerName(X509* x509);
+    X509_NAME* CryptoNative_X509GetSubjectName(X509* x509);
+    int32_t CryptoNative_X509StackAddMultiple(X509Stack* dest, X509Stack* src);
+    int32_t CryptoNative_X509StoreCtxCommitToChain(X509_STORE_CTX* storeCtx);
+    X509_STORE_CTX* CryptoNative_X509StoreCtxCreate(void);
+    void CryptoNative_X509StoreCtxDestroy(X509_STORE_CTX* v);
+    void* CryptoNative_X509StoreCtxGetAppData(X509_STORE_CTX* ctx);
+    X509Stack* CryptoNative_X509StoreCtxGetChain(X509_STORE_CTX* ctx);
+    X509* CryptoNative_X509StoreCtxGetCurrentCert(X509_STORE_CTX* ctx);
+    int32_t CryptoNative_X509StoreCtxGetError(X509_STORE_CTX* ctx);
+    int32_t CryptoNative_X509StoreCtxGetErrorDepth(X509_STORE_CTX* ctx);
+    X509Stack* CryptoNative_X509StoreCtxGetSharedUntrusted(X509_STORE_CTX* ctx);
+    int32_t CryptoNative_X509StoreCtxInit(X509_STORE_CTX* ctx, X509_STORE* store, X509* x509, X509Stack* extraStore);
+    int32_t CryptoNative_X509StoreCtxRebuildChain(X509_STORE_CTX* ctx);
+    int32_t CryptoNative_X509StoreCtxReset(X509_STORE_CTX* ctx);
+    void CryptoNative_X509StoreDestroy(X509_STORE* v);
+    int32_t CryptoNative_X509StoreSetVerifyTime(X509_STORE* ctx, int32_t year, int32_t month, int32_t day, int32_t hour, int32_t minute, int32_t second,
+                                                int32_t isDst);
     X509* CryptoNative_X509UpRef(X509* x509);
+    int32_t CryptoNative_X509VerifyCert(X509_STORE_CTX* ctx);
+    const char* CryptoNative_X509VerifyCertErrorString(int32_t n);
 }
 
 // Session tickets can require reverse managed callbacks. Until these callbacks
@@ -107,6 +148,8 @@ void register_linux_crypto()
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<BioWrite>g____PInvoke|35_0", nullptr,
                                    NativeCall<CryptoNative_BioWrite>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::<BioWrite>g____PInvoke|33_0", nullptr, NativeCall<CryptoNative_BioWrite>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Crypto::<CheckX509IpAddress>g____PInvoke|54_0", nullptr,
+                                   NativeCall<CryptoNative_CheckX509IpAddress>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CreateMemoryBio>g____PInvoke|25_0", nullptr,
                                    NativeCall<CryptoNative_CreateMemoryBio>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Crypto::<CreateMemoryBio>g____PInvoke|10_0", nullptr,
@@ -116,6 +159,8 @@ void register_linux_crypto()
                                    NativeCall<CryptoNative_EnsureOpenSslInitialized>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/CryptoInitializer::EnsureOpenSslInitialized", nullptr,
                                    NativeCall<CryptoNative_EnsureOpenSslInitialized>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::ErrClearError", nullptr, NativeCall<CryptoNative_ErrClearError>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Crypto::ErrClearError", nullptr, NativeCall<CryptoNative_ErrClearError>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::EvpDigestOneShot", nullptr, NativeCall<CryptoNative_EvpDigestOneShot>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::CryptoNative_EvpMd5", nullptr, NativeCall<CryptoNative_EvpMd5>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::EvpMdSize", nullptr, NativeCall<CryptoNative_EvpMdSize>::run);
@@ -123,9 +168,21 @@ void register_linux_crypto()
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::CryptoNative_EvpSha256", nullptr, NativeCall<CryptoNative_EvpSha256>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::CryptoNative_EvpSha384", nullptr, NativeCall<CryptoNative_EvpSha384>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::CryptoNative_EvpSha512", nullptr, NativeCall<CryptoNative_EvpSha512>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<GetAsn1StringBytes>g____PInvoke|49_0", nullptr,
+                                   NativeCall<CryptoNative_GetAsn1StringBytes>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::GetMaxMdSize", nullptr, NativeCall<CryptoNative_GetMaxMdSize>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_GetObjectDefinitionByName>g____PInvoke|2_0", nullptr,
+                                   NativeCall<CryptoNative_GetObjectDefinitionByName>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::CryptoNative_GetRandomBytes", nullptr,
                                    NativeCall<CryptoNative_GetRandomBytes>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<GetX509NameRawBytes>g____PInvoke|43_0", nullptr,
+                                   NativeCall<CryptoNative_GetX509NameRawBytes>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Crypto::<GetX509NameRawBytes>g____PInvoke|147_0", nullptr,
+                                   NativeCall<CryptoNative_GetX509NameRawBytes>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::GetX509RootStoreFile_private", nullptr,
+                                   NativeCall<CryptoNative_GetX509RootStoreFile>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::GetX509RootStorePath_private", nullptr,
+                                   NativeCall<CryptoNative_GetX509RootStorePath>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<GetX509StackField>g____PInvoke|514_0", nullptr,
                                    NativeCall<CryptoNative_GetX509StackField>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<GetX509StackField>g____PInvoke|515_0", nullptr,
@@ -138,14 +195,31 @@ void register_linux_crypto()
                                    NativeCall<CryptoNative_GetX509StackFieldCount>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Crypto::<GetX509StackFieldCount>g____PInvoke|156_0", nullptr,
                                    NativeCall<CryptoNative_GetX509StackFieldCount>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<GetX509Thumbprint>g____PInvoke|42_0", nullptr,
+                                   NativeCall<CryptoNative_GetX509Thumbprint>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::HmacOneShot", nullptr, NativeCall<CryptoNative_HmacOneShot>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::<IsSslRenegotiatePending>g____PInvoke|26_0", nullptr,
                                    NativeCall<CryptoNative_IsSslRenegotiatePending>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::<IsSslStateOK>g____PInvoke|31_0", nullptr, NativeCall<CryptoNative_IsSslStateOK>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<LookupFriendlyNameByOid>g____PInvoke|413_0", nullptr,
+                                   NativeCall<CryptoNative_LookupFriendlyNameByOid>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<NewX509Stack>g____PInvoke|510_0", nullptr,
+                                   NativeCall<CryptoNative_NewX509Stack>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::ObjObj2Txt", nullptr, NativeCall<CryptoNative_ObjObj2Txt>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<ObjTxt2Nid>g____PInvoke|15_0", nullptr,
+                                   NativeCall<CryptoNative_ObjTxt2Nid>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/OpenSsl::OpenSslVersionNumber", nullptr,
                                    NativeCall<CryptoNative_OpenSslVersionNumber>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<PemReadX509FromBio>g____PInvoke|461_0", nullptr,
+                                   NativeCall<CryptoNative_PemReadX509FromBio>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<PushX509StackField>g____PInvoke|50_0", nullptr,
+                                   NativeCall<CryptoNative_PushX509StackField>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<PushX509StackField>g____PInvoke|51_0", nullptr,
+                                   NativeCall<CryptoNative_PushX509StackField>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<ReadX509AsDerFromBio>g____PInvoke|44_0", nullptr,
                                    NativeCall<CryptoNative_ReadX509AsDerFromBio>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::RecursiveFreeX509Stack", nullptr,
+                                   NativeCall<CryptoNative_RecursiveFreeX509Stack>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::<SslCreate>g____PInvoke|7_0", nullptr, NativeCall<CryptoNative_SslCreate>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::<SslCtxCreate>g____PInvoke|79_0", nullptr, NativeCall<CryptoNative_SslCtxCreate>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::SslCtxDestroy", nullptr, NativeCall<CryptoNative_SslCtxDestroy>::run);
@@ -195,15 +269,64 @@ void register_linux_crypto()
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::SslV2_3Method", nullptr, NativeCall<CryptoNative_SslV2_3Method>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::<SslWrite>g____PInvoke|21_0", nullptr, NativeCall<CryptoNative_SslWrite>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::Tls13SupportedImpl", nullptr, NativeCall<CryptoNative_Tls13Supported>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509ChainNew>g____PInvoke|476_0", nullptr,
+                                   NativeCall<CryptoNative_X509ChainNew>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509CheckPurpose>g____PInvoke|467_0", nullptr,
                                    NativeCall<CryptoNative_X509CheckPurpose>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::X509Destroy", nullptr, NativeCall<CryptoNative_X509Destroy>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Crypto::X509Destroy", nullptr, NativeCall<CryptoNative_X509Destroy>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::X509ExtensionGetData", nullptr,
+                                   NativeCall<CryptoNative_X509ExtensionGetData>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::X509ExtensionGetOid", nullptr,
+                                   NativeCall<CryptoNative_X509ExtensionGetOid>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509FindExtensionData>g____PInvoke|469_0", nullptr,
+                                   NativeCall<CryptoNative_X509FindExtensionData>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509GetExt>g____PInvoke|472_0", nullptr,
+                                   NativeCall<CryptoNative_X509GetExt>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509GetExtCount>g____PInvoke|471_0", nullptr,
+                                   NativeCall<CryptoNative_X509GetExtCount>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509GetIssuerName>g____PInvoke|465_0", nullptr,
+                                   NativeCall<CryptoNative_X509GetIssuerName>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509GetSubjectName>g____PInvoke|466_0", nullptr,
+                                   NativeCall<CryptoNative_X509GetSubjectName>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StackAddMultiple>g____PInvoke|518_0", nullptr,
+                                   NativeCall<CryptoNative_X509StackAddMultiple>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StoreCtxCommitToChain>g____PInvoke|524_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxCommitToChain>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509StoreCtxCreate>g____PInvoke|520_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxCreate>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::X509StoreCtxDestroy", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxDestroy>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509StoreCtxGetAppData>g____PInvoke|494_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxGetAppData>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509StoreCtxGetChain>g____PInvoke|522_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxGetChain>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509StoreCtxGetCurrentCert>g____PInvoke|523_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxGetCurrentCert>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StoreCtxGetError>g____PInvoke|485_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxGetError>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509StoreCtxGetErrorDepth>g____PInvoke|491_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxGetErrorDepth>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509StoreCtxGetSharedUntrusted_private>g____PInvoke|528_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxGetSharedUntrusted>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509StoreCtxInit>g____PInvoke|482_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxInit>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StoreCtxRebuildChain>g____PInvoke|489_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxRebuildChain>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StoreCtxReset>g____PInvoke|487_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreCtxReset>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::X509StoreDestroy", nullptr, NativeCall<CryptoNative_X509StoreDestroy>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StoreSetVerifyTime>g____PInvoke|56_0", nullptr,
+                                   NativeCall<CryptoNative_X509StoreSetVerifyTime>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509UpRef>g____PInvoke|459_0", nullptr,
                                    NativeCall<CryptoNative_X509UpRef>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509UpRef>g____PInvoke|460_0", nullptr,
                                    NativeCall<CryptoNative_X509UpRef>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Crypto::<X509UpRef>g____PInvoke|97_0", nullptr, NativeCall<CryptoNative_X509UpRef>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509VerifyCert>g____PInvoke|483_0", nullptr,
+                                   NativeCall<CryptoNative_X509VerifyCert>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::CryptoNative_X509VerifyCertErrorString", nullptr,
+                                   NativeCall<CryptoNative_X509VerifyCertErrorString>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Security]Interop/Ssl::<SslCtxSetCaching>g____PInvoke|86_0", nullptr, NativeCall<configure_session_cache>::run);
 }
 } // namespace leanclr::pinvokes
