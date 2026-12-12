@@ -24,7 +24,8 @@ jobs:
       PYTHONUTF8: '1'
       NET10_RUNTIME_VERSION: '10.0.8'
       NET10_SANITIZERS: ${{ matrix.sanitizers }}
-      TSAN_OPTIONS: halt_on_error=1
+      # The engine OOM contract requests SIZE_MAX and checks the null result.
+      TSAN_OPTIONS: halt_on_error=1:allocator_may_return_null=1
       ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:allocator_may_return_null=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
