@@ -5,6 +5,11 @@ internal static class Program
     public static void Main()
     {
         string[] args = Environment.GetCommandLineArgs();
+        if (args.Length == 2 && args[1] == nameof(FullDns))
+        {
+            FullDns();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullDatagrams))
         {
             FullDatagrams();
@@ -331,6 +336,15 @@ internal static class Program
     {
         await Task.Delay(30).ConfigureAwait(false);
         return local.Value;
+    }
+
+    public static void FullDns()
+    {
+        var addresses = System.Net.Dns.GetHostAddresses("localhost");
+        Check(Array.Exists(addresses, System.Net.IPAddress.IsLoopback), "localhost lookup");
+        var entry = System.Net.Dns.GetHostEntry("localhost");
+        Check(entry.HostName.Length > 0 && Array.Exists(entry.AddressList, System.Net.IPAddress.IsLoopback), "canonical DNS record");
+        Check(System.Net.Dns.GetHostName().Length > 0, "local host name");
     }
 
     public static void FullDatagrams()

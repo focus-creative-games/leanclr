@@ -3,16 +3,20 @@
 #include <cstring>
 #include "native_call.h"
 #include "winsock.h"
+#include "utils/string_builder.h"
+#include <cstdlib>
 #include "vm/execution.h"
 #include "platform/rt_sys.h"
 #include "vm/pinvoke.h"
 
 #ifdef LEANCLR_PLATFORM_WIN
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #else
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <netinet/in.h>
+#include <netdb.h>
 #include <unistd.h>
 #include <cerrno>
 #endif
@@ -366,10 +370,176 @@ int receive_from(intptr_t fd, char* data, int length, int flags, uint8_t* addres
     return static_cast<int>(count);
 }
 
+int host_name(char* name, int capacity)
+{
+    if (!name || capacity <= 0)
+    {
+        platform::RtSys::set_last_win32_error(10014);
+        return -1;
+    }
+    return socket_operation([&] { return ::gethostname(name, capacity); });
+}
+
+#ifdef LEANCLR_PLATFORM_WIN
+using ResolverEntry = ADDRINFOW;
+#else
+struct ResolverEntry
+{
+    int flags, family, type, protocol;
+    size_t length;
+    Utf16Char* canonical;
+    uint8_t* address;
+    ResolverEntry* next;
+};
+
+int resolver_error(int error)
+{
+    switch (error)
+    {
+    case 0:
+        return 0;
+    case EAI_AGAIN:
+        return 11002;
+    case EAI_NONAME:
+        return 11001;
+    case EAI_MEMORY:
+        return 8;
+    case EAI_FAMILY:
+        return 10047;
+    case EAI_SYSTEM:
+        return socket_error(errno);
+    default:
+        return 11003;
+    }
+}
+#endif
+
+void free_addresses(ResolverEntry* entry)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    ::FreeAddrInfoW(entry);
+#else
+    while (entry)
+    {
+        auto* next = entry->next;
+        std::free(entry);
+        entry = next;
+    }
+#endif
+}
+
+int lookup(const Utf16Char* name, const Utf16Char* service, ResolverEntry* hints, ResolverEntry** results)
+{
+    if (!results || !name || !hints)
+        return 10014;
+    *results = nullptr;
+#ifdef LEANCLR_PLATFORM_WIN
+    int error;
+    {
+        vm::NativeWaitScope wait;
+        error = ::GetAddrInfoW(reinterpret_cast<LPCWSTR>(name), reinterpret_cast<LPCWSTR>(service), hints, results);
+    }
+    platform::RtSys::set_last_win32_error(error);
+    return error;
+#else
+    if (service || (hints->flags & ~2))
+        return 10045;
+    if (hints->family != 0 && hints->family != 2 && hints->family != 23)
+        return 10047;
+    utils::Utf8StringBuilder host(name);
+    host.sure_null_terminator_but_not_append();
+    addrinfo filter{};
+    filter.ai_family = hints->family == 23 ? AF_INET6 : hints->family;
+    filter.ai_socktype = SOCK_STREAM; // DNS returns each address once, independent of transport.
+    filter.ai_flags = (hints->flags & 2) ? AI_CANONNAME : 0;
+    addrinfo* head = nullptr;
+    int error;
+    {
+        vm::NativeWaitScope wait;
+        error = resolver_error(::getaddrinfo(host.get_const_chars(), nullptr, &filter, &head));
+    }
+    ResolverEntry** tail = results;
+    for (auto* item = head; item && !error; item = item->ai_next)
+    {
+        if (item->ai_family != AF_INET && item->ai_family != AF_INET6)
+            continue;
+        utils::Utf16StringBuilder canonical;
+        if (item->ai_canonname)
+            canonical.append_utf8_str(item->ai_canonname);
+        const size_t chars = canonical.length();
+        auto* entry = static_cast<ResolverEntry*>(std::calloc(1, sizeof(ResolverEntry) + sizeof(sockaddr_storage) + (chars + 1) * sizeof(Utf16Char)));
+        if (!entry)
+        {
+            error = 8;
+            break;
+        }
+        entry->family = item->ai_family == AF_INET6 ? 23 : 2;
+        entry->type = item->ai_socktype;
+        entry->protocol = item->ai_protocol;
+        entry->address = reinterpret_cast<uint8_t*>(entry + 1);
+        entry->length = item->ai_addrlen;
+        std::memcpy(entry->address, item->ai_addr, item->ai_addrlen);
+        uint16_t family = static_cast<uint16_t>(entry->family);
+        std::memcpy(entry->address, &family, sizeof(family));
+        if (chars)
+        {
+            entry->canonical = reinterpret_cast<Utf16Char*>(entry->address + sizeof(sockaddr_storage));
+            std::memcpy(entry->canonical, canonical.get_const_chars(), chars * sizeof(Utf16Char));
+        }
+        *tail = entry;
+        tail = &entry->next;
+    }
+    if (head)
+        ::freeaddrinfo(head);
+    if (error)
+    {
+        free_addresses(*results);
+        *results = nullptr;
+    }
+    platform::RtSys::set_last_win32_error(error);
+    return error;
+#endif
+}
+
+int reverse_lookup(const uint8_t* address, int length, Utf16Char* node, int capacity, Utf16Char* service, int service_capacity, int flags)
+{
+    sockaddr_storage storage{};
+    if (!decode_address(address, length, storage))
+        return platform::RtSys::get_last_win32_error();
+    auto* addr = reinterpret_cast<sockaddr*>(&storage);
+#ifdef LEANCLR_PLATFORM_WIN
+    vm::NativeWaitScope wait;
+    return ::GetNameInfoW(addr, length, reinterpret_cast<PWSTR>(node), capacity, reinterpret_cast<PWSTR>(service), service_capacity, flags);
+#else
+    if (!node || capacity <= 0 || service || service_capacity || (flags & ~4))
+        return 10022;
+    char host[NI_MAXHOST];
+    {
+        vm::NativeWaitScope wait;
+        int error = resolver_error(::getnameinfo(addr, length, host, sizeof(host), nullptr, 0, flags ? NI_NAMEREQD : 0));
+        if (error)
+            return error;
+    }
+    utils::Utf16StringBuilder result;
+    result.append_utf8_str(host);
+    if (result.length() >= static_cast<size_t>(capacity))
+        return 10014;
+    std::memcpy(node, result.get_const_chars(), result.length() * sizeof(Utf16Char));
+    node[result.length()] = 0;
+    return 0;
+#endif
+}
+
 } // namespace
 
 void register_winsock()
 {
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<GetNameInfoW>g____PInvoke|3_0", nullptr, NativeCall<reverse_lookup>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<WSASocketW>g____PInvoke|12_0", nullptr, NativeCall<create_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<closesocket>g____PInvoke|0_0", nullptr, NativeCall<close_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<GetAddrInfoW>g____PInvoke|4_0", nullptr, NativeCall<lookup>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<FreeAddrInfoW>g____PInvoke|5_0", nullptr, NativeCall<free_addresses>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<gethostname>g____PInvoke|1_0", nullptr, NativeCall<host_name>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<sendto>g____PInvoke|18_0", nullptr, NativeCall<send_to>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<recvfrom>g____PInvoke|14_0", nullptr, NativeCall<receive_from>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<ioctlsocket>g____PInvoke|10_0", nullptr, NativeCall<ioctl_socket>::run);
