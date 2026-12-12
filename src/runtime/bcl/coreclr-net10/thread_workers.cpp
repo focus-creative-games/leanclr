@@ -25,6 +25,9 @@ std::condition_variable_any worker_changed;
 size_t workers = 0;
 bool draining = false;
 thread_local bool is_worker = false;
+thread_local bool host_attached = false;
+thread_local bool host_entered = false;
+size_t attached_hosts = 0;
 
 bool has_state(RtInternalThread* thread, RtThreadState flag)
 {
@@ -159,12 +162,77 @@ RtResultVoid interrupt_coreclr_thread(RtInternalThread* internal)
     RET_VOID_OK();
 }
 
+bool Thread::attach_host()
+{
+    if (host_attached)
+        return host_entered && Execution::owned;
+    if (is_worker || Execution::owned)
+        return false;
+    execution.lock();
+    if (draining || Runtime::get_state() != Runtime::State::Running)
+    {
+        execution.unlock();
+        return false;
+    }
+    if (!has_current_thread())
+    {
+        interp::MachineState::initialize();
+        if (!attach_current_thread(nullptr))
+        {
+            interp::MachineState::get_global_machine_state().release_thread();
+            execution.unlock();
+            return false;
+        }
+    }
+    ++attached_hosts;
+    host_attached = host_entered = true;
+    return true;
+}
+
+bool Thread::leave_host_execution()
+{
+    if (!host_entered || !Execution::owned || interp::MachineState::get_global_machine_state().has_active_frames())
+        return false;
+    host_entered = false;
+    execution.unlock();
+    return true;
+}
+
+bool Thread::enter_host_execution()
+{
+    if (!host_attached || host_entered || Execution::owned)
+        return false;
+    execution.lock();
+    host_entered = true;
+    return true;
+}
+
+bool Thread::detach_host()
+{
+    if (!host_entered || !Execution::owned || interp::MachineState::get_global_machine_state().has_active_frames())
+        return false;
+    auto* thread = get_current_thread();
+    if (thread != get_main_thread())
+    {
+        thread->is_dead = true;
+        if (auto* internal = reinterpret_cast<RtInternalThread*>(thread->native_thread))
+            set_state(internal, RtThreadState::Stopped);
+        detach(thread);
+        interp::MachineState::get_global_machine_state().release_thread();
+    }
+    --attached_hosts;
+    host_attached = host_entered = false;
+    worker_changed.notify_all();
+    execution.unlock();
+    return true;
+}
+
 bool Thread::drain_workers()
 {
-    if (is_worker)
+    if (is_worker || host_attached)
         return false;
     draining = true;
-    worker_changed.wait(execution, [] { return workers == 0; });
+    worker_changed.wait(execution, [] { return workers == 0 && attached_hosts == 0; });
     return true;
 }
 } // namespace leanclr::vm

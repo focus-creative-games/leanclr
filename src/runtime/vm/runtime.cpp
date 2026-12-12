@@ -499,7 +499,8 @@ RtResultVoid Runtime::initialize()
     RET_ERR_ON_FAIL(check_initialization_step("Delegate::initialize", Delegate::initialize()));
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(RtAppDomain*, defaultAppDomain,
                                             check_initialization_step("AppDomain::init_default_app_domain", AppDomain::init_default_app_domain()));
-    Thread::attach_current_thread(defaultAppDomain);
+    if (!Thread::attach_current_thread(defaultAppDomain))
+        return RtErr::OutOfMemory;
     RET_ERR_ON_FAIL(check_initialization_step("AppDomain::initialize_context", AppDomain::initialize_context()));
 
     int32_t argc;

@@ -26,6 +26,11 @@ static std::vector<MachineState*> machines;
 
 MachineState::~MachineState()
 {
+    release_thread();
+}
+
+void MachineState::release_thread()
+{
     if (_eval_stack_base == nullptr)
         return;
     std::lock_guard<std::mutex> lock(machine_registry_mutex);
@@ -34,6 +39,11 @@ MachineState::~MachineState()
     machines.erase(it);
     alloc::GeneralAllocation::free(_frame_stack_base);
     alloc::GeneralAllocation::free(_eval_stack_base);
+    _frame_stack_base = nullptr;
+    _eval_stack_base = nullptr;
+    thread_statics.clear();
+    pending_exception = nullptr;
+    exception_flows.clear();
 }
 #endif
 

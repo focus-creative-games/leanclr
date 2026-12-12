@@ -2131,7 +2131,9 @@ RtResultVoid populate_stack_frame_helper(RtStackFrameHelper* helper, const utils
     RET_VOID_OK();
 }
 
+#if !defined(LEANCLR_EXECUTION_FULL)
 int32_t g_next_coreclr_thread_id = 1;
+#endif
 
 RtResult<uint8_t*> get_instance_field_data(vm::RtObject* obj, const char* field_name) noexcept
 {
@@ -2331,7 +2333,11 @@ RtResultVoid ensure_coreclr_thread_initialized(vm::RtObject* thread, bool curren
         RET_ERR(RtErr::OutOfMemory);
     }
 
-    int32_t managed_thread_id = current_thread ? 1 : ++g_next_coreclr_thread_id;
+#if defined(LEANCLR_EXECUTION_FULL)
+    const int32_t managed_thread_id = current_thread ? static_cast<vm::RtThread*>(thread)->managed_thread_id : vm::Thread::next_managed_id();
+#else
+    const int32_t managed_thread_id = current_thread ? 1 : ++g_next_coreclr_thread_id;
+#endif
     internal_thread->handle = native_thread;
     internal_thread->thread_id = managed_thread_id;
     internal_thread->managed_id = managed_thread_id;

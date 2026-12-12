@@ -36,6 +36,14 @@ extern "C"
     LEANCLR_API int32_t leanclr_initialize_runtime(void);
     LEANCLR_API void leanclr_shutdown_runtime(void);
 
+    // FULL native hosts attach before using VM APIs on a foreign OS thread.
+    // Leave execution for blocking native work, enter again before accessing the VM,
+    // then detach before thread exit. MINIMAL returns false for these operations.
+    LEANCLR_API bool leanclr_attach_thread(void);
+    LEANCLR_API bool leanclr_detach_thread(void);
+    LEANCLR_API bool leanclr_leave_execution(void);
+    LEANCLR_API bool leanclr_enter_execution(void);
+
     LEANCLR_API size_t leanclr_get_assembly_count(void);
     LEANCLR_API size_t leanclr_get_assemblies(LeanclrAssembly** out_assemblies, size_t out_assemblies_capacity, LeanclrException** out_exception);
     LEANCLR_API LeanclrAssembly* leanclr_get_assembly(const char* assembly_name);

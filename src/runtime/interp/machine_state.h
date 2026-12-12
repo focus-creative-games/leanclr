@@ -98,6 +98,13 @@ class MachineState
 #if defined(LEANCLR_EXECUTION_FULL)
     std::unordered_map<const metadata::RtClass*, std::vector<uint8_t>> thread_statics;
     vm::RtException* pending_exception = nullptr;
+
+    bool has_active_frames() const
+    {
+        return _frame_stack_top || _eval_stack_top || method_arguments || indirect_arguments || object_invocations || (aot_roots && *aot_roots);
+    }
+
+    void release_thread();
 #endif
 
     static MachineState& get_global_machine_state()

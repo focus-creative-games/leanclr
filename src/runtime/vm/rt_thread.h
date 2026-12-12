@@ -33,6 +33,12 @@ class Thread
 #if defined(LEANCLR_EXECUTION_FULL)
     static void attach_managed_thread(RtThread* thread);
     static bool drain_workers();
+    static bool has_current_thread();
+    static bool attach_host();
+    static bool detach_host();
+    static bool leave_host_execution();
+    static bool enter_host_execution();
+    static int32_t next_managed_id();
 #endif
     static RtThread** get_all_attached_threads(size_t* size);
 

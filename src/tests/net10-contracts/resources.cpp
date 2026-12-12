@@ -19,6 +19,9 @@
 #include "interp/machine_state.h"
 #include "codegen/leanclr_common.h"
 #include "metadata/aot_module.h"
+#include "public/leanclr.h"
+#include "vm/rt_thread.h"
+#include "bcl/coreclr-net10/managed_layouts.h"
 #include <future>
 #include <thread>
 #endif
@@ -64,6 +67,83 @@ static bool load(const char* name, const char* extension, host::FileData& data)
 }
 
 #if defined(LEANCLR_EXECUTION_FULL)
+static void test_host_threads()
+{
+    check(leanclr_attach_thread());
+    const auto* getter = vm::Class::get_method_for_name(vm::Class::get_corlib_types().cls_thread, "get_CurrentThread", 0, false);
+    check(getter != nullptr);
+    auto current = [&]()
+    {
+        auto result = vm::Runtime::invoke_object_arguments_with_run_cctor(getter, nullptr, nullptr, 0);
+        check(result.is_ok());
+        auto* thread = static_cast<vm::RtThread*>(result.unwrap());
+        check(thread == vm::Thread::get_current_thread());
+        return thread;
+    };
+    check(current()->managed_thread_id == 1);
+    check(leanclr_detach_thread());
+
+    std::promise<vm::RtThread*> parked;
+    std::promise<void> resume;
+    auto published = parked.get_future();
+    auto released = resume.get_future();
+    std::thread native(
+        [&]
+        {
+            check(!leanclr_leave_execution() && !leanclr_enter_execution() && !leanclr_detach_thread());
+            check(leanclr_attach_thread() && leanclr_attach_thread());
+            auto* first = current();
+            int id = first->managed_thread_id;
+            check(id != 1);
+            {
+                codegen::AotRootScope active(nullptr, 0, nullptr, 0);
+                check(!leanclr_detach_thread() && !leanclr_leave_execution());
+            }
+            check(leanclr_leave_execution());
+            check(!leanclr_detach_thread() && !leanclr_leave_execution());
+            parked.set_value(first);
+            released.wait();
+            check(leanclr_enter_execution() && !leanclr_enter_execution());
+            check(current() == first);
+            check(leanclr_detach_thread());
+            check(leanclr_attach_thread() && current()->managed_thread_id != id);
+            check(leanclr_detach_thread());
+        });
+    auto* foreign = published.get();
+    check(leanclr_attach_thread());
+    gc::GarbageCollector::collect();
+    check(gc::GarbageCollector::find_object_containing(foreign) == foreign);
+    check(leanclr_detach_thread());
+    resume.set_value();
+    native.join();
+
+    std::promise<void> attached;
+    auto ready = attached.get_future();
+    std::thread draining_host(
+        [&]
+        {
+            check(leanclr_attach_thread());
+            check(leanclr_leave_execution());
+            attached.set_value();
+            // An independent native thread can attach until shutdown closes admission.
+            std::thread probe(
+                []
+                {
+                    while (leanclr_attach_thread())
+                    {
+                        check(leanclr_detach_thread());
+                        std::this_thread::yield();
+                    }
+                });
+            probe.join();
+            check(leanclr_enter_execution() && leanclr_detach_thread());
+        });
+    ready.wait();
+    leanclr_shutdown_runtime();
+    draining_host.join();
+    check(vm::Runtime::get_state() == vm::Runtime::State::Stopped && !leanclr_attach_thread());
+}
+
 static void test_worker_stack_root()
 {
     metadata::RtAotModuleData minimal_module{};
@@ -164,6 +244,11 @@ int main(int argc, char** argv)
         check(vm::Runtime::initialize().is_ok());
         vm_startup_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startup_begin).count();
 #if defined(LEANCLR_EXECUTION_FULL)
+        if (argc == 5 && std::string(argv[4]) == "host-threads")
+        {
+            test_host_threads();
+            return 0;
+        }
         if (argc == 5 && std::string(argv[4]) == "worker-root")
         {
             test_worker_stack_root();

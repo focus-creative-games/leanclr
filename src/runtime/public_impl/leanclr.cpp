@@ -1,6 +1,7 @@
 
 #include "public/leanclr.h"
 #include "invoker_bridge.h"
+#include "vm/rt_thread.h"
 
 #include "vm/pinvoke.h"
 #include "vm/method.h"
@@ -40,6 +41,42 @@ extern "C"
     void leanclr_shutdown_runtime()
     {
         vm::Runtime::shutdown();
+    }
+
+    bool leanclr_attach_thread()
+    {
+#if defined(LEANCLR_EXECUTION_FULL)
+        return vm::Thread::attach_host();
+#else
+    return false;
+#endif
+    }
+
+    bool leanclr_detach_thread()
+    {
+#if defined(LEANCLR_EXECUTION_FULL)
+        return vm::Thread::detach_host();
+#else
+    return false;
+#endif
+    }
+
+    bool leanclr_leave_execution()
+    {
+#if defined(LEANCLR_EXECUTION_FULL)
+        return vm::Thread::leave_host_execution();
+#else
+    return false;
+#endif
+    }
+
+    bool leanclr_enter_execution()
+    {
+#if defined(LEANCLR_EXECUTION_FULL)
+        return vm::Thread::enter_host_execution();
+#else
+    return false;
+#endif
     }
 
     size_t leanclr_get_assembly_count()

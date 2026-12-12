@@ -76,7 +76,11 @@ void Thread::setup_internal_thread(RtThread* thread)
 {
     assert(thread != nullptr);
     // Bootstrap the main managed thread before CoreLib requests its native handle.
+#if defined(LEANCLR_EXECUTION_FULL)
+    thread->managed_thread_id = next_managed_id();
+#else
     thread->managed_thread_id = 1;
+#endif
     thread->priority = static_cast<int32_t>(ThreadPriority::Normal);
 }
 
@@ -92,7 +96,10 @@ RtThread* Thread::attach_current_thread(RtAppDomain* app_domain)
     (void)init_result;
 
     // Create thread object
-    auto thread_obj = static_cast<RtThread*>(LEANCLR_NEWOBJ_INTERNAL(thread_class, "Thread::attach_current_thread").unwrap());
+    auto allocated = LEANCLR_NEWOBJ_INTERNAL(thread_class, "Thread::attach_current_thread");
+    if (allocated.is_err())
+        return nullptr;
+    auto* thread_obj = static_cast<RtThread*>(allocated.unwrap());
 
     setup_internal_thread(thread_obj);
 #if defined(LEANCLR_EXECUTION_FULL)
@@ -104,6 +111,17 @@ RtThread* Thread::attach_current_thread(RtAppDomain* app_domain)
 }
 
 #if defined(LEANCLR_EXECUTION_FULL)
+int32_t Thread::next_managed_id()
+{
+    static uint32_t id = 0;
+    return static_cast<int32_t>(++id);
+}
+
+bool Thread::has_current_thread()
+{
+    return g_current_thread != nullptr;
+}
+
 void Thread::attach_managed_thread(RtThread* thread)
 {
     assert(Execution::owned && thread && !g_current_thread);
