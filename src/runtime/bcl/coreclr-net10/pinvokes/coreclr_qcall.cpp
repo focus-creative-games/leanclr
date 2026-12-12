@@ -2524,7 +2524,11 @@ RtResultVoid thread_yield_internal_invoker(metadata::RtManagedMethodPointer, con
 RtResultVoid thread_get_current_os_thread_id_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
                                                      interp::RtStackObject* ret) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    interp::EvalStackOp::set_return(ret, static_cast<uint64_t>(static_cast<uint32_t>(platform::Kernel32::get_current_thread_id())));
+#else
     interp::EvalStackOp::set_return(ret, static_cast<uint64_t>(1));
+#endif
     RET_VOID_OK();
 }
 

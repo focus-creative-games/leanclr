@@ -28,6 +28,9 @@
 #include <fcntl.h>
 #include <cstdlib>
 #include <sys/stat.h>
+#if defined(LEANCLR_EXECUTION_FULL) && defined(__linux__)
+#include <sys/syscall.h>
+#endif
 #include <sys/time.h>
 #include <sys/types.h>
 #include <time.h>
@@ -647,6 +650,8 @@ int32_t Kernel32::get_current_thread_id()
 {
 #ifdef LEANCLR_PLATFORM_WIN
     return static_cast<int32_t>(::GetCurrentThreadId());
+#elif defined(LEANCLR_EXECUTION_FULL) && defined(__linux__)
+    return static_cast<int32_t>(::syscall(SYS_gettid));
 #else
     return 1;
 #endif

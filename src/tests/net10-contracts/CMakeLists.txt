@@ -31,6 +31,13 @@ if(EMSCRIPTEN)
         "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/../../benchmarks/aot-baseline/nodefs.js")
 endif()
 
+if(LEANCLR_EXECUTION_PROFILE STREQUAL "FULL" AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    find_package(Threads REQUIRED)
+    add_executable(net10-thread-identity thread-identity.cpp)
+    target_link_libraries(net10-thread-identity PRIVATE leanclr Threads::Threads)
+    add_test(NAME net10-thread-identity COMMAND net10-thread-identity)
+endif()
+
 add_executable(net10-environment environment.cpp)
 target_link_libraries(net10-environment PRIVATE leanclr)
 add_test(NAME net10-environment COMMAND net10-environment)
