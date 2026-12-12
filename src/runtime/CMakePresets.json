@@ -52,7 +52,16 @@
       "inherits": "mono-base",
       "cacheVariables": {
         "LEANCLR_BCL_ADAPTER": "CORECLR_NET10",
-        "LEANCLR_HOST": "NATIVE"
+        "LEANCLR_HOST": "NATIVE",
+        "LEANCLR_EXECUTION_PROFILE": "MINIMAL"
+      }
+    },
+    {
+      "name": "coreclr-full",
+      "displayName": ".NET 10 CoreCLR BCL / full baseline / native host",
+      "inherits": "coreclr-minimal",
+      "cacheVariables": {
+        "LEANCLR_EXECUTION_PROFILE": "FULL"
       }
     }
   ],
@@ -80,6 +89,11 @@
     {
       "name": "coreclr-minimal",
       "configurePreset": "coreclr-minimal",
+      "configuration": "Release"
+    },
+    {
+      "name": "coreclr-full",
+      "configurePreset": "coreclr-full",
       "configuration": "Release"
     }
   ]

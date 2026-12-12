@@ -24,11 +24,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', type=Path)
     parser.add_argument('--configuration', choices=['Debug', 'Release', 'RelWithDebInfo'], default='Release')
-    parser.add_argument('--output', type=Path, default=ROOT / 'out/net10-portable-gate')
+    parser.add_argument('--output', type=Path)
     parser.add_argument('--sanitizers', default='')
+    parser.add_argument('--reference-version', help='Use this Microsoft.NETCore.App version for stock-runtime checks')
+    parser.add_argument('--execution-profile', choices=['MINIMAL', 'FULL'], default='MINIMAL')
     args = parser.parse_args()
     runtime = (args.runtime or installed_runtime()).resolve()
-    output = args.output.resolve()
+    default_output = 'out/net10-full-f0/full-interp' if args.execution_profile == 'FULL' else 'out/net10-portable-gate'
+    output = (args.output or ROOT / default_output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     environment = dict(os.environ)
     if args.sanitizers:
@@ -51,7 +54,8 @@ def main():
     contracts = output / 'contracts'
     for source, build, label in [('src/tools/leanrun', native, 'runner'), ('src/tests/net10-contracts', contracts, 'contracts')]:
         command = ['cmake', '-S', ROOT / source, '-B', build, '-DLEANCLR_BCL_ADAPTER=CORECLR_NET10',
-                   f'-DCMAKE_BUILD_TYPE={args.configuration}', f'-DLEANCLR_NET10_RUNTIME_DIR={runtime.as_posix()}']
+                   f'-DCMAKE_BUILD_TYPE={args.configuration}', f'-DLEANCLR_NET10_RUNTIME_DIR={runtime.as_posix()}',
+                   f'-DLEANCLR_EXECUTION_PROFILE={args.execution_profile}']
         if os.name == 'nt': command += ['-A', 'x64']
         if args.sanitizers: command += [f'-DLEANCLR_SANITIZERS={args.sanitizers}']
         run(command, label + '-configure')
@@ -71,12 +75,13 @@ def main():
             run([runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly], assembly + '-' + entry, 30)
             results.append(dict(assembly=assembly, entry=entry, passed=True))
         if assembly == 'ManagedNet10.GcContracts':
-            run(['dotnet', directory / (assembly + '.dll')], 'stock-runtime-gc', 120)
+            version = ['--fx-version', args.reference_version] if args.reference_version else []
+            run(['dotnet', *version, directory / (assembly + '.dll')], 'stock-runtime-gc', 120)
     run(['python', ROOT / 'scripts/dotnet10/check-layout-rejection.py', '--runner', runner,
          '--runtime-dir', runtime, '--assembly-dir', ROOT / f'out/dotnet/ManagedNet10.Smoke/{managed_configuration}/net10.0',
          '--output', output / 'incompatible-corelib'], 'layout-rejection', 60)
     (output / 'results.json').write_text(json.dumps(dict(host=platform.platform(), architecture=platform.machine(),
-        sanitizers=args.sanitizers, tests=results), indent=2) + '\n', encoding='utf-8')
+        execution_profile=args.execution_profile, sanitizers=args.sanitizers, tests=results), indent=2) + '\n', encoding='utf-8')
     print(f'{len(results)} managed entries, native contracts and CoreLib rejection passed')
 
 

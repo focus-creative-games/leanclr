@@ -1,6 +1,8 @@
 param(
     [string]$RuntimeDir,
     [string]$Configuration = "Release",
+    [ValidateSet("MINIMAL", "FULL")][string]$ExecutionProfile = "MINIMAL",
+    [string]$ReferenceVersion,
     [string]$ReportDir,
     [string]$AotOutputDir,
     [string]$NativeInterpBuildDir,
@@ -126,7 +128,7 @@ function Get-NativeRunnerPath {
         [string]$ExeBaseName
     )
 
-    $exeName = if ($env:OS -eq "Windows_NT") { "$ExeBaseName.exe" } else { $ExeBaseName }
+    $exeName = if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) { "$ExeBaseName.exe" } else { $ExeBaseName }
     $candidate = [System.IO.Path]::Combine($BuildDir, "bin", $Configuration, $exeName)
     if (Test-Path $candidate) {
         return $candidate
@@ -152,9 +154,10 @@ function Get-CMakeConfigureArgs {
     )
 
     $args = @("-S", $SourceDir, "-B", $BuildDir)
+    $args += @("-DLEANCLR_BCL_ADAPTER=CORECLR_NET10", "-DLEANCLR_EXECUTION_PROFILE=$ExecutionProfile")
     $args += $ExtraArgs
 
-    if ($env:OS -eq "Windows_NT") {
+    if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
         if ([string]::IsNullOrWhiteSpace($script:CMakeGenerator)) {
             $script:CMakeGenerator = "Visual Studio 17 2022"
         }
@@ -230,39 +233,6 @@ function Format-Ms {
     return $Value.ToString("F3", [Globalization.CultureInfo]::InvariantCulture)
 }
 
-function Select-BenchmarkEntries {
-    param(
-        [Parameter(Mandatory = $true)]
-        [object[]]$AllEntries,
-
-        [string[]]$RequestedNames = @()
-    )
-
-    $names = @($RequestedNames | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.Trim() })
-    if ($names.Count -eq 0) {
-        return @($AllEntries)
-    }
-
-    $byName = @{}
-    foreach ($entry in $AllEntries) {
-        $byName[$entry.Name] = $entry
-    }
-
-    $selected = @()
-    $seen = @{}
-    foreach ($name in $names) {
-        if (-not $byName.ContainsKey($name)) {
-            throw "Unknown benchmark '$name'. Known benchmarks: $((@($AllEntries | ForEach-Object { $_.Name }) -join ', '))"
-        }
-        if (-not $seen.ContainsKey($name)) {
-            $selected += $byName[$name]
-            $seen[$name] = $true
-        }
-    }
-
-    return @($selected)
-}
-
 $repoRoot = (Resolve-Path ([System.IO.Path]::Combine($PSScriptRoot, "..", ".."))).Path
 
 if ([string]::IsNullOrWhiteSpace($RuntimeDir)) {
@@ -292,30 +262,11 @@ if ([string]::IsNullOrWhiteSpace($NativeAotBuildDir)) {
 $NativeAotBuildDir = [System.IO.Path]::GetFullPath($NativeAotBuildDir)
 
 $benchmarkProject = [System.IO.Path]::Combine($repoRoot, "src", "tests", "managed-net10", "ManagedNet10.Benchmarks", "ManagedNet10.Benchmarks.csproj")
-$solutionPath = [System.IO.Path]::Combine($repoRoot, "src", "tests", "managed-net10", "managed-net10.sln")
 $leanAotProject = [System.IO.Path]::Combine($repoRoot, "src", "leanaot", "LeanAOT", "LeanAOT.csproj")
 $benchmarkDir = [System.IO.Path]::Combine($repoRoot, "out", "dotnet", "ManagedNet10.Benchmarks", $Configuration, "net10.0")
 $benchmarkDll = [System.IO.Path]::Combine($benchmarkDir, "ManagedNet10.Benchmarks.dll")
-$allBenchmarkEntries = @(
-    [pscustomobject]@{ Name = "IntegerArithmetic"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunIntegerArithmetic" },
-    [pscustomobject]@{ Name = "BranchingLoop"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunBranchingLoop" },
-    [pscustomobject]@{ Name = "ArrayTraversal"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunArrayTraversal" },
-    [pscustomobject]@{ Name = "VirtualDispatch"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunVirtualDispatch" },
-    [pscustomobject]@{ Name = "DelegateInvoke"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunDelegateInvoke" },
-    [pscustomobject]@{ Name = "ObjectAllocation"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunObjectAllocation" },
-    [pscustomobject]@{ Name = "StringScan"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunStringScan" },
-    [pscustomobject]@{ Name = "ListAppendAndSum"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunListAppendAndSum" },
-    [pscustomobject]@{ Name = "DictionaryLookup"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunDictionaryLookup" },
-    [pscustomobject]@{ Name = "StringBuilderBuild"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunStringBuilderBuild" },
-    [pscustomobject]@{ Name = "ParseAndFormatNumbers"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunParseAndFormatNumbers" },
-    [pscustomobject]@{ Name = "InterfaceTypeChecks"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunInterfaceTypeChecks" },
-    [pscustomobject]@{ Name = "GenericEquality"; Entry = "ManagedNet10.Benchmarks.AotBenchmarkHost::RunGenericEquality" }
-)
-$selectedBenchmarkEntries = Select-BenchmarkEntries -AllEntries $allBenchmarkEntries -RequestedNames $Benchmarks
-$selectedBenchmarkNames = @($selectedBenchmarkEntries | ForEach-Object { $_.Name })
-
 Write-Host "Building managed benchmark project..."
-Invoke-Checked dotnet build $solutionPath -c $Configuration
+Invoke-Checked dotnet build $benchmarkProject -c $Configuration
 
 if (-not (Test-Path $benchmarkDll)) {
     throw "ManagedNet10.Benchmarks output not found: $benchmarkDll"
@@ -327,7 +278,7 @@ Write-Host "Building LeanCLR interpreter runner..."
 $leanrunSourceDir = [System.IO.Path]::Combine($repoRoot, "src", "tools", "leanrun")
 $interpConfigureArgs = Get-CMakeConfigureArgs -SourceDir $leanrunSourceDir -BuildDir $NativeInterpBuildDir
 Invoke-Checked -FilePath $cmakePath -Arguments $interpConfigureArgs
-Invoke-Checked -FilePath $cmakePath -Arguments @("--build", $NativeInterpBuildDir, "--config", $Configuration, "--target", "leanrun", "--parallel")
+Invoke-Checked -FilePath $cmakePath -Arguments @("--build", $NativeInterpBuildDir, "--config", $Configuration, "--target", "leanrun", "--parallel", "4")
 $leanrun = Get-NativeRunnerPath -BuildDir $NativeInterpBuildDir -ExeBaseName "leanrun"
 
 if (-not $SkipAotBuild) {
@@ -391,16 +342,16 @@ if (-not $SkipAotBuild) {
     $aotConfigureArgs = Get-CMakeConfigureArgs `
         -SourceDir $aotTesterSourceDir `
         -BuildDir $NativeAotBuildDir `
-        -ExtraArgs @("-DAOT_GENERATED_CPP_DIR=$AotOutputDir")
+        -ExtraArgs @("-DAOT_GENERATED_CPP_DIR:PATH=$($AotOutputDir.Replace('\', '/'))")
     Invoke-Checked -FilePath $cmakePath -Arguments $aotConfigureArgs
-    Invoke-Checked -FilePath $cmakePath -Arguments @("--build", $NativeAotBuildDir, "--config", $Configuration, "--target", "aot-tester", "--parallel")
+    Invoke-Checked -FilePath $cmakePath -Arguments @("--build", $NativeAotBuildDir, "--config", $Configuration, "--target", "aot-tester", "--parallel", "4")
 }
 
 $aotTester = Get-NativeRunnerPath -BuildDir $NativeAotBuildDir -ExeBaseName "aot-tester"
 
 Write-Host "Running .NET 10 native benchmarks..."
-$nativeArgs = @($benchmarkDll)
-$nativeArgs += $selectedBenchmarkNames
+$nativeArgs = if ($ReferenceVersion) { @("--fx-version", $ReferenceVersion, $benchmarkDll) } else { @($benchmarkDll) }
+$nativeArgs += $Benchmarks
 $nativeLines = Invoke-Captured -FilePath dotnet -Arguments $nativeArgs
 $nativeResults = Parse-BenchmarkOutput -Runtime ".NET 10 Native" -Lines $nativeLines
 
@@ -413,23 +364,12 @@ $interpArgs = @(
     "ManagedNet10.Benchmarks"
 )
 $interpArgs += "--"
-$interpArgs += $selectedBenchmarkNames
+$interpArgs += $Benchmarks
 $interpLines = Invoke-Captured -FilePath $leanrun -Arguments $interpArgs
 $interpResults = Parse-BenchmarkOutput -Runtime "LeanCLR Interpreter" -Lines $interpLines
 
 Write-Host "Running LeanCLR AOT benchmarks..."
-$aotLines = @()
-foreach ($benchmark in $selectedBenchmarkEntries) {
-    $aotLines += Invoke-Captured -FilePath $aotTester -Arguments @(
-        "-l",
-        $benchmarkDir,
-        "-l",
-        $RuntimeDir,
-        "-e",
-        $benchmark.Entry,
-        "ManagedNet10.Benchmarks"
-    )
-}
+$aotLines = Invoke-Captured -FilePath $aotTester -Arguments $interpArgs
 $aotResults = Parse-BenchmarkOutput -Runtime "LeanCLR AOT" -Lines $aotLines
 
 $nativeByName = @{}
@@ -478,11 +418,12 @@ $markdown = New-Object System.Collections.Generic.List[string]
 $markdown.Add("# LeanCLR .NET 10 Performance Benchmarks")
 $markdown.Add("")
 $markdown.Add("- Generated: $((Get-Date).ToString("yyyy-MM-dd HH:mm:ss zzz"))")
+$markdown.Add("- Execution profile: $ExecutionProfile")
 $markdown.Add("- Configuration: ``$Configuration``")
 $markdown.Add("- Runtime pack: ``$RuntimeDir``")
 $markdown.Add("- Benchmark assembly: ``$benchmarkDll``")
 $markdown.Add("- AOT generated C++: ``$AotOutputDir``")
-$markdown.Add("- Selected benchmarks: ``$($selectedBenchmarkNames -join ', ')``")
+$markdown.Add("- Selected benchmarks: ``$($Benchmarks -join ', ')``")
 $coreRuntimeAotLabel = if ($IncludeCoreRuntimeAot) {
     if ($IncludeConsoleAot) {
         "included in benchmark generated directory"
@@ -506,7 +447,7 @@ foreach ($row in $rows) {
 $markdown.Add("")
 $markdown.Add("Checksums are validated across all three runtimes before this report is written.")
 if ($IncludeCoreRuntimeAot) {
-    $markdown.Add("LeanCLR AOT runs each benchmark through a small AOT-specific host with checksums matched against the native and interpreter runs.")
+    $markdown.Add("The same managed entry point runs in all three execution modes.")
 }
 $markdown | Set-Content -Encoding utf8 -Path $markdownPath
 

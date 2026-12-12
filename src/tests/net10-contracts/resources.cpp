@@ -65,12 +65,15 @@ int main(int argc, char** argv)
     vm::RtObject fallback{};
     std::vector<vm::RtObject*> objects;
     const bool membership = argc > 3 && argv[3][0] != 0;
+    double vm_startup_ms = 0;
     if (membership)
     {
         runtime_directory = argv[3];
         if (!host::Services::set_file_loader(load))
             leanclr::panic("Configure file loader before host services are used");
+        const auto startup_begin = std::chrono::steady_clock::now();
         check(vm::Runtime::initialize().is_ok());
+        vm_startup_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startup_begin).count();
         auto reference_array = vm::ArrayClass::get_szarray_class_from_element_class(vm::Class::get_corlib_types().cls_string);
         check(reference_array.is_ok());
         auto early_handle = vm::Reflection::get_net10_method_table(reference_array.unwrap()->by_val);
@@ -150,20 +153,25 @@ int main(int argc, char** argv)
     if (getrusage(RUSAGE_SELF, &usage) == 0)
         peak_rss = static_cast<size_t>(usage.ru_maxrss) * 1024;
 #endif
-    std::printf("{\"handles\":%zu,\"objects\":%zu,\"iterations\":%zu,\"slot_ns\":%.3f,\"membership_pair_ns\":%.3f,\"managed_heap_bytes\":%lld,\"wasm_heap_"
-                "bytes\":%zu,\"peak_rss_bytes\":%zu,\"checksum\":%llu}\n",
-                count, objects.size(), iterations, slot_ns, membership_ns, static_cast<long long>(gc::GarbageCollector::get_used_size()), wasm_heap, peak_rss,
-                static_cast<unsigned long long>(checksum));
+    const auto managed_heap_bytes = gc::GarbageCollector::get_used_size();
     auto* old_slot = slots.front();
     for (auto* handle : handles)
         vm::GCHandle::free_handle(handle);
     check(vm::GCHandle::get_handle_by_target_slot(old_slot) == nullptr);
     check(vm::GCHandle::get_handle_by_target_slot(reinterpret_cast<vm::RtObject**>(uintptr_t{1})) == nullptr);
+    double full_gc_ms = 0;
     if (membership)
     {
+        const auto gc_begin = std::chrono::steady_clock::now();
         gc::GarbageCollector::collect();
+        full_gc_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - gc_begin).count();
         check(gc::GarbageCollector::find_object_containing(objects.front()) == nullptr);
         gc::GarbageCollector::collect();
         check(gc::GarbageCollector::find_object_containing(objects.back()) == nullptr);
     }
+    std::printf("{\"handles\":%zu,\"objects\":%zu,\"iterations\":%zu,\"slot_ns\":%.3f,\"membership_pair_ns\":%.3f,"
+                "\"vm_startup_ms\":%.6f,\"full_gc_ms\":%.6f,\"managed_heap_bytes\":%lld,\"wasm_heap_bytes\":%zu,"
+                "\"peak_rss_bytes\":%zu,\"checksum\":%llu}\n",
+                count, objects.size(), iterations, slot_ns, membership_ns, vm_startup_ms, full_gc_ms, static_cast<long long>(managed_heap_bytes), wasm_heap,
+                peak_rss, static_cast<unsigned long long>(checksum));
 }

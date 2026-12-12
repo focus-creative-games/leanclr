@@ -1,0 +1,60 @@
+name: CoreCLR Full F0 baseline
+on:
+  push:
+    branches: [coreclr-full]
+  pull_request:
+    branches: [coreclr-full]
+  workflow_dispatch:
+
+jobs:
+  native:
+    name: Full baseline (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Windows x64, os: windows-2022, sanitizers: ''}
+          - {name: Linux x64, os: ubuntu-24.04, sanitizers: ''}
+          - {name: Linux ARM64, os: ubuntu-24.04-arm, sanitizers: ''}
+          - {name: Linux ASan UBSan, os: ubuntu-24.04, sanitizers: 'address,undefined'}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+      NET10_RUNTIME_VERSION: '10.0.8'
+      NET10_SANITIZERS: ${{ matrix.sanitizers }}
+      ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:allocator_may_return_null=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.134
+            10.0.204
+      - name: Build Full and run interpreter, AOT and host ABI gates
+        shell: pwsh
+        run: |
+          if (-not $IsWindows) {
+            $env:CC = 'clang'
+            $env:CXX = 'clang++'
+          }
+          $runtime = python scripts/dotnet10/fetch-corelib.py --rid win-x64 --version $env:NET10_RUNTIME_VERSION --verify-pinned
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $sanitizers = @()
+          if ($env:NET10_SANITIZERS) { $sanitizers = @('--sanitizers', $env:NET10_SANITIZERS) }
+          python scripts/dotnet10/integration.py --execution-profile FULL --runtime "$runtime" --reference-version $env:NET10_RUNTIME_VERSION --output out/net10-full-f0/full-interp @sanitizers
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/dotnet10/aot-contracts.py --execution-profile FULL --runtime "$runtime" --output out/net10-full-f0/full-aot @sanitizers
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/dotnet10/engine-contracts.py --execution-profile FULL --runtime "$runtime" --shared @sanitizers
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coreclr-full-${{ strategy.job-index }}
+          path: |
+            out/net10-runtime-win-x64/provenance.json
+            out/net10-full-f0/**/*.log
+            out/net10-full-f0/**/results.json
+            out/net10-engine-full-*/*.log

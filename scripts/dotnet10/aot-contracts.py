@@ -30,13 +30,17 @@ def main():
     parser.add_argument('--runtime', type=Path, required=True)
     parser.add_argument('--variant', choices=['default', 'optimized'], default='default')
     parser.add_argument('--configuration', choices=['Debug', 'Release', 'RelWithDebInfo'], default='Release')
-    parser.add_argument('--output', type=Path, default=ROOT / 'out/net10-aot-current')
+    parser.add_argument('--output', type=Path)
     parser.add_argument('--sanitizers', default='', help='Native Clang/GCC sanitizer list')
     parser.add_argument('--asan', action='store_true', help='MSVC AddressSanitizer; put its runtime DLL directory on PATH')
+    parser.add_argument('--execution-profile', choices=['MINIMAL', 'FULL'], default='MINIMAL')
     args = parser.parse_args()
+    if args.target == 'wasm' and args.execution_profile == 'FULL':
+        parser.error('The FULL profile requires a native target')
     if args.target == 'wasm' and (not args.emsdk or args.asan or args.sanitizers):
         parser.error('Wasm requires --emsdk and does not use native sanitizer options')
-    output = args.output.resolve()
+    default_output = 'out/net10-full-f0/full-aot' if args.execution_profile == 'FULL' else 'out/net10-aot-current'
+    output = (args.output or ROOT / default_output).resolve()
     if not output.is_relative_to(ROOT / 'out'):
         parser.error('--output must stay inside the repository out directory')
     if args.variant != 'default': output /= args.variant
@@ -64,7 +68,8 @@ def main():
     assert manifest['packed_int32_returns'] == (args.variant == 'optimized')
     native = output / ('asan' if args.asan else 'native')
     configure = ['cmake', '-S', ROOT / 'src/tests/aot-tester', '-B', native, f'-DCMAKE_BUILD_TYPE={args.configuration}',
-                 '-DLEANCLR_BCL_ADAPTER=CORECLR_NET10', f'-DAOT_GENERATED_CPP_DIR={generated.as_posix()}']
+                 '-DLEANCLR_BCL_ADAPTER=CORECLR_NET10', f'-DLEANCLR_EXECUTION_PROFILE={args.execution_profile}',
+                 f'-DAOT_GENERATED_CPP_DIR={generated.as_posix()}']
     if args.target == 'wasm':
         configure += ['-G', 'Ninja', '-DLEANCLR_HOST=PORTABLE', '-DCMAKE_CROSSCOMPILING_EMULATOR=node',
             f'-DCMAKE_TOOLCHAIN_FILE={(args.emsdk.resolve() / "upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake").as_posix()}']
@@ -98,7 +103,7 @@ def main():
             checked(command, output / f'{assembly}-{entry}.log')
             results.append(dict(assembly=assembly, entry=entry, result='passed'))
     (output / 'results.json').write_text(json.dumps(dict(variant=args.variant, configuration=args.configuration,
-        target=args.target, host=platform.platform(), corelib_sha256=hashlib.sha256((args.runtime / 'System.Private.CoreLib.dll').read_bytes()).hexdigest(),
+        target=args.target, execution_profile=args.execution_profile, host=platform.platform(), corelib_sha256=hashlib.sha256((args.runtime / 'System.Private.CoreLib.dll').read_bytes()).hexdigest(),
         tests=results, generic_body_count=manifest['generic_body_count'], root_policy='call-safepoints-and-stable-byrefs'), indent=2) + '\n', encoding='utf-8')
     print(f'{len(results)} .NET 10 AOT/GC/API entries passed ({args.variant})', flush=True)
 

@@ -1,0 +1,1553 @@
+{
+  "host": "Windows x64, Intel Core i5-13600KF",
+  "configuration": "Release",
+  "gc_debug": true,
+  "toolchain": {
+    "dotnet_sdk": "10.0.204",
+    "dotnet_reference": "10.0.8",
+    "cmake": "3.29.5",
+    "msvc": "19.44.35230",
+    "windows_sdk": "10.0.26100.0"
+  },
+  "corelib_sha256": "5b6700e2802afdb2cc4863b096760a66442e89fd6ee5edb718c697ae5cf33ddc",
+  "managed_fixture_sha256": "0f5e70c21bafa5779f72a2f180c246ef8363210f3363ff56e387e34474d25cdb",
+  "affinity_mask": 4,
+  "samples": 7,
+  "shuffle_seed": 20261212,
+  "managed_median_ms": {
+    "IntegerArithmetic": {
+      "stock/jit": 2.008,
+      "minimal/interpreter": 47.052,
+      "minimal/aot": 2.176,
+      "full/interpreter": 46.746,
+      "full/aot": 2.135
+    },
+    "ArrayTraversal": {
+      "stock/jit": 0.655,
+      "minimal/interpreter": 47.827,
+      "minimal/aot": 0.554,
+      "full/interpreter": 47.66,
+      "full/aot": 0.552
+    },
+    "DelegateInvoke": {
+      "stock/jit": 0.234,
+      "minimal/interpreter": 619.918,
+      "minimal/aot": 3.086,
+      "full/interpreter": 618.645,
+      "full/aot": 2.853
+    },
+    "ObjectAllocation": {
+      "stock/jit": 1.248,
+      "minimal/interpreter": 9.396,
+      "minimal/aot": 4.194,
+      "full/interpreter": 9.942,
+      "full/aot": 4.037
+    }
+  },
+  "resource_median": {
+    "minimal": {
+      "vm_startup_ms": 27.2362,
+      "full_gc_ms": 1.1941,
+      "managed_heap_bytes": 2416280,
+      "peak_rss_bytes": 29179904,
+      "slot_ns": 5.893,
+      "membership_pair_ns": 35.973
+    },
+    "full": {
+      "vm_startup_ms": 27.0943,
+      "full_gc_ms": 1.2598,
+      "managed_heap_bytes": 2416280,
+      "peak_rss_bytes": 29179904,
+      "slot_ns": 5.915,
+      "membership_pair_ns": 35.336
+    }
+  },
+  "binary_bytes": {
+    "minimal": {
+      "interpreter": 1191424,
+      "aot": 1605120,
+      "resources": 1177088,
+      "runtime_static_library": 8817984
+    },
+    "full": {
+      "interpreter": 1191424,
+      "aot": 1605120,
+      "resources": 1177088,
+      "runtime_static_library": 8816630
+    }
+  },
+  "managed_samples": [
+    {
+      "sample": 0,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 46.889
+    },
+    {
+      "sample": 0,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 46.445
+    },
+    {
+      "sample": 0,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 621.137
+    },
+    {
+      "sample": 0,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.942
+    },
+    {
+      "sample": 0,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 1.913
+    },
+    {
+      "sample": 0,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.667
+    },
+    {
+      "sample": 0,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 0.234
+    },
+    {
+      "sample": 0,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 1.355
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 48.554
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.856
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 622.766
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.396
+    },
+    {
+      "sample": 0,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.135
+    },
+    {
+      "sample": 0,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.552
+    },
+    {
+      "sample": 0,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 3.381
+    },
+    {
+      "sample": 0,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 3.85
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.144
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.554
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 2.912
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.743
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 48.477
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.453
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 615.348
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 10.319
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.36
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.553
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 3.104
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.194
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.571
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.557
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 2.853
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 3.814
+    },
+    {
+      "sample": 1,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.145
+    },
+    {
+      "sample": 1,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.648
+    },
+    {
+      "sample": 1,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 0.234
+    },
+    {
+      "sample": 1,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 1.132
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 46.746
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 51.315
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 611.449
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.182
+    },
+    {
+      "sample": 2,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.044
+    },
+    {
+      "sample": 2,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.654
+    },
+    {
+      "sample": 2,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 0.234
+    },
+    {
+      "sample": 2,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 1.161
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.133
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.55
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 2.807
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.101
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.229
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.576
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 2.73
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.181
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 46.516
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 50.294
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 633.446
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.088
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 46.343
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.66
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 614.056
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 10.755
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 49.319
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.28
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 614.64
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 10.442
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 47.173
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 48.844
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 628.0
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.691
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.133
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.628
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 3.345
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.063
+    },
+    {
+      "sample": 3,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 1.951
+    },
+    {
+      "sample": 3,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.863
+    },
+    {
+      "sample": 3,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 0.234
+    },
+    {
+      "sample": 3,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 1.421
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.142
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.559
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 2.951
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.165
+    },
+    {
+      "sample": 4,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.605
+    },
+    {
+      "sample": 4,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.697
+    },
+    {
+      "sample": 4,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 0.293
+    },
+    {
+      "sample": 4,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 1.341
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.14
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.556
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 3.176
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 3.851
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 47.052
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.492
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 619.918
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.643
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.133
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.552
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 3.215
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.285
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 48.812
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 48.381
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 618.645
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 10.003
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.176
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.553
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 3.246
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.449
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 46.646
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.814
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 624.107
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.65
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.28
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.552
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 2.829
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 5.027
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 46.943
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.827
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 614.59
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.312
+    },
+    {
+      "sample": 5,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 1.904
+    },
+    {
+      "sample": 5,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.655
+    },
+    {
+      "sample": 5,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 0.376
+    },
+    {
+      "sample": 5,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 1.229
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 46.329
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.601
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 620.05
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.187
+    },
+    {
+      "sample": 6,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.008
+    },
+    {
+      "sample": 6,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.648
+    },
+    {
+      "sample": 6,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 0.296
+    },
+    {
+      "sample": 6,
+      "profile": "stock",
+      "engine": "jit",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 1.248
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.986
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.697
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 3.086
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 3.87
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 2.132
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 0.55
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 2.774
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "engine": "aot",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 4.037
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "milliseconds": 46.633
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "milliseconds": 47.564
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "milliseconds": 619.798
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "engine": "interpreter",
+      "workload": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "milliseconds": 9.343
+    }
+  ],
+  "resource_samples": [
+    {
+      "sample": 0,
+      "profile": "full",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.063,
+      "membership_pair_ns": 32.968,
+      "vm_startup_ms": 26.6462,
+      "full_gc_ms": 1.3536,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 7206392
+    },
+    {
+      "sample": 0,
+      "profile": "minimal",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.771,
+      "membership_pair_ns": 35.973,
+      "vm_startup_ms": 26.7502,
+      "full_gc_ms": 1.1941,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 6766248
+    },
+    {
+      "sample": 1,
+      "profile": "minimal",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.961,
+      "membership_pair_ns": 35.584,
+      "vm_startup_ms": 26.9205,
+      "full_gc_ms": 1.2484,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29184000,
+      "checksum": 14555512
+    },
+    {
+      "sample": 1,
+      "profile": "full",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.829,
+      "membership_pair_ns": 34.063,
+      "vm_startup_ms": 27.342,
+      "full_gc_ms": 1.3589,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 1525160
+    },
+    {
+      "sample": 2,
+      "profile": "minimal",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.806,
+      "membership_pair_ns": 34.826,
+      "vm_startup_ms": 28.7407,
+      "full_gc_ms": 1.064,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 2269976
+    },
+    {
+      "sample": 2,
+      "profile": "full",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.558,
+      "membership_pair_ns": 34.203,
+      "vm_startup_ms": 28.0448,
+      "full_gc_ms": 1.2882,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 6389048
+    },
+    {
+      "sample": 3,
+      "profile": "minimal",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.578,
+      "membership_pair_ns": 37.503,
+      "vm_startup_ms": 27.4437,
+      "full_gc_ms": 1.4015,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 62985592
+    },
+    {
+      "sample": 3,
+      "profile": "full",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.867,
+      "membership_pair_ns": 38.107,
+      "vm_startup_ms": 30.3248,
+      "full_gc_ms": 1.0624,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29200384,
+      "checksum": 7511672
+    },
+    {
+      "sample": 4,
+      "profile": "full",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.648,
+      "membership_pair_ns": 35.477,
+      "vm_startup_ms": 27.0943,
+      "full_gc_ms": 1.2598,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 12733848
+    },
+    {
+      "sample": 4,
+      "profile": "minimal",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.021,
+      "membership_pair_ns": 36.09,
+      "vm_startup_ms": 28.1158,
+      "full_gc_ms": 1.0851,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 2891256
+    },
+    {
+      "sample": 5,
+      "profile": "minimal",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.893,
+      "membership_pair_ns": 41.07,
+      "vm_startup_ms": 26.7514,
+      "full_gc_ms": 1.1773,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29184000,
+      "checksum": 372984
+    },
+    {
+      "sample": 5,
+      "profile": "full",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.915,
+      "membership_pair_ns": 40.006,
+      "vm_startup_ms": 26.7105,
+      "full_gc_ms": 1.0902,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 7656072
+    },
+    {
+      "sample": 6,
+      "profile": "full",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.999,
+      "membership_pair_ns": 35.336,
+      "vm_startup_ms": 26.5997,
+      "full_gc_ms": 1.0729,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 2413064
+    },
+    {
+      "sample": 6,
+      "profile": "minimal",
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.235,
+      "membership_pair_ns": 32.792,
+      "vm_startup_ms": 27.2362,
+      "full_gc_ms": 1.4058,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29179904,
+      "checksum": 2268856
+    }
+  ]
+}

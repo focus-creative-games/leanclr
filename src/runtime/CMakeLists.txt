@@ -32,7 +32,18 @@ set_property(CACHE LEANCLR_BCL_ADAPTER PROPERTY STRINGS MONO CORECLR_NET10)
 if(NOT LEANCLR_BCL_ADAPTER MATCHES "^(MONO|CORECLR_NET10)$")
     message(FATAL_ERROR "Unsupported LEANCLR_BCL_ADAPTER: ${LEANCLR_BCL_ADAPTER}")
 endif()
-message(STATUS "LeanCLR composition: BCL=${LEANCLR_BCL_ADAPTER}, host=${LEANCLR_HOST}, force-portable=${LEANCLR_FORCE_PORTABLE}, threading=SINGLE")
+set(LEANCLR_EXECUTION_PROFILE "MINIMAL" CACHE STRING "Execution profile: MINIMAL or FULL")
+set_property(CACHE LEANCLR_EXECUTION_PROFILE PROPERTY STRINGS MINIMAL FULL)
+if(NOT LEANCLR_EXECUTION_PROFILE MATCHES "^(MINIMAL|FULL)$")
+    message(FATAL_ERROR "Unsupported LEANCLR_EXECUTION_PROFILE: ${LEANCLR_EXECUTION_PROFILE}")
+endif()
+if(LEANCLR_EXECUTION_PROFILE STREQUAL "FULL" AND
+   (NOT LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET10" OR
+    NOT LEANCLR_HOST STREQUAL "NATIVE" OR LEANCLR_FORCE_PORTABLE OR EMSCRIPTEN))
+    message(FATAL_ERROR "The CoreCLR FULL profile requires CORECLR_NET10 and a native host")
+endif()
+# F0 establishes the build and CI profile while both configurations use single-threaded execution.
+message(STATUS "LeanCLR composition: BCL=${LEANCLR_BCL_ADAPTER}, host=${LEANCLR_HOST}, force-portable=${LEANCLR_FORCE_PORTABLE}, execution=${LEANCLR_EXECUTION_PROFILE}, threading=SINGLE")
 
 set(LEANCLR_CORE_DIRS alloc codegen core interp log metadata misc profile public_impl utils vm)
 set(core_sources)
