@@ -15,9 +15,18 @@ namespace leanclr
 namespace codegen
 {
 #if LEANCLR_GC_MARK_SWEEP || LEANCLR_GC_ZERO_GC
+#if defined(LEANCLR_EXECUTION_FULL)
+thread_local AotRootScope* AotRootScope::current = nullptr;
+#else
 AotRootScope* AotRootScope::current = nullptr;
+#endif
 
 void AotRootScope::visit_roots(gc::GcVisitObjectRoot visit, void* userdata)
+{
+    scan_chain(current, visit, userdata);
+}
+
+void AotRootScope::scan_chain(const AotRootScope* head, gc::GcVisitObjectRoot visit, void* userdata)
 {
     const auto scan_range = [visit, userdata](const void* address, size_t size)
     {
@@ -32,7 +41,7 @@ void AotRootScope::visit_roots(gc::GcVisitObjectRoot visit, void* userdata)
                 visit(object, userdata);
         }
     };
-    for (auto* scope = current; scope != nullptr; scope = scope->previous)
+    for (auto* scope = head; scope != nullptr; scope = scope->previous)
     {
         for (size_t i = 0; i < scope->stable_range_count; ++i)
         {

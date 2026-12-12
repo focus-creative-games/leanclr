@@ -9,6 +9,11 @@
 
 namespace leanclr
 {
+namespace codegen
+{
+class AotRootScope;
+}
+
 namespace interp
 {
 
@@ -129,6 +134,7 @@ class MachineState
     IndirectArgumentRoots* indirect_arguments = nullptr;
     MachineState() = default;
 #if defined(LEANCLR_EXECUTION_FULL)
+    codegen::AotRootScope** aot_roots = nullptr;
     ~MachineState();
 #endif
 

@@ -21,7 +21,11 @@ RtResultVoid AotModule::register_aot_modules(const RtAotModulesData* initData)
 {
     if (!initData || (initData->module_count && !initData->modules) || (initData->generic_method_entry_count && !initData->generic_method_entries))
         return RtErr::BadImageFormat;
+#if defined(LEANCLR_EXECUTION_FULL)
+    constexpr uint32_t dispatch_protocol = 4u << 8;
+#else
     constexpr uint32_t dispatch_protocol = 3u << 8;
+#endif
     // Validate before changing registry state. The index itself is static data;
     // registration never loads argument assemblies or allocates a generic map.
     for (uint32_t i = 0; i < initData->module_count; ++i)

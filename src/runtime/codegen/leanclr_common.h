@@ -342,6 +342,11 @@
 
 namespace leanclr
 {
+namespace interp
+{
+class MachineState;
+}
+
 namespace codegen
 {
 
@@ -443,7 +448,13 @@ class AotRootScope
     const AotRootRange* stable_ranges;
     size_t stable_range_count;
     size_t count = 0;
+#if defined(LEANCLR_EXECUTION_FULL)
+    friend class interp::MachineState;
+    static thread_local AotRootScope* current;
+#else
     static AotRootScope* current;
+#endif
+    static void scan_chain(const AotRootScope* head, gc::GcVisitObjectRoot visit, void* userdata);
 
   public:
     AotRootScope(uintptr_t* buffer, size_t capacity, const AotRootRange* stable_ranges, size_t stable_range_count)

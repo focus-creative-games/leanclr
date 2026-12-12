@@ -185,8 +185,11 @@ namespace LeanAOT.ToCpp
                 _implWriter.AddLine("nullptr,");
                 _implWriter.AddLine("0,");
             }
-            const int dispatchProtocol = 3 << 8;
-            _implWriter.AddLine($"{dispatchProtocol | ReturnProtocol.Flags},");
+            _implWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
+            _implWriter.AddLine($"{(4 << 8) | ReturnProtocol.Flags},");
+            _implWriter.AddLine("#else");
+            _implWriter.AddLine($"{(3 << 8) | ReturnProtocol.Flags},");
+            _implWriter.AddLine("#endif");
             _implWriter.DecreaseIndent();
             _implWriter.AddLine("};");
         }

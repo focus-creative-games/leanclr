@@ -17,6 +17,8 @@
 #include <vector>
 #if defined(LEANCLR_EXECUTION_FULL)
 #include "interp/machine_state.h"
+#include "codegen/leanclr_common.h"
+#include "metadata/aot_module.h"
 #include <future>
 #include <thread>
 #endif
@@ -64,9 +66,20 @@ static bool load(const char* name, const char* extension, host::FileData& data)
 #if defined(LEANCLR_EXECUTION_FULL)
 static void test_worker_stack_root()
 {
+    metadata::RtAotModuleData minimal_module{};
+    minimal_module.module_name = "MinimalFixture";
+    minimal_module.return_protocol = 3u << 8;
+    const metadata::RtAotModuleData* modules[] = {&minimal_module};
+    const metadata::RtAotModulesData registration{modules, 1, nullptr, 0};
+    auto incompatible = metadata::AotModule::register_aot_modules(&registration);
+    check(incompatible.is_err() && incompatible.unwrap_err() == RtErr::BadImageFormat);
+
     auto result = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(vm::Class::get_corlib_types().cls_byte, 8, "worker stack root");
     check(result.is_ok());
     auto* object = reinterpret_cast<vm::RtObject*>(result.unwrap());
+    auto aot_result = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(vm::Class::get_corlib_types().cls_byte, 8, "worker AOT root");
+    check(aot_result.is_ok());
+    auto* aot_object = reinterpret_cast<vm::RtObject*>(aot_result.unwrap());
     auto* main_machine = &interp::MachineState::get_global_machine_state();
     std::promise<void> published, resume;
     auto ready = published.get_future();
@@ -80,17 +93,32 @@ static void test_worker_stack_root()
             interp::RtStackObject slot{};
             slot.ptr = object;
             auto top = machine.enter_frame_from_icall_or_intrinsic(nullptr, &slot, 1, interp::InterpFrameRootScanMode::ExplicitObjectRoots);
+            uintptr_t buffer[1]{};
+            codegen::AotRootScope scope(buffer, 1, nullptr, 0);
+            scope.assign({codegen::AotRootRange::from(aot_object)});
             published.set_value();
             release.wait();
             machine.leave_frame_from_icall_or_intrinsic(top);
         });
     ready.wait();
+    auto main_result = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(vm::Class::get_corlib_types().cls_byte, 8, "main AOT root");
+    check(main_result.is_ok());
+    auto* main_object = reinterpret_cast<vm::RtObject*>(main_result.unwrap());
+    {
+        auto stable_range = codegen::AotRootRange::from(main_object);
+        codegen::AotRootScope main_scope(nullptr, 0, &stable_range, 1);
+        gc::GarbageCollector::collect();
+        check(gc::GarbageCollector::find_object_containing(object) == object);
+        check(gc::GarbageCollector::find_object_containing(aot_object) == aot_object);
+        resume.set_value();
+        worker.join();
+        gc::GarbageCollector::collect();
+        check(gc::GarbageCollector::find_object_containing(object) == nullptr);
+        check(gc::GarbageCollector::find_object_containing(aot_object) == nullptr);
+        check(gc::GarbageCollector::find_object_containing(main_object) == main_object);
+    }
     gc::GarbageCollector::collect();
-    check(gc::GarbageCollector::find_object_containing(object) == object);
-    resume.set_value();
-    worker.join();
-    gc::GarbageCollector::collect();
-    check(gc::GarbageCollector::find_object_containing(object) == nullptr);
+    check(gc::GarbageCollector::find_object_containing(main_object) == nullptr);
 }
 #endif
 

@@ -207,6 +207,9 @@ static void visit_interpreter_frame_roots(const RtInterpMethodInfo* imi, RtStack
 
 void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) const
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    codegen::AotRootScope::scan_chain(*aot_roots, visit, userdata);
+#endif
     for (auto* roots = indirect_arguments; roots; roots = roots->previous)
     {
         if (!roots->args)
@@ -292,7 +295,10 @@ void MachineState::initialize()
 #if defined(LEANCLR_EXECUTION_FULL)
     std::lock_guard<std::mutex> lock(machine_registry_mutex);
     if (ms._eval_stack_base == nullptr)
+    {
+        ms.aot_roots = &codegen::AotRootScope::current;
         machines.push_back(&ms);
+    }
 #endif
     if (ms._eval_stack_base == nullptr)
     {
@@ -319,7 +325,9 @@ void MachineState::initialize()
 #if LEANCLR_BCL_CORECLR_NET10
         gc::GcRoots::register_visit_object_roots(Interpreter::visit_exception_roots);
 #endif
+#if !defined(LEANCLR_EXECUTION_FULL)
         gc::GcRoots::register_visit_object_roots(codegen::AotRootScope::visit_roots);
+#endif
         roots_registered = true;
     }
 }
