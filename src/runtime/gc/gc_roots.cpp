@@ -57,37 +57,40 @@ struct GcMarkContext
 
 static void on_visit_object(vm::RtObject* obj, void* userdata)
 {
-    auto* ctx = static_cast<GcMarkContext*>(userdata);
-    ctx->scanner.visit_object(obj);
+    static_cast<ObjScanner*>(userdata)->visit_object(obj);
 }
 
 void GcRoots::foreach_root(GCAliveObjectBitmap& alive_object_bitmap)
 {
     GcMarkContext ctx(alive_object_bitmap);
+    foreach_root(ctx.scanner);
+#if LEANCLR_BCL_CORECLR_NET10
+    while (vm::GCHandle::visit_dependent_handles(
+        [](vm::RtObject* key, void* context) { return static_cast<GcMarkContext*>(context)->alive_object_bitmap.is_marked(key); },
+        [](vm::RtObject* value, void* context) { static_cast<GcMarkContext*>(context)->scanner.visit_object(value); }, &ctx))
+    {
+        ctx.scanner.finish_visit();
+    }
+#endif
+}
+
+void GcRoots::foreach_root(ObjScanner& scanner)
+{
     for (GcVisitObjectRootsScan visit : s_visit_object_roots)
     {
-        visit(on_visit_object, &ctx);
+        visit(on_visit_object, &scanner);
     }
     for (size_t i = 0; i < s_registered_slots.size(); ++i)
     {
         vm::RtObject* obj = *s_registered_slots[i];
         if (obj != nullptr)
         {
-            on_visit_object(obj, &ctx);
+            on_visit_object(obj, &scanner);
         }
     }
-    vm::GCHandle::foreach_strong_handles(on_visit_object, &ctx);
-    ctx.scanner.visit_all_classes_static_data();
-    ctx.scanner.finish_visit();
-#if LEANCLR_BCL_CORECLR_NET10
-    // Ephemerons do not root their keys. Mark values only after their keys are
-    // reachable, iterating until values can no longer make another key live.
-    while (vm::GCHandle::visit_dependent_handles(
-        [](vm::RtObject* object, void* context) { return static_cast<GcMarkContext*>(context)->alive_object_bitmap.is_marked(object); }, on_visit_object, &ctx))
-    {
-        ctx.scanner.finish_visit();
-    }
-#endif
+    vm::GCHandle::foreach_strong_handles(on_visit_object, &scanner);
+    scanner.visit_all_classes_static_data();
+    scanner.finish_visit();
 }
 
 } // namespace gc

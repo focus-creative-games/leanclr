@@ -147,6 +147,21 @@ static void sweep_small_objects(const GCAliveObjectBitmap& alive_object_bitmap, 
     }
 }
 
+static int64_t free_big_object(vm::RtObject* obj)
+{
+    size_t aligned_size = utils::MemOp::align_up(get_object_allocated_size(obj), GC_ALIGN);
+#if LEANCLR_GC_MARK_SWEEP
+    MarkSweepHeap::unregister_arena(obj);
+#endif
+    GcFinalizer::on_object_freed(obj);
+#if LEANCLR_GC_DEBUG
+    gc_debug_quarantine_object(obj, aligned_size);
+#else
+    alloc::GeneralAllocation::free(obj);
+#endif
+    return static_cast<int64_t>(aligned_size);
+}
+
 static void sweep_big_objects(const GCAliveObjectBitmap& alive_object_bitmap, int64_t& freed_bytes)
 {
     for (auto it = get_s_big_object_arenas().begin(); it != get_s_big_object_arenas().end();)
@@ -157,17 +172,7 @@ static void sweep_big_objects(const GCAliveObjectBitmap& alive_object_bitmap, in
             ++it;
             continue;
         }
-        size_t aligned_size = utils::MemOp::align_up(get_object_allocated_size(obj), GC_ALIGN);
-#if LEANCLR_GC_MARK_SWEEP
-        MarkSweepHeap::unregister_arena(obj);
-#endif
-        GcFinalizer::on_object_freed(obj);
-#if LEANCLR_GC_DEBUG
-        gc_debug_quarantine_object(obj, aligned_size);
-#else
-        alloc::GeneralAllocation::free(*it);
-#endif
-        freed_bytes += static_cast<int64_t>(aligned_size);
+        freed_bytes += free_big_object(obj);
         it = get_s_big_object_arenas().erase(it);
     }
 }

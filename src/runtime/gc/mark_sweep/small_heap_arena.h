@@ -142,6 +142,13 @@ class SizeClassPool
 
     void sweep(const GCAliveObjectBitmap& alive_object_bitmap, int64_t& freed_bytes);
 
+    size_t arena_count() const
+    {
+        return _arenas.size();
+    }
+
+    int64_t sweep_arena(const GCAliveObjectBitmap& live, size_t index);
+
     size_t block_size() const
     {
         return _block_size;
