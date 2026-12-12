@@ -44,3 +44,5 @@ Medians cover seven independently launched processes in shuffled order on Window
 ### Short process resource trend
 
 After three warm-up rounds, nine rounds of TCP, UDP, thread pool work and forced collection used 7 threads and 99 handles throughout. Managed heap after collection rose from 67,992 to 69,104 bytes and RSS from 52,162,560 to 54,562,816 bytes. This short run cannot establish long-term memory stability. [Raw samples](data/coreclr-full-trend-win64.json).
+
+On Ubuntu 24.04 x64 under WSL2, the same workload held at 4 threads and 3 file descriptors over the nine measured rounds. Managed heap after collection rose from 67,576 to 68,680 bytes and RSS from 52,101,120 to 54,394,880 bytes. [Linux samples](data/coreclr-full-trend-linux-x64.json).
