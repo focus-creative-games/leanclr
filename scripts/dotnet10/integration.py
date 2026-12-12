@@ -88,6 +88,8 @@ def main():
             results.append(dict(assembly=assembly, entry=entry, passed=True))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             version = ['--fx-version', args.reference_version] if args.reference_version else []
+            run([sys.executable, ROOT / 'scripts/dotnet10/check-failed-shutdown.py', runner, '-l', directory, '-l', runtime,
+                 '-e', f'{assembly}.Program::FailWithBackgroundWorkers', assembly], 'failed-shutdown', 45)
             if sys.platform.startswith('linux'):
                 from datetime import datetime, timezone
                 from zoneinfo import ZoneInfo

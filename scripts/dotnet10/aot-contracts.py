@@ -110,6 +110,8 @@ def main():
         source_text = source.read_text(encoding='utf-8-sig')
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source_text)
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
+            checked([sys.executable, ROOT / 'scripts/dotnet10/check-failed-shutdown.py', *prefix, runner, '-l', directory,
+                     '-l', runtime, '-e', f'{assembly}.Program::FailWithBackgroundWorkers', assembly], output / 'failed-shutdown.log', timeout=45)
             entries.remove('TestWorkerThreadRejected')
             full_entries = re.findall(r'public static void (Full\w+)\(\)', source_text)
             entries.extend(full_entries)

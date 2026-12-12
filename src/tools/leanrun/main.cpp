@@ -85,7 +85,7 @@ static void print_usage(const char* program_name)
               << "  " << program_name << " -e MyNamespace.MyClass::Main MyApp\n";
 }
 
-static void print_error_and_exit(const std::string& err_message, RtErr err)
+static int report_error(const std::string& err_message, RtErr err)
 {
     std::cerr << "Error: " << err_message << " (Error code: " << static_cast<int>(err) << ")" << std::endl;
 
@@ -93,7 +93,7 @@ static void print_error_and_exit(const std::string& err_message, RtErr err)
     if (!ex)
     {
         std::cerr << "Failed to raise exception for invocation error" << std::endl;
-        std::exit(-1);
+        return -1;
     }
 
 #if defined(LEANCLR_BCL_CORECLR_NET10)
@@ -103,20 +103,20 @@ static void print_error_and_exit(const std::string& err_message, RtErr err)
     vm::Exception::format_exception(ex, diagnostic);
     std::cerr.write(diagnostic.get_const_chars(), static_cast<std::streamsize>(diagnostic.length()));
     std::cerr << std::endl;
-    std::exit(-1);
+    return -1;
 #endif
     auto* exception_object = reinterpret_cast<vm::RtObject*>(ex);
     const metadata::RtPropertyInfo* prop = vm::Class::get_property_for_name(exception_object->klass, "StackTrace", true);
     if (!prop || !prop->get_method)
     {
         std::cerr << "Failed to find exception stack trace getter" << std::endl;
-        std::exit(-1);
+        return -1;
     }
     auto ret = vm::Runtime::invoke_with_run_cctor(prop->get_method, exception_object, nullptr);
     if (ret.is_err())
     {
         std::cerr << "Failed to get exception stack trace" << std::endl;
-        std::exit(-1);
+        return -1;
     }
 
     std::cerr << std::endl;
@@ -137,13 +137,13 @@ static void print_error_and_exit(const std::string& err_message, RtErr err)
     std::cerr.write(sb.get_const_chars(), static_cast<std::streamsize>(sb.length()));
     std::cerr << std::endl << std::endl;
 
-    std::exit(-1);
+    return -1;
 }
 
-static void print_error_and_exit(const std::string& message)
+static int report_error(const std::string& message)
 {
     std::cerr << "Error: " << message << std::endl;
-    std::exit(-1);
+    return -1;
 }
 
 static RtResult<const metadata::RtMethodInfo*> find_entry_method(metadata::RtModuleDef* mod, const std::string& entry_spec)
@@ -203,7 +203,7 @@ static int run(const std::string& dll_name, const std::vector<std::string>& dll_
     auto ass_result = vm::Assembly::load_by_name(dll_name.c_str());
     if (ass_result.is_err())
     {
-        print_error_and_exit("Failed to load assembly", ass_result.unwrap_err());
+        return report_error("Failed to load assembly", ass_result.unwrap_err());
     }
     metadata::RtModuleDef* mod = ass_result.unwrap()->mod;
 
@@ -215,7 +215,7 @@ static int run(const std::string& dll_name, const std::vector<std::string>& dll_
         auto method_result = find_entry_method(mod, *entry_spec);
         if (method_result.is_err())
         {
-            print_error_and_exit("Failed to find entry method", method_result.unwrap_err());
+            return report_error("Failed to find entry method", method_result.unwrap_err());
         }
         entry_method = method_result.unwrap();
     }
@@ -225,14 +225,14 @@ static int run(const std::string& dll_name, const std::vector<std::string>& dll_
         uint32_t entry_token = mod->get_entrypoint_token();
         if (entry_token == 0)
         {
-            print_error_and_exit("No entry point found in assembly");
+            return report_error("No entry point found in assembly");
         }
 
         uint32_t entry_rid = metadata::RtToken::decode_rid(entry_token);
         auto method_result = mod->get_method_by_rid(entry_rid);
         if (method_result.is_err())
         {
-            print_error_and_exit("Failed to get entry method", method_result.unwrap_err());
+            return report_error("Failed to get entry method", method_result.unwrap_err());
         }
         entry_method = method_result.unwrap();
     }
@@ -240,17 +240,17 @@ static int run(const std::string& dll_name, const std::vector<std::string>& dll_
     // Verify entry method is static
     if (!vm::Method::is_static(entry_method))
     {
-        print_error_and_exit("Entry method must be static");
+        return report_error("Entry method must be static");
     }
 
     if (vm::Method::get_param_count_include_this(entry_method) != 0)
     {
-        print_error_and_exit("Entry method must have no parameters");
+        return report_error("Entry method must have no parameters");
     }
 
     if (vm::Method::contains_not_instantiated_generic_param(entry_method))
     {
-        print_error_and_exit("Entry method must not be generic");
+        return report_error("Entry method must not be generic");
     }
 
     // Invoke entry method
@@ -258,7 +258,7 @@ static int run(const std::string& dll_name, const std::vector<std::string>& dll_
     if (invoke_result.is_err())
     {
         std::cerr << "Failed to invoke entry method, error: " << static_cast<int>(invoke_result.unwrap_err()) << std::endl;
-        print_error_and_exit("Invocation failed", invoke_result.unwrap_err());
+        return report_error("Invocation failed", invoke_result.unwrap_err());
     }
 
     return 0;

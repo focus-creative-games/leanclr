@@ -680,6 +680,12 @@ internal static class Program
         Check(completed.WaitOne(5000) && unsafeValue == 0, "unsafe queue and worker context reset");
     }
 
+    public static void FailWithBackgroundWorkers()
+    {
+        FullBackgroundShutdown();
+        throw new InvalidOperationException("intentional worker shutdown failure");
+    }
+
     public static void FullBackgroundShutdown()
     {
         int started = 0;
