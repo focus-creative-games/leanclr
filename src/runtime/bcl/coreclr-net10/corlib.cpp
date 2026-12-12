@@ -85,6 +85,7 @@ RtResultVoid Class::init_corlib_classes(metadata::RtModuleDef* corlib)
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_invalid_operation_exception, get_class_must_exist(corlib, "System.InvalidOperationException"));
 #if defined(LEANCLR_EXECUTION_FULL)
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_thread_static, get_class_must_exist(corlib, "System.ThreadStaticAttribute"));
+    UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_synchronization_lock_exception, get_class_must_exist(corlib, "System.Threading.SynchronizationLockException"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_thread_state_exception, get_class_must_exist(corlib, "System.Threading.ThreadStateException"));
 #endif
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_entry_point_not_found_exception, get_class_must_exist(corlib, "System.EntryPointNotFoundException"));
@@ -201,6 +202,7 @@ RtResultVoid Class::verify_integrity_of_corlib_classes()
     RET_ERR_ON_FAIL(initialize_all(t.cls_invalid_operation_exception));
 #if defined(LEANCLR_EXECUTION_FULL)
     RET_ERR_ON_FAIL(initialize_all(t.cls_thread_state_exception));
+    RET_ERR_ON_FAIL(initialize_all(t.cls_synchronization_lock_exception));
 #endif
     metadata::RtModuleDef* corlib = metadata::RtModuleDef::get_corlib_module();
     if (corlib != nullptr && std::strcmp(corlib->get_name_no_ext(), STR_SYSTEM_PRIVATE_CORELIB_NAME) == 0)

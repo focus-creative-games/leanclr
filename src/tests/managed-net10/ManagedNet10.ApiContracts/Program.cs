@@ -9,6 +9,11 @@ internal static class Program
             FullWorkerLifecycle();
             return;
         }
+        if (args.Length == 1 && args[0] == nameof(FullMonitor))
+        {
+            FullMonitor();
+            return;
+        }
         TestArrayLayout();
         TestArrayInterfaces();
         TestSpanAndCollections();
@@ -52,6 +57,49 @@ internal static class Program
     private static class WorkerSlot<T>
     {
         [ThreadStatic] public static T? Value;
+    }
+
+    public static void FullMonitor()
+    {
+        var gate = new object();
+        try { Monitor.Exit(gate); throw new Exception("unowned Exit"); }
+        catch (SynchronizationLockException) { }
+        try { Monitor.Wait(gate, 0); throw new Exception("unowned Wait"); }
+        catch (SynchronizationLockException) { }
+        try { Monitor.Pulse(gate); throw new Exception("unowned Pulse"); }
+        catch (SynchronizationLockException) { }
+        int timedOut = 0, arrived = 0, released = 0;
+        bool recursionRestored = false;
+        var contender = new Thread(() =>
+        {
+            if (!Monitor.IsEntered(gate) && !Monitor.TryEnter(gate, 5))
+                Volatile.Write(ref timedOut, 1);
+            lock (gate)
+            {
+                arrived++;
+                Monitor.PulseAll(gate);
+                while (released == 0)
+                    Monitor.Wait(gate);
+            }
+        });
+        Monitor.Enter(gate);
+        Monitor.Enter(gate);
+        contender.Start();
+        while (Volatile.Read(ref timedOut) == 0) { }
+        while (arrived == 0)
+            Check(Monitor.Wait(gate, 5000), "monitor signal timed out");
+        Monitor.Exit(gate);
+        recursionRestored = Monitor.IsEntered(gate);
+        GC.Collect();
+        released = 1;
+        Monitor.Pulse(gate);
+        Monitor.Exit(gate);
+        Check(recursionRestored && !Monitor.IsEntered(gate) && contender.Join(5000), "monitor recursion or release");
+        lock (gate)
+        {
+            Monitor.Pulse(gate);
+            Check(!Monitor.Wait(gate, 1) && Monitor.IsEntered(gate), "pulse queued without waiter");
+        }
     }
 
     public static void FullWorkerLifecycle()

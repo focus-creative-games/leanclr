@@ -100,6 +100,7 @@ def main():
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source.read_text(encoding='utf-8-sig'))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
+            entries.append('FullMonitor')
         for entry in entries:
             command = [*prefix, runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly]
             checked(command, output / f'{assembly}-{entry}.log', timeout=30)

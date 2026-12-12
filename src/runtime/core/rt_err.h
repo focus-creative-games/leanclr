@@ -38,6 +38,7 @@ enum class RtErr : uint8_t
     InvalidOperation,
     ModuleAlreadyLoaded,
     ThreadState,
+    SynchronizationLock,
 };
 } // namespace core
 } // namespace leanclr

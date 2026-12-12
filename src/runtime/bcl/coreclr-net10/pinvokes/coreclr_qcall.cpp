@@ -51,6 +51,7 @@
 #include "vm/stacktrace.h"
 #include "vm/rt_thread.h"
 #include "vm/execution.h"
+#include "vm/monitor.h"
 #include "bcl/coreclr-net10/thread_workers.h"
 #include "vm/type.h"
 
@@ -2561,6 +2562,44 @@ RtResultVoid thread_join_invoker(metadata::RtManagedMethodPointer, const metadat
 #endif
     RET_VOID_OK();
 }
+
+#if defined(LEANCLR_EXECUTION_FULL)
+template <bool All>
+RtResultVoid monitor_pulse_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                   interp::RtStackObject*) noexcept
+{
+    auto** slot = interp::EvalStackOp::get_param<vm::RtObject**>(args, 0);
+    auto* obj = slot ? *slot : nullptr;
+    return All ? icalls::SystemThreadingMonitor::monitor_pulse_all(obj) : icalls::SystemThreadingMonitor::monitor_pulse(obj);
+}
+
+RtResultVoid monitor_enter_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                   interp::RtStackObject*) noexcept
+{
+    auto** slot = interp::EvalStackOp::get_param<vm::RtObject**>(args, 0);
+    return icalls::SystemThreadingMonitor::enter(slot ? *slot : nullptr);
+}
+
+RtResultVoid monitor_try_enter_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                       interp::RtStackObject* ret) noexcept
+{
+    auto** slot = interp::EvalStackOp::get_param<vm::RtObject**>(args, 0);
+    auto timeout = interp::EvalStackOp::get_param<int32_t>(args, 1);
+    if (!slot || !*slot)
+        return RtErr::ArgumentNull;
+    if (timeout < -1)
+        return RtErr::ArgumentOutOfRange;
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(vm::Monitor::monitor_try_enter(*slot, timeout)));
+    RET_VOID_OK();
+}
+
+RtResultVoid monitor_contention_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
+                                        interp::RtStackObject* ret) noexcept
+{
+    interp::EvalStackOp::set_return(ret, vm::Monitor::get_contention_count());
+    RET_VOID_OK();
+}
+#endif
 
 RtResultVoid monitor_wait_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                   interp::RtStackObject* ret) noexcept
@@ -6243,6 +6282,17 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("System.Threading.Thread::<Join>g____PInvoke|59_0", nullptr, thread_join_invoker);
     vm::PInvokes::register_pinvoke("ThreadNative_Join(System.Runtime.CompilerServices.ObjectHandleOnStack,System.Int32)", nullptr, thread_join_invoker);
     vm::PInvokes::register_pinvoke("ThreadNative_Join", nullptr, thread_join_invoker);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::PInvokes::register_pinvoke("System.Threading.Monitor::Enter_Slowpath(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
+                                   monitor_enter_invoker);
+    vm::PInvokes::register_pinvoke("System.Threading.Monitor::TryEnter_Slowpath(System.Runtime.CompilerServices.ObjectHandleOnStack,System.Int32)", nullptr,
+                                   monitor_try_enter_invoker);
+    vm::PInvokes::register_pinvoke("System.Threading.Monitor::Pulse(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
+                                   monitor_pulse_invoker<false>);
+    vm::PInvokes::register_pinvoke("System.Threading.Monitor::PulseAll(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
+                                   monitor_pulse_invoker<true>);
+    vm::PInvokes::register_pinvoke("System.Threading.Monitor::GetLockContentionCount()", nullptr, monitor_contention_invoker);
+#endif
     vm::PInvokes::register_pinvoke("System.Threading.Monitor::<Wait>g____PInvoke|24_0(System.Runtime.CompilerServices.ObjectHandleOnStack,System.Int32)",
                                    nullptr, monitor_wait_invoker);
     vm::PInvokes::register_pinvoke("System.Threading.Monitor::<Wait>g____PInvoke|24_0", nullptr, monitor_wait_invoker);

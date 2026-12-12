@@ -72,6 +72,7 @@ struct CorLibTypes
     metadata::RtClass* cls_invalid_operation_exception;
 #if defined(LEANCLR_EXECUTION_FULL)
     metadata::RtClass* cls_thread_state_exception;
+    metadata::RtClass* cls_synchronization_lock_exception;
     metadata::RtClass* cls_thread_static;
 #endif
     metadata::RtClass* cls_entry_point_not_found_exception;

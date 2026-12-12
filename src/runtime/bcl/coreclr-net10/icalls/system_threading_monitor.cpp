@@ -10,6 +10,10 @@ namespace icalls
 
 RtResultVoid SystemThreadingMonitor::enter(vm::RtObject* monitor) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+#endif
     vm::Monitor::enter(monitor);
     RET_VOID_OK();
 }
@@ -24,6 +28,12 @@ static RtResultVoid enter_invoker(metadata::RtManagedMethodPointer, const metada
 
 RtResultVoid SystemThreadingMonitor::exit(vm::RtObject* monitor) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        return RtErr::SynchronizationLock;
+#endif
     vm::Monitor::exit(monitor);
     RET_VOID_OK();
 }
@@ -38,6 +48,10 @@ static RtResultVoid exit_invoker(metadata::RtManagedMethodPointer, const metadat
 
 RtResult<bool> SystemThreadingMonitor::monitor_test_synchronized(vm::RtObject* monitor) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+#endif
     RET_OK(vm::Monitor::monitor_test_synchronized(monitor));
 }
 
@@ -53,6 +67,12 @@ static RtResultVoid monitor_test_synchronized_invoker(metadata::RtManagedMethodP
 
 RtResultVoid SystemThreadingMonitor::monitor_pulse(vm::RtObject* monitor) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        return RtErr::SynchronizationLock;
+#endif
     vm::Monitor::monitor_pulse(monitor);
     RET_VOID_OK();
 }
@@ -67,6 +87,12 @@ static RtResultVoid monitor_pulse_invoker(metadata::RtManagedMethodPointer, cons
 
 RtResultVoid SystemThreadingMonitor::monitor_pulse_all(vm::RtObject* monitor) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        return RtErr::SynchronizationLock;
+#endif
     vm::Monitor::monitor_pulse_all(monitor);
     RET_VOID_OK();
 }
@@ -81,6 +107,14 @@ static RtResultVoid monitor_pulse_all_invoker(metadata::RtManagedMethodPointer, 
 
 RtResult<bool> SystemThreadingMonitor::monitor_wait(vm::RtObject* monitor, int32_t milliseconds_timeout) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        return RtErr::SynchronizationLock;
+    if (milliseconds_timeout < -1)
+        return RtErr::ArgumentOutOfRange;
+#endif
     RET_OK(vm::Monitor::monitor_wait(monitor, milliseconds_timeout));
 }
 
@@ -97,6 +131,16 @@ static RtResultVoid monitor_wait_invoker(metadata::RtManagedMethodPointer, const
 
 RtResultVoid SystemThreadingMonitor::monitor_try_enter_with_atomic_var(vm::RtObject* monitor, int32_t timeout, bool* lock_taken) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+    if (!lock_taken)
+        return RtErr::ArgumentNull;
+    if (*lock_taken)
+        return RtErr::Argument;
+    if (timeout < -1)
+        return RtErr::ArgumentOutOfRange;
+#endif
     vm::Monitor::monitor_try_enter_with_atomic_var(monitor, timeout, lock_taken);
     RET_VOID_OK();
 }
@@ -113,6 +157,10 @@ static RtResultVoid monitor_try_enter_with_atomic_var_invoker(metadata::RtManage
 
 RtResult<bool> SystemThreadingMonitor::monitor_test_owner(vm::RtObject* monitor) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+#endif
     RET_OK(vm::Monitor::monitor_test_owner(monitor));
 }
 
@@ -128,6 +176,10 @@ static RtResultVoid monitor_test_owner_invoker(metadata::RtManagedMethodPointer,
 
 RtResult<bool> SystemThreadingMonitor::try_enter_fast_path(vm::RtObject* monitor) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+#endif
     RET_OK(vm::Monitor::monitor_try_enter(monitor, 0));
 }
 
@@ -143,9 +195,21 @@ static RtResultVoid try_enter_fast_path_invoker(metadata::RtManagedMethodPointer
 
 RtResult<int32_t> SystemThreadingMonitor::try_enter_fast_path_with_timeout(vm::RtObject* monitor, int32_t timeout) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+#endif
     const int32_t enter_helper_result_contention = 0;
     const int32_t enter_helper_result_entered = 1;
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (timeout < -1)
+        return RtErr::ArgumentOutOfRange;
+    if (vm::Monitor::monitor_try_enter(monitor, 0))
+        RET_OK(enter_helper_result_entered);
+    RET_OK(timeout == 0 ? enter_helper_result_contention : 2);
+#else
     RET_OK(vm::Monitor::monitor_try_enter(monitor, timeout) ? enter_helper_result_entered : enter_helper_result_contention);
+#endif
 }
 
 /// @icall: System.Threading.Monitor::TryEnter_FastPath_WithTimeout
@@ -161,6 +225,12 @@ static RtResultVoid try_enter_fast_path_with_timeout_invoker(metadata::RtManaged
 
 RtResult<int32_t> SystemThreadingMonitor::exit_fast_path(vm::RtObject* monitor) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (!monitor)
+        return RtErr::ArgumentNull;
+    if (!vm::Monitor::monitor_test_owner(monitor))
+        return RtErr::SynchronizationLock;
+#endif
     const int32_t leave_helper_action_none = 0;
     vm::Monitor::exit(monitor);
     RET_OK(leave_helper_action_none);

@@ -9,7 +9,9 @@ namespace vm
 class Monitor
 {
   public:
-    // Monitor functions would be declared here
+#if defined(LEANCLR_EXECUTION_FULL)
+    static uint64_t get_contention_count();
+#endif
     static void enter(RtObject* obj);
     static void exit(RtObject* obj);
     static bool monitor_test_synchronized(RtObject* obj);

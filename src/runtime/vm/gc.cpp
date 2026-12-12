@@ -28,6 +28,9 @@ void register_appdomain_gc_roots();
 void register_environment_gc_roots();
 void register_reflection_gc_roots();
 void register_threading_gc_roots();
+#if defined(LEANCLR_EXECUTION_FULL)
+void register_monitor_roots();
+#endif
 
 void register_all_gc_roots()
 {
@@ -38,6 +41,9 @@ void register_all_gc_roots()
     register_environment_gc_roots();
     register_reflection_gc_roots();
     register_threading_gc_roots();
+#if defined(LEANCLR_EXECUTION_FULL)
+    register_monitor_roots();
+#endif
     metadata::register_modules_gc_roots();
 }
 
