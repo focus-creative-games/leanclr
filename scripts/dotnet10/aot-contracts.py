@@ -106,7 +106,7 @@ def main():
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source.read_text(encoding='utf-8-sig'))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
-            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs', 'FullPoolDispatch', 'FullTimers', 'FullFileRoundTrip', 'FullBackgroundShutdown'))
+            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs', 'FullPoolDispatch', 'FullTimers', 'FullFileRoundTrip', 'FullEntropy', 'FullBackgroundShutdown'))
         for entry in entries:
             stats = ['--execution-stats'] if entry in ('FullParallelArrays', 'FullParallelGraphs') else []
             command = [*prefix, runner, *stats, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly]

@@ -5,6 +5,11 @@ internal static class Program
     public static void Main()
     {
         string[] args = Environment.GetCommandLineArgs();
+        if (args.Length == 2 && args[1] == nameof(FullEntropy))
+        {
+            FullEntropy();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullFileRoundTrip))
         {
             FullFileRoundTrip();
@@ -306,6 +311,18 @@ internal static class Program
     {
         await Task.Delay(30).ConfigureAwait(false);
         return local.Value;
+    }
+
+    public static void FullEntropy()
+    {
+        byte[] bytes = new byte[34];
+        bytes[0] = 19;
+        bytes[33] = 72;
+        System.Security.Cryptography.RandomNumberGenerator.Fill(bytes.AsSpan(1, 32));
+        var other = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        Check(bytes[0] == 19 && bytes[33] == 72 && !bytes.AsSpan(1, 32).SequenceEqual(other), "entropy buffer");
+        var guid = Guid.NewGuid().ToByteArray();
+        Check((guid[7] >> 4) == 4 && (guid[8] & 0xc0) == 0x80, "random GUID layout");
     }
 
     public static void FullFileRoundTrip()

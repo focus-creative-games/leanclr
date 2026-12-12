@@ -6,7 +6,7 @@
 #include "vm/field.h"
 #include "vm/rt_array.h"
 #include "vm/rt_string.h"
-#include "platform/bcrypt.h"
+#include "host/services.h"
 #include "platform/rt_io_error_internal.h"
 #include "utils/string_builder.h"
 #include "utils/string_util.h"
@@ -1121,9 +1121,9 @@ uint8_t* RtSys::str_error_r(int32_t error, uint8_t* buffer, int32_t buffer_size)
 #endif
 }
 
-void RtSys::get_non_cryptographically_secure_random_bytes(uint8_t* buffer, int32_t length)
+bool RtSys::get_non_cryptographically_secure_random_bytes(uint8_t* buffer, int32_t length)
 {
-    platform::Bcrypt::gen_random(0, buffer, length, 0);
+    return length >= 0 && host::Services::random_bytes(buffer, static_cast<size_t>(length), host::RandomKind::NonCryptographic);
 }
 
 int32_t RtSys::copy_file(vm::RtObject* source, vm::RtObject* destination)
