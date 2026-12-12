@@ -104,7 +104,7 @@ def main():
             results.append(dict(assembly=assembly, entry=entry, result='passed'))
     (output / 'results.json').write_text(json.dumps(dict(variant=args.variant, configuration=args.configuration,
         target=args.target, execution_profile=args.execution_profile, host=platform.platform(), corelib_sha256=hashlib.sha256((args.runtime / 'System.Private.CoreLib.dll').read_bytes()).hexdigest(),
-        tests=results, generic_body_count=manifest['generic_body_count'], root_policy='call-safepoints-and-stable-byrefs'), indent=2) + '\n', encoding='utf-8')
+        tests=results, generic_body_count=manifest['generic_body_count'], root_policy=('call-and-loop-safepoints-and-stable-byrefs' if args.execution_profile == 'FULL' else 'call-safepoints-and-stable-byrefs')), indent=2) + '\n', encoding='utf-8')
     print(f'{len(results)} .NET 10 AOT/GC/API entries passed ({args.variant})', flush=True)
 
 
