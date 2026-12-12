@@ -76,10 +76,10 @@ class ManagedExecutionScope
 
 class NativeWaitScope
 {
-    bool released = Execution::owned;
+    bool released;
 
   public:
-    NativeWaitScope()
+    explicit NativeWaitScope(bool release = true) : released(release && Execution::owned)
     {
         if (released)
             execution.unlock();

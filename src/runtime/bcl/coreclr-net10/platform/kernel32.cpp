@@ -1,5 +1,9 @@
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "kernel32.h"
+#if defined(LEANCLR_EXECUTION_FULL)
+#include "event_wait.h"
+#include "vm/execution.h"
+#endif
 
 #ifdef LEANCLR_PLATFORM_WIN
 #ifndef NOMINMAX
@@ -135,6 +139,7 @@ struct FileEndOfFileInfo
     int64_t EndOfFile;
 };
 
+#if !defined(LEANCLR_EXECUTION_FULL)
 utils::Vector<intptr_t>& kernel32_event_handles()
 {
     static utils::Vector<intptr_t> handles;
@@ -164,6 +169,7 @@ bool close_registered_kernel32_event_handle(intptr_t handle)
     return false;
 }
 
+#endif
 void set_last_error_from_errno(int err)
 {
     RtSys::set_last_win32_error(os::io_error_internal::errno_to_io_error(err));
@@ -929,6 +935,13 @@ intptr_t Kernel32::create_event_ex(intptr_t security_attributes, const Utf16Char
     HANDLE handle = ::CreateEventExW(reinterpret_cast<LPSECURITY_ATTRIBUTES>(security_attributes), reinterpret_cast<LPCWSTR>(name), static_cast<DWORD>(flags),
                                      static_cast<DWORD>(desired_access));
     return reinterpret_cast<intptr_t>(handle);
+#elif defined(LEANCLR_EXECUTION_FULL)
+    if (name)
+    {
+        RtSys::set_last_win32_error(kErrorCallNotImplemented);
+        return 0;
+    }
+    return event_wait::create((flags & 1) != 0, (flags & 2) != 0);
 #else
     (void)security_attributes;
     (void)desired_access;
@@ -963,6 +976,8 @@ bool Kernel32::set_event(intptr_t handle)
 {
 #ifdef LEANCLR_PLATFORM_WIN
     return ::SetEvent(reinterpret_cast<HANDLE>(handle)) != 0;
+#elif defined(LEANCLR_EXECUTION_FULL)
+    return event_wait::set(handle, true);
 #else
     if (handle == 0)
     {
@@ -976,6 +991,8 @@ bool Kernel32::reset_event(intptr_t handle)
 {
 #ifdef LEANCLR_PLATFORM_WIN
     return ::ResetEvent(reinterpret_cast<HANDLE>(handle)) != 0;
+#elif defined(LEANCLR_EXECUTION_FULL)
+    return event_wait::set(handle, false);
 #else
     if (handle == 0)
     {
@@ -985,12 +1002,47 @@ bool Kernel32::reset_event(intptr_t handle)
 #endif
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+#ifdef LEANCLR_PLATFORM_WIN
+template <class Wait>
+static DWORD native_wait(int32_t milliseconds, Wait wait)
+{
+    DWORD result, error = 0;
+    {
+        vm::NativeWaitScope native(milliseconds != 0);
+        result = wait();
+        if (result == WAIT_FAILED)
+            error = ::GetLastError();
+    }
+    if (result == WAIT_FAILED)
+        ::SetLastError(error);
+    return result;
+}
+#endif
+
+int32_t Kernel32::signal_and_wait(intptr_t signal, intptr_t target, int32_t milliseconds)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    return static_cast<int32_t>(native_wait(
+        milliseconds,
+        [&] { return ::SignalObjectAndWait(reinterpret_cast<HANDLE>(signal), reinterpret_cast<HANDLE>(target), static_cast<DWORD>(milliseconds), FALSE); }));
+#else
+    return event_wait::signal_and_wait(signal, target, milliseconds);
+#endif
+}
+#endif
 int32_t Kernel32::wait_for_single_object_ex(intptr_t handle, int32_t milliseconds, int32_t alertable)
 {
 #ifdef LEANCLR_PLATFORM_WIN
     DWORD timeout = milliseconds < 0 ? INFINITE : static_cast<DWORD>(milliseconds);
+#if defined(LEANCLR_EXECUTION_FULL)
+    DWORD result = native_wait(milliseconds, [&] { return ::WaitForSingleObjectEx(reinterpret_cast<HANDLE>(handle), timeout, alertable != 0 ? TRUE : FALSE); });
+#else
     DWORD result = ::WaitForSingleObjectEx(reinterpret_cast<HANDLE>(handle), timeout, alertable != 0 ? TRUE : FALSE);
+#endif
     return static_cast<int32_t>(result);
+#elif defined(LEANCLR_EXECUTION_FULL)
+    return event_wait::wait(&handle, 1, false, milliseconds);
 #else
     (void)handle;
     (void)milliseconds;
@@ -1017,8 +1069,15 @@ int32_t Kernel32::wait_for_multiple_objects_ex(intptr_t* handles, int32_t count,
     {
         native_handles[i] = reinterpret_cast<HANDLE>(handles[i]);
     }
+#if defined(LEANCLR_EXECUTION_FULL)
+    DWORD result =
+        native_wait(milliseconds, [&] { return ::WaitForMultipleObjectsEx(handle_count, native_handles, wait_all != 0 ? TRUE : FALSE, timeout, FALSE); });
+#else
     DWORD result = ::WaitForMultipleObjectsEx(handle_count, native_handles, wait_all != 0 ? TRUE : FALSE, timeout, FALSE);
+#endif
     return static_cast<int32_t>(result);
+#elif defined(LEANCLR_EXECUTION_FULL)
+    return event_wait::wait(handles, count, wait_all != 0, milliseconds);
 #else
     (void)wait_all;
     (void)milliseconds;
@@ -1609,7 +1668,11 @@ bool Kernel32::close_handle(intptr_t handle)
         RtSys::set_last_win32_error(kErrorInvalidHandle);
         return false;
     }
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (event_wait::close(handle))
+#else
     if (close_registered_kernel32_event_handle(handle))
+#endif
     {
         RtSys::set_last_win32_error(0);
         return true;

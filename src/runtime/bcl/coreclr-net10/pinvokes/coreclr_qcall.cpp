@@ -2954,6 +2954,17 @@ RtResultVoid wait_handle_wait_one_core_invoker(metadata::RtManagedMethodPointer,
     RET_VOID_OK();
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+RtResultVoid wait_handle_signal_and_wait_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                 interp::RtStackObject* ret) noexcept
+{
+    interp::EvalStackOp::set_return(ret, platform::Kernel32::signal_and_wait(interp::EvalStackOp::get_param<intptr_t>(params, 0),
+                                                                             interp::EvalStackOp::get_param<intptr_t>(params, 1),
+                                                                             interp::EvalStackOp::get_param<int32_t>(params, 2)));
+    RET_VOID_OK();
+}
+#endif
+
 RtResultVoid wait_handle_wait_multiple_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                interp::RtStackObject* ret) noexcept
 {
@@ -6296,6 +6307,10 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("System.Threading.Monitor::<Wait>g____PInvoke|24_0(System.Runtime.CompilerServices.ObjectHandleOnStack,System.Int32)",
                                    nullptr, monitor_wait_invoker);
     vm::PInvokes::register_pinvoke("System.Threading.Monitor::<Wait>g____PInvoke|24_0", nullptr, monitor_wait_invoker);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::PInvokes::register_pinvoke("System.Threading.WaitHandle::SignalAndWait(System.IntPtr,System.IntPtr,System.Int32)", nullptr,
+                                   wait_handle_signal_and_wait_invoker);
+#endif
     vm::PInvokes::register_pinvoke("System.Threading.WaitHandle::<WaitOneCore>g____PInvoke|0_0(System.IntPtr,System.Int32,System.Int32)", nullptr,
                                    wait_handle_wait_one_core_invoker);
     vm::PInvokes::register_pinvoke("System.Threading.WaitHandle::<WaitOneCore>g____PInvoke|0_0", nullptr, wait_handle_wait_one_core_invoker);

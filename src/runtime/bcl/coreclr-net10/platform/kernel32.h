@@ -31,6 +31,9 @@ class Kernel32
     static intptr_t open_event(uint32_t desired_access, int32_t inherit_handle, const Utf16Char* name);
     static bool set_event(intptr_t handle);
     static bool reset_event(intptr_t handle);
+#if defined(LEANCLR_EXECUTION_FULL)
+    static int32_t signal_and_wait(intptr_t signal, intptr_t target, int32_t milliseconds);
+#endif
     static int32_t wait_for_single_object_ex(intptr_t handle, int32_t milliseconds, int32_t alertable);
     static int32_t wait_for_multiple_objects_ex(intptr_t* handles, int32_t count, int32_t wait_all, int32_t milliseconds);
     static bool close_handle(intptr_t handle);

@@ -14,6 +14,11 @@ internal static class Program
             FullMonitor();
             return;
         }
+        if (args.Length == 1 && args[0] == nameof(FullWaitHandles))
+        {
+            FullWaitHandles();
+            return;
+        }
         TestArrayLayout();
         TestArrayInterfaces();
         TestSpanAndCollections();
@@ -57,6 +62,41 @@ internal static class Program
     private static class WorkerSlot<T>
     {
         [ThreadStatic] public static T? Value;
+    }
+
+    public static void FullWaitHandles()
+    {
+        using var auto = new AutoResetEvent(false);
+        using var manual = new ManualResetEvent(false);
+        WaitHandle[] pair = { auto, manual };
+        Check(WaitHandle.WaitAny(pair, 0) == WaitHandle.WaitTimeout, "empty wait-any");
+        auto.Set();
+        Check(!WaitHandle.WaitAll(pair, 1) && auto.WaitOne(0), "wait-all timeout consumed a signal");
+        auto.Set();
+        manual.Set();
+        Check(WaitHandle.WaitAll(pair, 0) && !auto.WaitOne(0) && manual.WaitOne(0), "reset modes after wait-all");
+        auto.Set();
+        Check(WaitHandle.WaitAny(pair, 0) == 0 && WaitHandle.WaitAny(pair, 0) == 1, "wait-any index order");
+        manual.Reset();
+        var worker = new Thread(() =>
+        {
+            GC.Collect();
+            auto.Set();
+            manual.Set();
+        });
+        worker.Start();
+        Check(WaitHandle.WaitAll(pair, 5000) && worker.Join(5000), "worker could not signal a blocked wait");
+        manual.Reset();
+        var single = new Thread(() =>
+        {
+            if (auto.WaitOne(5000)) manual.Set();
+        });
+        single.Start();
+        Check(WaitHandle.SignalAndWait(auto, manual, 5000, false) && single.Join(5000) && manual.WaitOne(0), "signal-and-wait handoff");
+        manual.Reset();
+        var signal = new Thread(() => manual.Set());
+        signal.Start();
+        Check(manual.WaitOne(5000) && signal.Join(5000), "manual wait-one handoff");
     }
 
     public static void FullMonitor()
