@@ -43,6 +43,16 @@ extern "C"
     LEANCLR_API bool leanclr_detach_thread(void);
     LEANCLR_API bool leanclr_leave_execution(void);
     LEANCLR_API bool leanclr_enter_execution(void);
+    // All calls require an attached thread holding exclusive VM execution.
+    // begin returns false if disabled, unsupported or already running. Zero
+    // limit selects 16 MiB of journal/frontier pages (excludes mark bitmap).
+    LEANCLR_API bool leanclr_gc_begin(size_t scratch_limit_bytes);
+    // Soft time/work budgets. Zero disables one budget. Both zero select
+    // 1024 work units. Status -1 invalid, 0 idle/done, 1 marking, 2 sweeping,
+    // 3 synchronous full fallback. Explicit or automatic GC between steps
+    // can end a cycle and increment the cumulative fallback counter.
+    LEANCLR_API int32_t leanclr_gc_step(uint64_t time_budget_ns, uint32_t work_budget);
+    LEANCLR_API bool leanclr_gc_stats(uint64_t* fallback_count, uint64_t* peak_scratch_bytes);
 
     LEANCLR_API size_t leanclr_get_assembly_count(void);
     LEANCLR_API size_t leanclr_get_assemblies(LeanclrAssembly** out_assemblies, size_t out_assemblies_capacity, LeanclrException** out_exception);

@@ -26,6 +26,14 @@ class MarkSweepHeap
 
     static void initialize(const Config& config);
     static void collect();
+#if defined(LEANCLR_EXECUTION_FULL)
+    static bool begin_incremental(size_t scratch_limit = 0);
+    static int step_incremental(uint64_t ns, uint32_t units);
+    static bool incremental_active();
+    static uint64_t incremental_fallbacks();
+    static uint64_t incremental_peak();
+    static void phase_times(uint64_t& remark, uint64_t& weak);
+#endif
     static bool maybe_collect();
     static bool should_collect(bool force);
 

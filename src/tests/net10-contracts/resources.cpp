@@ -225,6 +225,51 @@ static void test_worker_stack_root()
 }
 #endif
 
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_GC_MARK_SWEEP
+static void test_incremental_handles()
+{
+    auto make = []
+    {
+        auto result = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(vm::Class::get_corlib_types().cls_byte, 64, "incremental handle test");
+        check(result.is_ok());
+        return static_cast<vm::RtObject*>(result.unwrap());
+    };
+    auto collect = []
+    {
+        check(leanclr_gc_begin(0));
+        check(!leanclr_gc_begin(0));
+        int phase;
+        unsigned steps = 0;
+        do
+        {
+            phase = leanclr_gc_step(0, 32);
+            check(phase >= 0 && phase <= 2 && ++steps < 100000);
+        } while (phase != 0);
+        check(steps > 1);
+    };
+
+    auto* key = make();
+    void* root = vm::GCHandle::new_handle(key, false);
+    auto* middle = make();
+    auto* value = make();
+    void* tail = vm::GCHandle::new_dependent_handle(middle, value);
+    void* head = vm::GCHandle::new_dependent_handle(key, middle);
+    void* weak = vm::GCHandle::new_weakref_handle(value, false);
+    collect();
+    check(vm::GCHandle::get_target(weak) == value);
+    vm::GCHandle::free_handle(root);
+    collect();
+    check(!vm::GCHandle::get_target(weak) && !vm::GCHandle::get_dependent_handle_target(head));
+    vm::GCHandle::free_handle(weak);
+    check(vm::GCHandle::free_dependent_handle(tail) && vm::GCHandle::free_dependent_handle(head));
+    uint64_t fallbacks, peak;
+    check(leanclr_gc_stats(&fallbacks, &peak) && !fallbacks && peak > 0);
+    check(leanclr_gc_begin(1));
+    check(leanclr_gc_step(0, 1) == 3);
+    check(leanclr_gc_stats(&fallbacks, nullptr) && fallbacks == 1);
+}
+#endif
+
 int main(int argc, char** argv)
 {
     configure_test_assertions();
@@ -249,6 +294,17 @@ int main(int argc, char** argv)
             test_host_threads();
             return 0;
         }
+#if LEANCLR_GC_MARK_SWEEP
+        if (argc == 5 && std::string(argv[4]) == "incremental")
+        {
+            check(!leanclr_gc_begin(0) && leanclr_gc_step(0, 1) == -1);
+            check(leanclr_attach_thread());
+            test_incremental_handles();
+            check(leanclr_detach_thread());
+            vm::Runtime::shutdown();
+            return 0;
+        }
+#endif
         if (argc == 5 && std::string(argv[4]) == "worker-root")
         {
             test_worker_stack_root();

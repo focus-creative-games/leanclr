@@ -65,14 +65,22 @@ void GcRoots::foreach_root(GCAliveObjectBitmap& alive_object_bitmap)
     GcMarkContext ctx(alive_object_bitmap);
     foreach_root(ctx.scanner);
 #if LEANCLR_BCL_CORECLR_NET10
+    trace_dependent_handles(alive_object_bitmap);
+#endif
+}
+
+#if LEANCLR_BCL_CORECLR_NET10
+void GcRoots::trace_dependent_handles(GCAliveObjectBitmap& alive_object_bitmap)
+{
+    GcMarkContext ctx(alive_object_bitmap);
     while (vm::GCHandle::visit_dependent_handles(
         [](vm::RtObject* key, void* context) { return static_cast<GcMarkContext*>(context)->alive_object_bitmap.is_marked(key); },
         [](vm::RtObject* value, void* context) { static_cast<GcMarkContext*>(context)->scanner.visit_object(value); }, &ctx))
     {
         ctx.scanner.finish_visit();
     }
-#endif
 }
+#endif
 
 void GcRoots::foreach_root(ObjScanner& scanner)
 {

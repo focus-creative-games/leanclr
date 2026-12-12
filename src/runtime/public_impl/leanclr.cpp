@@ -1,6 +1,8 @@
 
 #include "public/leanclr.h"
 #include "invoker_bridge.h"
+#include "gc/garbage_collector.h"
+#include "vm/execution.h"
 #include "vm/rt_thread.h"
 
 #include "vm/pinvoke.h"
@@ -74,6 +76,39 @@ extern "C"
     {
 #if defined(LEANCLR_EXECUTION_FULL)
         return vm::Thread::enter_host_execution();
+#else
+    return false;
+#endif
+    }
+
+    bool leanclr_gc_begin(size_t limit)
+    {
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_GC_MARK_SWEEP
+        return vm::Execution::owned && vm::Runtime::get_state() == vm::Runtime::State::Running && gc::MarkSweepHeap::begin_incremental(limit);
+#else
+    return false;
+#endif
+    }
+
+    int32_t leanclr_gc_step(uint64_t ns, uint32_t units)
+    {
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_GC_MARK_SWEEP
+        if (vm::Execution::owned && vm::Runtime::get_state() == vm::Runtime::State::Running)
+            return gc::MarkSweepHeap::step_incremental(ns, units);
+#endif
+        return -1;
+    }
+
+    bool leanclr_gc_stats(uint64_t* fallbacks, uint64_t* peak)
+    {
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_GC_MARK_SWEEP
+        if (!vm::Execution::owned || vm::Runtime::get_state() != vm::Runtime::State::Running)
+            return false;
+        if (fallbacks)
+            *fallbacks = gc::MarkSweepHeap::incremental_fallbacks();
+        if (peak)
+            *peak = gc::MarkSweepHeap::incremental_peak();
+        return true;
 #else
     return false;
 #endif

@@ -27,6 +27,9 @@ class GcRoots
     static void register_slot(vm::RtObject** slot);
     static void unregister_slot(vm::RtObject** slot);
     static void register_visit_object_roots(GcVisitObjectRootsScan scan);
+#if LEANCLR_BCL_CORECLR_NET10
+    static void trace_dependent_handles(GCAliveObjectBitmap& live);
+#endif
     static void foreach_root(ObjScanner& scanner);
     static void foreach_root(GCAliveObjectBitmap& alive_object_bitmap);
 };

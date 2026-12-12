@@ -4,6 +4,13 @@
 #if LEANCLR_GC_MARK_SWEEP
 
 #include <cstring>
+#if defined(LEANCLR_EXECUTION_FULL)
+#include <algorithm>
+#include <chrono>
+#include <memory>
+#include "gc/obj_scanner.h"
+#include "vm/execution.h"
+#endif
 
 #include "alloc/general_allocation.h"
 #include "gc/gc_config.h"
@@ -224,14 +231,30 @@ void MarkSweepHeap::initialize(const Config& config)
     initialize_size_class_pools();
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+#include "incremental.inc"
+#endif
+
 void MarkSweepHeap::collect()
 {
     if (s_gc_mode == GCMode::DISABLED)
     {
         return;
     }
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (cycle)
+    {
+        ++fallbacks;
+        end_cycle();
+    }
+    const bool previous_starting = starting;
+    starting = true;
+#endif
     GcPressure::on_collect();
     GcFinalizer::run_pending_finalizers();
+#if defined(LEANCLR_EXECUTION_FULL)
+    starting = previous_starting;
+#endif
 
     GCAliveObjectBitmap alive_object_bitmap;
     GcRoots::foreach_root(alive_object_bitmap);
@@ -288,6 +311,10 @@ int32_t MarkSweepHeap::get_collection_count()
 
 void MarkSweepHeap::set_gc_mode(GCMode mode)
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (mode == GCMode::DISABLED && cycle)
+        end_cycle();
+#endif
     s_gc_mode = mode;
 }
 
@@ -333,6 +360,10 @@ static vm::RtObject* allocate_object_impl(const metadata::RtClass* klass, size_t
         GcFinalizer::on_object_allocated(obj);
 #if LEANCLR_GC_DEBUG
     obj->__sync_block = site != nullptr ? const_cast<GcAllocSite*>(site->intern_site()) : nullptr;
+#endif
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (cycle && cycle->sweeping)
+        cycle->live.mark(obj);
 #endif
     s_used_bytes += charged_size;
     s_heap_bytes += charged_size;
