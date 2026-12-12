@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import re
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -39,6 +40,9 @@ def main():
         environment.update(ASAN_OPTIONS='detect_leaks=0:halt_on_error=1:allocator_may_return_null=1',
                            UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
     def run(command, label, timeout=None):
+        if label.endswith('-FullTls'):
+            command = [sys.executable, ROOT / 'scripts/dotnet10/tls-fixture.py', *command]
+            timeout = 45
         print('Running', label, flush=True)
         path = output / (label + '.log')
         with path.open('w', encoding='utf-8') as stream:

@@ -7,11 +7,15 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def checked(command, log, timeout=None):
+    if log.stem.endswith('-FullTls'):
+        command = [sys.executable, ROOT / 'scripts/dotnet10/tls-fixture.py', *command]
+        timeout = 45
     print('Running', log.name, flush=True)
     with log.open('w', encoding='utf-8') as stream:
         process = subprocess.run(list(map(str, command)), cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=timeout)

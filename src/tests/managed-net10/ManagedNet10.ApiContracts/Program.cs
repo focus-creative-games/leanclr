@@ -267,6 +267,55 @@ internal static class Program
         return local.Value;
     }
 
+    public static void FullTls()
+    {
+        static string Fixture(string key) => Environment.GetEnvironmentVariable("LEANCLR_TLS_" + key) ?? throw new Exception(key);
+        string valid = Fixture("VALID"), wrong = Fixture("WRONG"), stall = Fixture("STALL");
+        using var root = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificateFromFile(Fixture("CA"));
+        using var handler = new System.Net.Http.SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(3) };
+        var policy = new System.Security.Cryptography.X509Certificates.X509ChainPolicy
+        {
+            TrustMode = System.Security.Cryptography.X509Certificates.X509ChainTrustMode.CustomRootTrust,
+            RevocationMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck,
+            DisableCertificateDownloads = true
+        };
+        policy.CustomTrustStore.Add(root);
+        handler.SslOptions.CertificateChainPolicy = policy;
+        using var trusted = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+        Check(trusted.GetStringAsync(valid).GetAwaiter().GetResult() == "ok", "private CA handshake");
+
+        static void Rejected(System.Net.Http.HttpClient client, string uri)
+        {
+            try { client.GetStringAsync(uri).GetAwaiter().GetResult(); throw new Exception("certificate unexpectedly accepted"); }
+            catch (System.Net.Http.HttpRequestException ex) when (ex.HttpRequestError == System.Net.Http.HttpRequestError.SecureConnectionError) { }
+        }
+        Rejected(trusted, wrong);
+        using var untrusted = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(3) })
+            { Timeout = TimeSpan.FromSeconds(5) };
+        Rejected(untrusted, valid);
+
+        string markers = Fixture("MARKERS");
+        void Marker(string name)
+        {
+            string path = Path.Combine(markers, name);
+            Check(SpinWait.SpinUntil(() => File.Exists(path), 7000), "TLS fixture did not observe " + name);
+        }
+        using var cancel = new CancellationTokenSource();
+        var pending = trusted.GetStringAsync(stall, cancel.Token);
+        Marker("hello-1");
+        cancel.Cancel();
+        try { pending.GetAwaiter().GetResult(); throw new Exception("TLS cancellation was lost"); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+
+        Marker("closed-1");
+        using var timed = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(3) })
+            { Timeout = TimeSpan.FromSeconds(1) };
+        try { timed.GetStringAsync(stall).GetAwaiter().GetResult(); throw new Exception("TLS handshake did not time out"); }
+        catch (OperationCanceledException ex) when (ex.InnerException is TimeoutException) { }
+        Marker("closed-2");
+        Check(trusted.GetStringAsync(valid).GetAwaiter().GetResult() == "ok", "TLS connection after failures");
+    }
+
     public static void FullHttp()
     {
         using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
