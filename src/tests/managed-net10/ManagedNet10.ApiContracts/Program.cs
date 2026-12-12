@@ -2,24 +2,25 @@ namespace ManagedNet10.ApiContracts;
 internal static class Program
 {
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
-    public static void Main(string[] args)
+    public static void Main()
     {
-        if (args.Length == 1 && args[0] == nameof(FullWorkerLifecycle))
+        string[] args = Environment.GetCommandLineArgs();
+        if (args.Length == 2 && args[1] == nameof(FullWorkerLifecycle))
         {
             FullWorkerLifecycle();
             return;
         }
-        if (args.Length == 1 && args[0] == nameof(FullTypeInitialization))
+        if (args.Length == 2 && args[1] == nameof(FullTypeInitialization))
         {
             FullTypeInitialization();
             return;
         }
-        if (args.Length == 1 && args[0] == nameof(FullMonitor))
+        if (args.Length == 2 && args[1] == nameof(FullMonitor))
         {
             FullMonitor();
             return;
         }
-        if (args.Length == 1 && args[0] == nameof(FullWaitHandles))
+        if (args.Length == 2 && args[1] == nameof(FullWaitHandles))
         {
             FullWaitHandles();
             return;
