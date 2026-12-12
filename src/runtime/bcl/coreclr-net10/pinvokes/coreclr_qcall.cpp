@@ -3310,8 +3310,7 @@ RtResultVoid kernel32_set_file_pointer_ex_invoker(metadata::RtManagedMethodPoint
 RtResultVoid kernel32_initialize_critical_section_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                           interp::RtStackObject*) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
     void* critical_section = interp::EvalStackOp::get_param<void*>(params, 0);
     platform::Kernel32::initialize_critical_section(critical_section);
     RET_VOID_OK();
@@ -3324,8 +3323,7 @@ RtResultVoid kernel32_initialize_critical_section_invoker(metadata::RtManagedMet
 RtResultVoid kernel32_delete_critical_section_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                       interp::RtStackObject*) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
     void* critical_section = interp::EvalStackOp::get_param<void*>(params, 0);
     platform::Kernel32::delete_critical_section(critical_section);
     RET_VOID_OK();
@@ -3338,8 +3336,7 @@ RtResultVoid kernel32_delete_critical_section_invoker(metadata::RtManagedMethodP
 RtResultVoid kernel32_enter_critical_section_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                      interp::RtStackObject*) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
     void* critical_section = interp::EvalStackOp::get_param<void*>(params, 0);
     platform::Kernel32::enter_critical_section(critical_section);
     RET_VOID_OK();
@@ -3352,8 +3349,7 @@ RtResultVoid kernel32_enter_critical_section_invoker(metadata::RtManagedMethodPo
 RtResultVoid kernel32_leave_critical_section_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                      interp::RtStackObject*) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
     void* critical_section = interp::EvalStackOp::get_param<void*>(params, 0);
     platform::Kernel32::leave_critical_section(critical_section);
     RET_VOID_OK();
@@ -3366,8 +3362,7 @@ RtResultVoid kernel32_leave_critical_section_invoker(metadata::RtManagedMethodPo
 RtResultVoid kernel32_initialize_condition_variable_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*,
                                                             const interp::RtStackObject* params, interp::RtStackObject*) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
     void* condition_variable = interp::EvalStackOp::get_param<void*>(params, 0);
     platform::Kernel32::initialize_condition_variable(condition_variable);
     RET_VOID_OK();
@@ -3380,8 +3375,7 @@ RtResultVoid kernel32_initialize_condition_variable_invoker(metadata::RtManagedM
 RtResultVoid kernel32_sleep_condition_variable_cs_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                           interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
     void* condition_variable = interp::EvalStackOp::get_param<void*>(params, 0);
     void* critical_section = interp::EvalStackOp::get_param<void*>(params, 1);
     int32_t milliseconds = interp::EvalStackOp::get_param<int32_t>(params, 2);
@@ -3397,8 +3391,7 @@ RtResultVoid kernel32_sleep_condition_variable_cs_invoker(metadata::RtManagedMet
 RtResultVoid kernel32_wake_condition_variable_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                       interp::RtStackObject*) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
     void* condition_variable = interp::EvalStackOp::get_param<void*>(params, 0);
     platform::Kernel32::wake_condition_variable(condition_variable);
     RET_VOID_OK();

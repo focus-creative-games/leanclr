@@ -1302,6 +1302,11 @@ void Kernel32::enter_critical_section(void* critical_section)
 {
     if (critical_section == nullptr)
         return;
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (::TryEnterCriticalSection(static_cast<CRITICAL_SECTION*>(critical_section)))
+        return;
+    vm::NativeWaitScope native;
+#endif
     ::EnterCriticalSection(static_cast<CRITICAL_SECTION*>(critical_section));
 }
 
@@ -1324,7 +1329,26 @@ bool Kernel32::sleep_condition_variable_cs(void* condition_variable, void* criti
     if (condition_variable == nullptr || critical_section == nullptr)
         return false;
     DWORD timeout = milliseconds < 0 ? INFINITE : static_cast<DWORD>(milliseconds);
+#if defined(LEANCLR_EXECUTION_FULL)
+    DWORD status, error;
+    {
+        vm::NativeWaitScope native;
+        status = worker_wait(
+            timeout,
+            [&](DWORD slice)
+            {
+                if (::SleepConditionVariableCS(static_cast<CONDITION_VARIABLE*>(condition_variable), static_cast<CRITICAL_SECTION*>(critical_section), slice))
+                    return static_cast<DWORD>(WAIT_OBJECT_0);
+                return static_cast<DWORD>(::GetLastError() == ERROR_TIMEOUT ? WAIT_TIMEOUT : WAIT_FAILED);
+            });
+        error = status == WAIT_TIMEOUT ? ERROR_TIMEOUT : ::GetLastError();
+    }
+    if (status != WAIT_OBJECT_0)
+        ::SetLastError(error);
+    return status == WAIT_OBJECT_0;
+#else
     return ::SleepConditionVariableCS(static_cast<CONDITION_VARIABLE*>(condition_variable), static_cast<CRITICAL_SECTION*>(critical_section), timeout) != 0;
+#endif
 }
 
 void Kernel32::wake_condition_variable(void* condition_variable)

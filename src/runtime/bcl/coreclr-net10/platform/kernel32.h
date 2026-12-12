@@ -17,6 +17,13 @@ class Kernel32
     static bool query_unbiased_interrupt_time(uint64_t* ticks);
 #endif
 #if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
+    static void initialize_critical_section(void* critical_section);
+    static void delete_critical_section(void* critical_section);
+    static void enter_critical_section(void* critical_section);
+    static void leave_critical_section(void* critical_section);
+    static void initialize_condition_variable(void* condition_variable);
+    static bool sleep_condition_variable_cs(void* condition_variable, void* critical_section, int32_t milliseconds);
+    static void wake_condition_variable(void* condition_variable);
     static bool query_performance_frequency(int64_t* frequency);
     static bool query_performance_counter(int64_t* counter);
 #endif
@@ -93,13 +100,6 @@ class Kernel32
     static intptr_t load_library_ex(const Utf16Char* lib_filename, intptr_t reserved, int32_t flags);
     static intptr_t get_proc_address(intptr_t h_module, const char* proc_name);
 
-    static void initialize_critical_section(void* critical_section);
-    static void delete_critical_section(void* critical_section);
-    static void enter_critical_section(void* critical_section);
-    static void leave_critical_section(void* critical_section);
-    static void initialize_condition_variable(void* condition_variable);
-    static bool sleep_condition_variable_cs(void* condition_variable, void* critical_section, int32_t milliseconds);
-    static void wake_condition_variable(void* condition_variable);
     static bool find_next_file(intptr_t find_handle, void* find_file_data);
 #endif
 };
