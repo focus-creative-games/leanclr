@@ -17,12 +17,12 @@ At 16,384 handles the median VM startup went from 27.09 to 27.67 ms, and explici
 
 Each [GC sample](data/coreclr-full-gc-win64.json) runs 100 collection cycles. The table reports the median of seven independent process results for each mode. Pause percentiles count individual slices. A cycle can require many slices.
 
-| Roots | Collector | P99 pause (us) | Maximum pause (us) | Allocations/s | Peak RSS (bytes) |
-| ---: | --- | ---: | ---: | ---: | ---: |
-| 4,096 | Full | 477.7 | 538.7 | 2,612,385 | 60,833,792 |
-| 4,096 | Incremental | 4.0 | 82.5 | 2,337,505 | 61,435,904 |
-| 16,384 | Full | 3,901.4 | 4,049.5 | 1,770,943 | 167,993,344 |
-| 16,384 | Incremental | 7.4 | 190.1 | 1,587,752 | 169,611,264 |
+| Roots | Collector | P95 pause (us) | P99 pause (us) | Maximum pause (us) | Allocations/s | Peak RSS (bytes) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 4,096 | Full | 419.4 | 477.7 | 538.7 | 2,612,385 | 60,833,792 |
+| 4,096 | Incremental | 2.3 | 4.0 | 82.5 | 2,337,505 | 61,435,904 |
+| 16,384 | Full | 3272.2 | 3,901.4 | 4,049.5 | 1,770,943 | 167,993,344 |
+| 16,384 | Incremental | 2.6 | 7.4 | 190.1 | 1,587,752 | 169,611,264 |
 
 At 16,384 roots incremental collection completed all 700 cycles without falling back to full collection. It spent about 10% of allocation throughput and an additional 1.54 MiB peak RSS to reduce the median process maximum pause from 4.05 ms to 0.19 ms.
 
