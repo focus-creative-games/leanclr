@@ -93,6 +93,10 @@ struct RtInterpMethodInfo
     uint16_t max_stack_object_size;
     uint8_t exception_clause_count;
     bool init_locals;
+#if defined(LEANCLR_EXECUTION_FULL)
+    uint8_t parallel_array_arguments;
+    bool parallel_array_writer;
+#endif
     uint32_t code_size;
     const RtInterpResumeEntry* exception_resume_entries;
     uint32_t exception_resume_entry_count;

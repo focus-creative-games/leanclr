@@ -15,6 +15,11 @@ internal static class Program
             FullTypeInitialization();
             return;
         }
+        if (args.Length == 2 && args[1] == nameof(FullParallelArrays))
+        {
+            FullParallelArrays();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullMonitor))
         {
             FullMonitor();
@@ -178,6 +183,44 @@ internal static class Program
         second.Start();
         Check(first.Join(5000) && second.Join(5000), "cyclic type initializer completion");
         Check(left + right == 3 && left * right == 2, "only the cyclic dependency observes partial initialization");
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int AddArray(int[] values, int[] addends, int count)
+    {
+        int sum = 0;
+        for (int i = 0; i < count; i++)
+        {
+            int j = i & 31;
+            values[j] = values[j] + addends[j];
+            sum += values[j];
+        }
+        return sum;
+    }
+
+    public static void FullParallelArrays()
+    {
+        const int count = 3200000;
+        var first = new int[32];
+        var second = new int[32];
+        var ones = new int[32];
+        Array.Fill(ones, 1);
+        var workerOnes = (int[])ones.Clone();
+        int ready = 0;
+        var worker = new Thread(() =>
+        {
+            Volatile.Write(ref ready, 1);
+            AddArray(first, workerOnes, count);
+        });
+        worker.Start();
+        while (Volatile.Read(ref ready) == 0) Thread.Yield();
+        AddArray(second, ones, count);
+        GC.Collect();
+        Check(worker.Join(5000), "parallel array worker finished");
+        for (int i = 0; i < 32; ++i)
+            Check(first[i] == count / 32 && second[i] == count / 32, "array claim aliasing");
+        try { AddArray(first, new int[1], count); throw new Exception("missing array bounds exception"); }
+        catch (IndexOutOfRangeException) { }
     }
 
     public static void FullMonitor()

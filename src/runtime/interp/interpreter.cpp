@@ -3,6 +3,7 @@
 #include "utils/integer_math.h"
 
 #include "interpreter.h"
+#include "il_opcodes.h"
 #include "vm/execution.h"
 #include "host/services.h"
 #include "vm/class.h"
@@ -26,6 +27,60 @@ namespace leanclr
 {
 namespace interp
 {
+
+#if defined(LEANCLR_EXECUTION_FULL)
+static void classify_array_loop(RtInterpMethodInfo& info, const metadata::RtMethodInfo* method, const metadata::RtMethodBody& body)
+{
+#if LEANCLR_PGO_PROFILE
+    return;
+#endif
+    using E = metadata::RtElementType;
+    if (profile::Profile::is_enabled() || info.exception_clause_count || !vm::Method::is_static(method) || method->generic_method ||
+        method->generic_container || method->parameter_count > 8 || method->return_type->is_by_ref() ||
+        (method->return_type->ele_type != E::I4 && method->return_type->ele_type != E::Void))
+        return;
+    uint8_t mask = 0;
+    for (unsigned i = 0; i < method->parameter_count; ++i)
+    {
+        auto* t = method->parameters[i];
+        if (t->is_by_ref())
+            return;
+        if (t->ele_type == E::SZArray && t->data.element_type->ele_type == E::I4)
+            mask |= static_cast<uint8_t>(1u << i);
+        else if (t->ele_type != E::I4)
+            return;
+    }
+    if (!mask)
+        return;
+    bool loop = false, writer = false;
+    auto* end = body.code + body.code_size;
+    for (auto* pc = body.code; pc < end;)
+    {
+        const il::OpCodeInfo* op = nullptr;
+        size_t size;
+        if (!il::OpCodes::try_decode_opcode_info(pc, end, op) || !il::OpCodes::try_get_opcode_size(pc, end, op, size))
+            return;
+        unsigned b = *pc;
+        if (b >= 0x2b && b <= 0x44)
+            loop |= (pc[size - 1] & 0x80) != 0;
+        else if (b == 0x9e) // stelem.i4
+            writer = true;
+        else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x14 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
+                   (b >= 0x58 && b <= 0x5a) || (b >= 0x5f && b <= 0x66) || b == 0x69 || b == 0x8e || b == 0x94 || (b == 0xfe && pc[1] >= 1 && pc[1] <= 5)))
+            return;
+        pc += size;
+    }
+    if (loop)
+    {
+        info.parallel_array_arguments = mask;
+        info.parallel_array_writer = writer;
+    }
+}
+
+#define END_PARALLEL_REGION() vm::execution.end_shared()
+#else
+#define END_PARALLEL_REGION() ((void)0)
+#endif
 
 static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInfo* method)
 {
@@ -51,7 +106,12 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
                              method->token, transformer.current_il_offset(), static_cast<int>(transformed.unwrap_err()));
         return transformed.unwrap_err();
     }
-    return transformer.build_interp_method_info();
+    auto result = transformer.build_interp_method_info();
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (result.is_ok())
+        classify_array_loop(*const_cast<RtInterpMethodInfo*>(result.unwrap()), method, methodBody);
+#endif
+    return result;
 }
 
 RtResult<const RtInterpMethodInfo*> Interpreter::init_interpreter_method(const metadata::RtMethodInfo* method)
@@ -366,6 +426,7 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
 }
 
 #define RAISE_RUNTIME_ERROR(err)                                                       \
+    END_PARALLEL_REGION();                                                             \
     if (is_in_filter_check_flow(frame))                                                \
     {                                                                                  \
         goto unwind_exception_handler;                                                 \
@@ -378,6 +439,7 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
     }
 
 #define RAISE_RUNTIME_EXCEPTION(ex)                                            \
+    END_PARALLEL_REGION();                                                     \
     if (is_in_filter_check_flow(frame))                                        \
     {                                                                          \
         goto unwind_exception_handler;                                         \
@@ -452,7 +514,21 @@ static inline int32_t branch_offset(InterpFrame* frame, int32_t offset)
     {
         // A backedge may carry references above the last call's live extent.
         StaticConstructorRootScope roots(frame);
-        vm::NativeWaitScope yield;
+        if (vm::Execution::shared)
+            vm::execution.poll_shared();
+        else if (auto* info = frame->method->interp_data; info->parallel_array_arguments && vm::Execution::owned)
+        {
+            const void* receivers[8];
+            size_t count = 0;
+            for (unsigned i = 0; i < 8; ++i)
+                if (info->parallel_array_arguments & (1u << i))
+                    receivers[count++] = frame->eval_stack_base[i].cptr;
+            vm::execution.share(receivers, count, info->parallel_array_writer);
+        }
+        else
+        {
+            vm::NativeWaitScope yield;
+        }
     }
 #endif
     return offset;
@@ -474,6 +550,7 @@ static inline int32_t branch_offset(InterpFrame* frame, int32_t offset)
     goto method_start;
 
 #define LEAVE_FRAME()                  \
+    END_PARALLEL_REGION();             \
     frame = ms.leave_frame(sp, frame); \
     if (!frame)                        \
     {                                  \

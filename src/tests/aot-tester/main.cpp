@@ -1,4 +1,5 @@
 #include "host/services.h"
+#include "vm/execution.h"
 #if defined(_MSC_VER) && defined(_DEBUG)
 #include <crtdbg.h>
 #endif
@@ -75,6 +76,9 @@ static void print_usage(const char* program_name)
 {
     std::cerr << "Usage: " << program_name << " [options] <dll_name> [-- <dll_args>...]\n"
               << "Options:\n"
+#if defined(LEANCLR_EXECUTION_FULL)
+              << "  --execution-stats      Print shared execution counters\n"
+#endif
               << "  -l, --lib-dir <dir>    Add library search directory\n"
               << "  -e, --entry <entry>    Specify entry point (format: FullClassName::MethodName)\n"
               << "  --                     Arguments after this are passed to the target dll\n"
@@ -279,6 +283,9 @@ int main(int argc, char* argv[])
     std::vector<std::string> dll_args;
 
     // Parse command line arguments
+#if defined(LEANCLR_EXECUTION_FULL)
+    bool execution_stats = false;
+#endif
     bool parsing_dll_args = false;
     for (int i = 1; i < argc; ++i)
     {
@@ -316,6 +323,10 @@ int main(int argc, char* argv[])
             }
             entry_spec = argv[++i];
         }
+#if defined(LEANCLR_EXECUTION_FULL)
+        else if (arg == "--execution-stats")
+            execution_stats = true;
+#endif
         else if (arg == "-h" || arg == "--help")
         {
             print_usage(argv[0]);
@@ -368,5 +379,9 @@ int main(int argc, char* argv[])
         std::cerr << "run failed." << std::endl;
     }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (execution_stats)
+        std::cout << "overlapping_array_claims=" << vm::execution.overlap_count() << std::endl;
+#endif
     return result;
 }

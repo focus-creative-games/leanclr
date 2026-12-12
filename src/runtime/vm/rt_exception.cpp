@@ -1,6 +1,7 @@
 #include "rt_exception.h"
 #if defined(LEANCLR_EXECUTION_FULL)
 #include "interp/machine_state.h"
+#include "execution.h"
 #endif
 #include "gc/gc_roots.h"
 #include "stacktrace.h"
@@ -54,6 +55,9 @@ RtException* Exception::get_and_clear_current_exception()
 
 RtException* Exception::raise_aot_error_as_exception(RtErr err, const metadata::RtMethodInfo* methodInfo, int32_t ip)
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    execution.end_shared();
+#endif
     return raise_error_as_exception(err, nullptr, reinterpret_cast<const void*>(static_cast<intptr_t>(ip)));
 }
 

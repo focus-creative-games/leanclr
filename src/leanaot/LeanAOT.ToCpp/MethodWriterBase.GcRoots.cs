@@ -23,6 +23,44 @@ namespace LeanAOT.ToCpp
             };
         }
 
+        private bool? _parallelArrayWriter;
+        private bool _arrayLoopClassified;
+
+        private bool? ParallelArrayWriter
+        {
+            get
+            {
+                if (!_arrayLoopClassified)
+                {
+                    _parallelArrayWriter = ClassifyArrayLoop();
+                    _arrayLoopClassified = true;
+                }
+                return _parallelArrayWriter;
+            }
+        }
+
+        private bool? ClassifyArrayLoop()
+        {
+            var m = _method.MethodDef;
+            static bool IntArray(TypeSig t) => t is SZArraySig arr && arr.Next.ElementType == ElementType.I4;
+            static bool AllowedType(TypeSig t) => t.ElementType == ElementType.I4 || IntArray(t);
+            if (!IsNet10Profile || !m.IsStatic || _method.IsGeneric || _globalConfig.EnableProfileInstrumentation || m.Body.HasExceptionHandlers ||
+                m.ReturnType.ElementType is not (ElementType.I4 or ElementType.Void) || m.Parameters.Count > 8 ||
+                !m.Parameters.Any(p => IntArray(p.Type)) || !m.Parameters.All(p => AllowedType(p.Type)) ||
+                !m.Body.Variables.All(v => AllowedType(v.Type))) return null;
+            bool loop = false, writer = false;
+            foreach (var inst in m.Body.Instructions)
+            {
+                int b = (ushort)inst.OpCode.Value;
+                if (inst.Operand is Instruction target && target.Offset <= inst.Offset) loop = true;
+                if (b == 0x9e) writer = true; // stelem.i4
+                else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x14 && b <= 0x20) ||
+                           b == 0x25 || b == 0x26 || b == 0x2a || (b >= 0x2b && b <= 0x44) || (b >= 0x58 && b <= 0x5a) ||
+                           (b >= 0x5f && b <= 0x66) || b == 0x69 || b == 0x8e || b == 0x94 || (b >= 0xfe01 && b <= 0xfe05))) return null;
+            }
+            return loop ? writer : null;
+        }
+
         private void WriteRootSnapshot(Instruction instruction)
         {
             if (!HasRuntimeGcRoots) return;
@@ -56,7 +94,7 @@ namespace LeanAOT.ToCpp
             _bodyWriter.AddLine($"___aot_roots.assign({{{string.Join(", ", roots.Select(r => $"leanclr::codegen::AotRootRange::from({r.Name})"))}}});");
             if (loop)
             {
-                _bodyWriter.AddLine("leanclr::vm::NativeWaitScope yield;");
+                _bodyWriter.AddLine(ParallelArrayWriter.HasValue ? "___array_scope.poll();" : "leanclr::vm::NativeWaitScope yield;");
                 _bodyWriter.AddLine("}");
                 _bodyWriter.AddLine("#endif");
             }
@@ -68,6 +106,12 @@ namespace LeanAOT.ToCpp
             {
                 _localsWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
                 WriteRootScope(_rootCapacityExpressions.Union(_loopCapacityExpressions).ToArray());
+                if (_parallelArrayWriter is bool writer)
+                {
+                    var arrays = _parameterVariables.Where(p => p.Type.ElementType == ElementType.SZArray).Select(GetParameterName).ToList();
+                    _localsWriter.AddLine($"const void* ___receivers[] = {{{string.Join(", ", arrays)}}};");
+                    _localsWriter.AddLine($"leanclr::vm::ParallelArrayScope ___array_scope(___receivers, {arrays.Count}, {(writer ? "true" : "false")});");
+                }
                 _localsWriter.AddLine("#else");
             }
             if (_rootSnapshotSeen)

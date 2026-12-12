@@ -2026,11 +2026,14 @@ namespace LeanAOT.ToCpp
 
         private void EmitCheckNotNull(Instruction inst, EvalVariable objVar)
         {
-            if (!_globalConfig.EmitNullChecks && !ExceptionHandoff)
+            bool fullOnly = !_globalConfig.EmitNullChecks && !ExceptionHandoff;
+            if (fullOnly)
             {
-                return;
+                if (!ParallelArrayWriter.HasValue) return;
+                _bodyWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
             }
             _bodyWriter.AddLine($"{VmFunctionNames.GOTO_CHECK_NULL_REFERENCE}({GetEvalVariableName(objVar)}, {CurrentMethodReference}, {GetCurrentIpOffset(inst)});");
+            if (fullOnly) _bodyWriter.AddLine("#endif");
         }
 
         private string GetUnlikelyExpr(string expr)
@@ -2895,9 +2898,11 @@ namespace LeanAOT.ToCpp
 
         private void EmitCheckArrayIndexOutOfRange(Instruction inst, EvalVariable objVar, EvalVariable indexVar)
         {
-            if (!_globalConfig.EnableArrayBoundsCheck && !ExceptionHandoff)
+            bool fullOnly = !_globalConfig.EnableArrayBoundsCheck && !ExceptionHandoff;
+            if (fullOnly)
             {
-                return;
+                if (!ParallelArrayWriter.HasValue) return;
+                _bodyWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
             }
             string arrVarExpr = GetVariableMayCast(objVar, ConstStrings.ArrayPtrTypeName);
             string indexVarExpr = GetVariableMayCast(indexVar, "int32_t");
@@ -2909,6 +2914,7 @@ namespace LeanAOT.ToCpp
             _bodyWriter.DecreaseIndent();
             _bodyWriter.AddLine("}");
             EmitAssumeCondition($"({indexVarExpr}) >= 0");
+            if (fullOnly) _bodyWriter.AddLine("#endif");
         }
 
         private void EmitNewarr(Instruction inst, ITypeDefOrRef operand)

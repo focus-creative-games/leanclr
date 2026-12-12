@@ -73,13 +73,16 @@ def main():
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', project.with_name('Program.cs').read_text(encoding='utf-8-sig'))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
-            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization'))
+            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays'))
         for entry in entries:
-            run([runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly], assembly + '-' + entry, 30)
+            stats = ['--execution-stats'] if entry == 'FullParallelArrays' else []
+            run([runner, *stats, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly], assembly + '-' + entry, 30)
+            if stats and not re.search(r'overlapping_array_claims=[1-9]', (output / f'{assembly}-{entry}.log').read_text()):
+                raise RuntimeError('The managed array workers did not overlap in the interpreter')
             results.append(dict(assembly=assembly, entry=entry, passed=True))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             version = ['--fx-version', args.reference_version] if args.reference_version else []
-            for entry in ('FullWorkerLifecycle', 'FullMonitor', 'FullWaitHandles', 'FullTypeInitialization'):
+            for entry in ('FullWorkerLifecycle', 'FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays'):
                 run(['dotnet', *version, directory / (assembly + '.dll'), entry], 'stock-runtime-' + entry, 30)
         if assembly == 'ManagedNet10.GcContracts':
             version = ['--fx-version', args.reference_version] if args.reference_version else []
