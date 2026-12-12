@@ -10,6 +10,11 @@
 
 namespace leanclr
 {
+namespace vm
+{
+struct ObjectInvokeScope;
+}
+
 namespace codegen
 {
 class AotRootScope;
@@ -164,6 +169,9 @@ class MachineState
     void leave_frame_from_icall_or_intrinsic(uint32_t old_frame_top);
 
   private:
+    friend struct vm::ObjectInvokeScope;
+    vm::ObjectInvokeScope* object_invocations = nullptr;
+    void visit_object_invocation_roots(gc::GcVisitObjectRoot visit, void* userdata) const;
     friend struct MethodArgumentRoots;
     friend struct IndirectArgumentRoots;
     MethodArgumentRoots* method_arguments = nullptr;

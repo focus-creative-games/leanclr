@@ -52,7 +52,11 @@ struct ObjectInvokeScope
         size_t index;
     };
 
-    static ObjectInvokeScope* current;
+    static ObjectInvokeScope*& current()
+    {
+        return interp::MachineState::get_global_machine_state().object_invocations;
+    }
+
     ObjectInvokeScope* previous;
     RtObject* target;
     RtArray* parameter_array = nullptr;
@@ -63,22 +67,22 @@ struct ObjectInvokeScope
     interp::RtStackObject* return_buffer = nullptr;
     bool return_byref = false;
 
-    ObjectInvokeScope(RtObject* obj, RtObject** args, size_t count) : previous(current), target(obj), parameters(args), parameter_count(count)
+    ObjectInvokeScope(RtObject* obj, RtObject** args, size_t count) : previous(current()), target(obj), parameters(args), parameter_count(count)
     {
-        current = this;
+        current() = this;
     }
 
     ~ObjectInvokeScope()
     {
-        current = previous;
+        current() = previous;
     }
 
     ObjectInvokeScope(const ObjectInvokeScope&) = delete;
     ObjectInvokeScope& operator=(const ObjectInvokeScope&) = delete;
 
-    static void visit_roots(gc::GcVisitObjectRoot visit, void* context)
+    static void visit_roots(const ObjectInvokeScope* head, gc::GcVisitObjectRoot visit, void* context)
     {
-        for (auto* scope = current; scope; scope = scope->previous)
+        for (auto* scope = head; scope; scope = scope->previous)
         {
 #if LEANCLR_BCL_CORECLR_NET10
             auto* array_owner = gc::GarbageCollector::find_object_containing(scope->parameters);
@@ -162,8 +166,6 @@ struct ObjectInvokeScope
         }
     }
 };
-
-ObjectInvokeScope* ObjectInvokeScope::current = nullptr;
 
 // Helper structure for managing temporary buffers during method invocation
 struct ScopeBufferGuard
@@ -541,7 +543,6 @@ void register_runtime_gc_roots()
     gc::GcRoots::register_visit_object_roots(
         [](gc::GcVisitObjectRoot visit, void* context)
         {
-            ObjectInvokeScope::visit_roots(visit, context);
             for (auto& entry : get_s_initializer_failures())
                 if (entry.second.exception)
                     visit(reinterpret_cast<RtObject*>(entry.second.exception), context);
@@ -827,3 +828,8 @@ RtResultVoid Runtime::invoke_stackobject_arguments_with_run_cctor(const metadata
 
 } // namespace vm
 } // namespace leanclr
+
+void leanclr::interp::MachineState::visit_object_invocation_roots(gc::GcVisitObjectRoot visit, void* userdata) const
+{
+    vm::ObjectInvokeScope::visit_roots(object_invocations, visit, userdata);
+}

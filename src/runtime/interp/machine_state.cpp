@@ -207,6 +207,8 @@ static void visit_interpreter_frame_roots(const RtInterpMethodInfo* imi, RtStack
 
 void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) const
 {
+    if (object_invocations)
+        visit_object_invocation_roots(visit, userdata);
 #if defined(LEANCLR_EXECUTION_FULL)
     if (pending_exception)
         visit(reinterpret_cast<vm::RtObject*>(pending_exception), userdata);
