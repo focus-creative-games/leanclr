@@ -38,6 +38,7 @@
 #include <fcntl.h>
 #if defined(LEANCLR_EXECUTION_FULL)
 #include <dirent.h>
+#include <fnmatch.h>
 #endif
 #include <cstdlib>
 #include <sys/stat.h>
@@ -745,11 +746,147 @@ int32_t Kernel32::query_directory(intptr_t file, intptr_t event, intptr_t apc, v
                  static_cast<PUNICODE_STRING>(pattern), restart);
 }
 
+intptr_t Kernel32::find_first(const Utf16Char* path, int level, void* data, int operation, intptr_t filter, int flags)
+{
+    return reinterpret_cast<intptr_t>(::FindFirstFileExW(reinterpret_cast<LPCWSTR>(path), static_cast<FINDEX_INFO_LEVELS>(level), data,
+                                                         static_cast<FINDEX_SEARCH_OPS>(operation), reinterpret_cast<void*>(filter), flags));
+}
+
+bool Kernel32::find_next(intptr_t handle, void* data)
+{
+    return ::FindNextFileW(reinterpret_cast<HANDLE>(handle), static_cast<WIN32_FIND_DATAW*>(data)) != 0;
+}
+
 bool Kernel32::find_close(intptr_t handle)
 {
     return ::FindClose(reinterpret_cast<HANDLE>(handle)) != 0;
 }
 #else
+namespace
+{
+struct FindState
+{
+    DIR* directory;
+    char* pattern;
+};
+
+struct FindData
+{
+    Win32FileAttributeData attributes;
+    uint32_t tag, reserved;
+    Utf16Char name[260], alternate[14];
+};
+
+static_assert(sizeof(FindData) == 592);
+} // namespace
+
+bool Kernel32::find_close(intptr_t handle)
+{
+    auto* state = reinterpret_cast<FindState*>(handle);
+    if (!state || handle == kInvalidHandle)
+    {
+        RtSys::set_last_win32_error(kErrorInvalidHandle);
+        return false;
+    }
+    int result = ::closedir(state->directory);
+    int error = errno;
+    std::free(state->pattern);
+    std::free(state);
+    if (result != 0)
+        set_last_error_from_errno(error);
+    return result == 0;
+}
+
+bool Kernel32::find_next(intptr_t handle, void* data)
+{
+    auto* state = reinterpret_cast<FindState*>(handle);
+    if (!state || handle == kInvalidHandle || !data)
+    {
+        RtSys::set_last_win32_error(kErrorInvalidParameter);
+        return false;
+    }
+    for (;;)
+    {
+        errno = 0;
+        auto* entry = ::readdir(state->directory);
+        if (!entry)
+        {
+            if (errno)
+                set_last_error_from_errno(errno);
+            else
+                RtSys::set_last_win32_error(18); // ERROR_NO_MORE_FILES
+            return false;
+        }
+        if (::fnmatch(state->pattern, entry->d_name, 0))
+            continue;
+        struct stat st;
+        int fd = ::dirfd(state->directory);
+        if (::fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0)
+        {
+            if (errno == ENOENT)
+                continue;
+            set_last_error_from_errno(errno);
+            return false;
+        }
+        FindData found{};
+        fill_attribute_data(st, entry->d_name, found.attributes);
+        if (S_ISLNK(st.st_mode))
+        {
+            found.attributes.FileAttributes |= 0x400;
+            found.tag = 0xa000000c; // IO_REPARSE_TAG_SYMLINK
+            if (::fstatat(fd, entry->d_name, &st, 0) == 0 && S_ISDIR(st.st_mode))
+                found.attributes.FileAttributes |= kFileAttributeDirectory;
+        }
+        utils::Utf16StringBuilder name;
+        name.append_utf8_str(entry->d_name);
+        if (name.length() >= 260)
+        {
+            RtSys::set_last_win32_error(206);
+            return false;
+        }
+        std::memcpy(found.name, name.get_const_chars(), name.length() * sizeof(Utf16Char));
+        std::memcpy(data, &found, sizeof(found));
+        return true;
+    }
+}
+
+intptr_t Kernel32::find_first(const Utf16Char* path, int level, void* data, int operation, intptr_t filter, int flags)
+{
+    utils::Utf8StringBuilder utf8;
+    if (!data || operation || filter || (level != 0 && level != 1) || (flags & ~2) || !utf16_path_to_utf8(path, utf8))
+    {
+        RtSys::set_last_win32_error(kErrorInvalidParameter);
+        return kInvalidHandle;
+    }
+    char* text = utf8.get_mut_chars();
+    char* slash = std::strrchr(text, '/');
+    const char* pattern = slash ? slash + 1 : text;
+    if (slash)
+        *slash = 0;
+    DIR* directory = ::opendir(slash ? (slash == text ? "/" : text) : ".");
+    if (!directory)
+    {
+        set_last_error_from_errno(errno);
+        return kInvalidHandle;
+    }
+    auto* state = static_cast<FindState*>(std::malloc(sizeof(FindState)));
+    if (!state || !(state->pattern = ::strdup(pattern)))
+    {
+        std::free(state);
+        ::closedir(directory);
+        RtSys::set_last_win32_error(8);
+        return kInvalidHandle;
+    }
+    state->directory = directory;
+    intptr_t handle = reinterpret_cast<intptr_t>(state);
+    if (find_next(handle, data))
+        return handle;
+    int error = RtSys::get_last_win32_error();
+    find_close(handle);
+    RtSys::set_last_win32_error(error == 18 ? 2 : error);
+    return kInvalidHandle;
+}
+
 int32_t Kernel32::query_directory(intptr_t file, intptr_t event, intptr_t apc, void* context, void* status, void* buffer, uint32_t length, int32_t info_class,
                                   uint8_t single, void* pattern, uint8_t restart)
 {

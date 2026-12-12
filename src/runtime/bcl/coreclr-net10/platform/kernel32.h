@@ -63,9 +63,9 @@ class Kernel32
     static bool flush_file_buffers(intptr_t handle);
     static int32_t query_directory(intptr_t file, intptr_t event, intptr_t apc, void* context, void* status, void* buffer, uint32_t length, int32_t info_class,
                                    uint8_t single, void* pattern, uint8_t restart);
-#ifdef LEANCLR_PLATFORM_WIN
+    static intptr_t find_first(const Utf16Char* path, int level, void* data, int operation, intptr_t filter, int flags);
+    static bool find_next(intptr_t handle, void* data);
     static bool find_close(intptr_t handle);
-#endif
 #endif
     static intptr_t create_file_private(vm::RtString* name, int32_t desired_access, int32_t share_mode, void* security_attributes, int32_t creation_disposition,
                                         int32_t flags_and_attributes, intptr_t template_file);

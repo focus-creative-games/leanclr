@@ -3236,6 +3236,23 @@ RtResultVoid kernel32_create_file_private_ptr_invoker(metadata::RtManagedMethodP
 }
 
 #if defined(LEANCLR_EXECUTION_FULL)
+RtResultVoid kernel32_find_first_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                         interp::RtStackObject* ret) noexcept
+{
+    using Op = interp::EvalStackOp;
+    Op::set_return(ret, platform::Kernel32::find_first(Op::get_param<const Utf16Char*>(args, 0), Op::get_param<int32_t>(args, 1), Op::get_param<void*>(args, 2),
+                                                       Op::get_param<int32_t>(args, 3), Op::get_param<intptr_t>(args, 4), Op::get_param<int32_t>(args, 5)));
+    RET_VOID_OK();
+}
+
+RtResultVoid kernel32_find_next_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                        interp::RtStackObject* ret) noexcept
+{
+    using Op = interp::EvalStackOp;
+    Op::set_return(ret, static_cast<int32_t>(platform::Kernel32::find_next(Op::get_param<intptr_t>(args, 0), Op::get_param<void*>(args, 1))));
+    RET_VOID_OK();
+}
+
 RtResultVoid kernel32_long_path_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
                                         interp::RtStackObject* ret) noexcept
 {
@@ -6680,9 +6697,9 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<GetLongPathNameW>g____PInvoke|145_0", nullptr, kernel32_long_path_invoker);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<SetThreadErrorMode>g____PInvoke|227_0", nullptr, kernel32_thread_error_mode_invoker);
     vm::PInvokes::register_pinvoke("Interop/NtDll::NtQueryDirectoryFile", nullptr, ntdll_query_directory_invoker);
-#ifdef LEANCLR_PLATFORM_WIN
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<FindFirstFileExPrivate>g____PInvoke|115_0", nullptr, kernel32_find_first_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<FindNextFile>g____PInvoke|109_0", nullptr, kernel32_find_next_invoker);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<FindClose>g____PInvoke|114_0", nullptr, kernel32_handle_operation<platform::Kernel32::find_close>);
-#endif
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<CreateDirectoryPrivate>g____PInvoke|61_0", nullptr, kernel32_create_directory_private_ptr_invoker);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<RemoveDirectoryPrivate>g____PInvoke|203_0", nullptr, kernel32_remove_directory_private_ptr_invoker);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<MoveFileExPrivate>g____PInvoke|189_0", nullptr, kernel32_move_file_ex_private_ptr_invoker);
