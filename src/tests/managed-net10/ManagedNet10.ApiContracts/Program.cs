@@ -5,6 +5,11 @@ internal static class Program
     public static void Main()
     {
         string[] args = Environment.GetCommandLineArgs();
+        if (args.Length == 2 && args[1] == nameof(FullLoopback))
+        {
+            FullLoopback();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullHash))
         {
             FullHash();
@@ -316,6 +321,22 @@ internal static class Program
     {
         await Task.Delay(30).ConfigureAwait(false);
         return local.Value;
+    }
+
+    public static void FullLoopback()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var endpoint = (System.Net.IPEndPoint)listener.LocalEndpoint;
+        using var client = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork);
+        client.Connect(endpoint);
+        using var peer = listener.AcceptTcpClient();
+        using var sender = client.GetStream();
+        using var receiver = peer.GetStream();
+        sender.WriteByte(0x61);
+        Check(receiver.ReadByte() == 0x61, "loopback request");
+        receiver.WriteByte(0x7a);
+        Check(sender.ReadByte() == 0x7a, "loopback reply");
     }
 
     public static void FullHash()
