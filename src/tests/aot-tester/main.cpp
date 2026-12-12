@@ -22,6 +22,8 @@
 #include "vm/rt_exception.h"
 #if LEANCLR_BCL_CORECLR_NET10
 #include "bcl/coreclr-net10/managed_layouts.h"
+#include "vm/pinvoke.h"
+#include "public/leanclr.h"
 #endif
 #include "vm/property.h"
 #include "vm/field.h"
@@ -35,6 +37,32 @@ using namespace leanclr;
 
 // Global library search directories
 static std::vector<std::string> g_lib_dirs;
+
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_BCL_CORECLR_NET10
+static bool interpret_contract = false;
+
+extern "C" int32_t LEANCLR_PINVOKE_CALL_WINAPI BeginSlices()
+{
+    return leanclr_gc_begin(0);
+}
+
+extern "C" int32_t LEANCLR_PINVOKE_CALL_WINAPI StepSlices(uint32_t units)
+{
+    return leanclr_gc_step(0, units);
+}
+
+static RtResultVoid begin_gc(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*, interp::RtStackObject* ret)
+{
+    interp::EvalStackOp::set_return(ret, BeginSlices());
+    RET_VOID_OK();
+}
+
+static RtResultVoid step_gc(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args, interp::RtStackObject* ret)
+{
+    interp::EvalStackOp::set_return(ret, StepSlices(interp::EvalStackOp::get_param<uint32_t>(args, 0)));
+    RET_VOID_OK();
+}
+#endif
 
 static bool assembly_file_loader(const char* assembly_name, const char* extension, host::FileData& file_data)
 {
@@ -191,6 +219,10 @@ static int run(const std::string& dll_name, const std::vector<std::string>& dll_
         std::cerr << "Failed to initialize runtime, error: " << static_cast<int>(init_result.unwrap_err()) << std::endl;
         return -1;
     }
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_BCL_CORECLR_NET10
+    vm::PInvokes::register_pinvoke("[ManagedNet10.GcContracts]ManagedNet10.GcContracts.Program::BeginSlices", nullptr, begin_gc);
+    vm::PInvokes::register_pinvoke("[ManagedNet10.GcContracts]ManagedNet10.GcContracts.Program::StepSlices", nullptr, step_gc);
+#endif
 
     // Load assembly
     auto ass_result = vm::Assembly::load_by_name(dll_name.c_str());
@@ -251,6 +283,14 @@ static int run(const std::string& dll_name, const std::vector<std::string>& dll_
     if (entry_method->invoker_type != metadata::RtInvokerType::Aot)
     {
         std::cerr << "Entry did not bind to generated AOT code\n";
+        return 1;
+    }
+#endif
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_BCL_CORECLR_NET10
+    if (entry_spec && *entry_spec == "ManagedNet10.GcContracts.Program::FullIncrementalMutation" &&
+        (entry_method->invoker_type == metadata::RtInvokerType::Aot) == interpret_contract)
+    {
+        std::cerr << "Unexpected incremental test execution backend\n";
         return 1;
     }
 #endif
@@ -324,6 +364,10 @@ int main(int argc, char* argv[])
             entry_spec = argv[++i];
         }
 #if defined(LEANCLR_EXECUTION_FULL)
+#if LEANCLR_BCL_CORECLR_NET10
+        else if (arg == "--interpret-contract")
+            interpret_contract = true;
+#endif
         else if (arg == "--execution-stats")
             execution_stats = true;
 #endif
@@ -366,7 +410,10 @@ int main(int argc, char* argv[])
     // Set assembly loader
     if (!host::Services::set_file_loader(assembly_file_loader))
         leanclr::panic("Configure file loader before host services are used");
-    vm::Settings::set_aot_modules_data(&g_aot_modules_data);
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_BCL_CORECLR_NET10
+    if (!interpret_contract)
+#endif
+        vm::Settings::set_aot_modules_data(&g_aot_modules_data);
 
     // Run
     int result = run(dll_name, dll_args, entry_spec.empty() ? nullptr : &entry_spec);

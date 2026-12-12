@@ -19,6 +19,9 @@ file(GLOB CPP_SOURCES CONFIGURE_DEPENDS "${AOT_GENERATED_CPP_DIR}/*.cpp")
 add_executable(aot-tester main.cpp pinvoke_impl.cpp ${CPP_SOURCES})
 
 target_link_libraries(aot-tester PRIVATE leanclr)
+if(LEANCLR_EXECUTION_PROFILE STREQUAL "FULL" AND LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET10")
+    target_compile_definitions(aot-tester PRIVATE FORCE_PINVOKE_LeanCLR_Contracts_INTERNAL=1)
+endif()
 
 
 target_compile_features(aot-tester PRIVATE cxx_std_17)

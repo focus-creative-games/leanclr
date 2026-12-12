@@ -249,8 +249,17 @@ struct Cycle
                         if (d.seen[i] != d.address[i])
                             mark(d.seen[i] = d.address[i]);
             });
-        remark_ns += since(start);
         ++remarks;
+        // A steady stream of short-lived insertions can replenish the frontier at
+        // every handoff. Close a small remaining frontier while the VM is still
+        // exclusive, instead of repeatedly rescanning an unchanged journal.
+        if (remarks >= 3)
+        {
+            unsigned work_done = 0;
+            while (!work.empty() && !budget.failed && work_done < 512)
+                work_done += scan();
+        }
+        remark_ns += since(start);
         if (!work.empty() || budget.failed)
             return;
 

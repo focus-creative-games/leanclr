@@ -10,6 +10,50 @@ internal static class Program
     private static Buffer? buffer;
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     public static void Main() { TestLiveObject(); TestInlineArrayReferences(); TestDeadEphemeronCycle(); TestLiveEphemeronChain(); TestFinalizer(); TestInteriorByRef(); TestLargeInteriorByRef(); TestValueTypeReferences(); TestExceptionRoots(); TestFinalizerClosure(); TestStaticConstructorRoots(); TestNestedCatchInFinally(); TestThrowAtTryEnd(); TestByRefReplacement(); TestReflectionArguments(); }
+    [System.Runtime.InteropServices.DllImport("LeanCLR.Contracts")]
+    private static extern int BeginSlices();
+    [System.Runtime.InteropServices.DllImport("LeanCLR.Contracts")]
+    private static extern int StepSlices(uint units);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference ReplaceEdge(Box[] roots, object[] source, int index)
+    {
+        var value = new Box { Value = index };
+        source[0] = value;
+        roots[index].Reference = source[0];
+        source[0] = null!;
+        return new WeakReference(value);
+    }
+
+    public static void FullIncrementalMutation()
+    {
+        const int count = 512;
+        var roots = new Box[count];
+        var weak = new WeakReference[count];
+        var temporary = new object[1];
+        for (int i = 0; i < count; ++i) roots[i] = new Box();
+        ref int interior = ref MakeInterior();
+        Check(BeginSlices() == 1, "begin incremental collection");
+        int phase = 1, slices = 0, mutations = 0;
+        bool swept = false;
+        while (phase != 0 && slices < 20000)
+        {
+            if (phase == 1 && mutations < count)
+            {
+                weak[mutations] = ReplaceEdge(roots, temporary, mutations);
+                ++mutations;
+            }
+            phase = StepSlices(8);
+            Check(phase >= 0 && phase <= 2, "incremental fallback");
+            swept |= phase == 2;
+            ++slices;
+        }
+        Check(phase == 0 && swept && mutations > 2 && interior == 42, "incremental phases or interior root");
+        for (int i = 0; i < mutations; ++i)
+            Check(weak[i].Target is Box b && b.Value == i && ReferenceEquals(b, roots[i].Reference), "lost cross-slice reference");
+        GC.KeepAlive(roots);
+    }
+
     public static void TestLiveObject()
     {
         var value = new Box { Reference = new object() };

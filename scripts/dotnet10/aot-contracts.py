@@ -114,6 +114,12 @@ def main():
             if stats and not re.search(r'overlapping_array_claims=[1-9]', (output / f'{assembly}-{entry}.log').read_text()):
                 raise RuntimeError('The managed array workers did not overlap in the AOT runner')
             results.append(dict(assembly=assembly, entry=entry, result='passed'))
+        if assembly == 'ManagedNet10.GcContracts' and args.execution_profile == 'FULL':
+            entry = 'FullIncrementalMutation'
+            for backend, flags in [('interpreter', ['--interpret-contract']), ('aot', [])]:
+                checked([*prefix, runner, *flags, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly],
+                        output / f'{assembly}-{entry}-{backend}.log', timeout=30)
+                results.append(dict(assembly=assembly, entry=entry, backend=backend, result='passed'))
     (output / 'results.json').write_text(json.dumps(dict(variant=args.variant, configuration=args.configuration,
         target=args.target, execution_profile=args.execution_profile, host=platform.platform(), corelib_sha256=hashlib.sha256((args.runtime / 'System.Private.CoreLib.dll').read_bytes()).hexdigest(),
         tests=results, generic_body_count=manifest['generic_body_count'], root_policy=('call-and-loop-safepoints-and-stable-byrefs' if args.execution_profile == 'FULL' else 'call-safepoints-and-stable-byrefs')), indent=2) + '\n', encoding='utf-8')
