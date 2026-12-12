@@ -53,6 +53,9 @@ class Thread
 
     // Yield thread (returns false on wasm)
     static bool yield_internal();
+#if defined(LEANCLR_EXECUTION_FULL)
+    static void spin_wait(int32_t iterations);
+#endif
 
     // Set thread state
     static void set_state(RtInternalThread* thread, RtThreadState state);

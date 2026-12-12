@@ -194,6 +194,27 @@ void Thread::sleep(int32_t milliseconds)
     // No-op for wasm
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+void Thread::spin_wait(int32_t iterations)
+{
+    if (iterations <= 0)
+        return;
+    NativeWaitScope wait(iterations > 64 || execution.requested());
+    for (int32_t i = 0; i < iterations; ++i)
+    {
+#if defined(_WIN32)
+        YieldProcessor();
+#elif defined(__i386__) || defined(__x86_64__)
+        __builtin_ia32_pause();
+#elif defined(__aarch64__)
+        __asm__ volatile("yield");
+#else
+        std::atomic_signal_fence(std::memory_order_seq_cst);
+#endif
+    }
+}
+#endif
+
 bool Thread::yield_internal()
 {
 #if defined(LEANCLR_EXECUTION_FULL)

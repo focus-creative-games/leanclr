@@ -2526,7 +2526,9 @@ RtResultVoid kernel32_sleep_invoker(metadata::RtManagedMethodPointer, const meta
 RtResultVoid thread_spin_wait_internal_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                interp::RtStackObject*) noexcept
 {
-    (void)interp::EvalStackOp::get_param<int32_t>(params, 0);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::Thread::spin_wait(interp::EvalStackOp::get_param<int32_t>(params, 0));
+#endif
     RET_VOID_OK();
 }
 
@@ -6290,6 +6292,9 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("Kernel32::Sleep", nullptr, kernel32_sleep_invoker);
     vm::PInvokes::register_pinvoke(".Kernel32::Sleep(System.UInt32)", nullptr, kernel32_sleep_invoker);
     vm::PInvokes::register_pinvoke(".Kernel32::Sleep", nullptr, kernel32_sleep_invoker);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::PInvokes::register_pinvoke("System.Threading.Thread::LongSpinWaitInternal(System.Int32)", nullptr, thread_spin_wait_internal_invoker);
+#endif
     vm::PInvokes::register_pinvoke("System.Threading.Thread::SpinWaitInternal(System.Int32)", nullptr, thread_spin_wait_internal_invoker);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::SpinWaitInternal", nullptr, thread_spin_wait_internal_invoker);
     vm::PInvokes::register_pinvoke("ThreadNative_SpinWait(System.Int32)", nullptr, thread_spin_wait_internal_invoker);

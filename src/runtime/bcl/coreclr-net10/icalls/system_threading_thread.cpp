@@ -948,9 +948,27 @@ utils::Span<vm::InternalCallEntry> SystemThreadingThread::get_internal_call_entr
                                               sizeof(s_internal_call_entries_system_threading_thread) / sizeof(vm::InternalCallEntry));
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+static RtResult<int32_t> optimal_spin_count() noexcept
+{
+    // One processor hint per managed iteration; the BCL handles exponential backoff.
+    RET_OK(1);
+}
+
+static RtResultVoid optimal_spin_count_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
+                                               interp::RtStackObject* ret) noexcept
+{
+    EvalStackOp::set_return(ret, optimal_spin_count().unwrap());
+    RET_VOID_OK();
+}
+#endif
+
 utils::Span<vm::InternalCallEntry> SystemThreadingThread::get_net10_internal_call_entries() noexcept
 {
     static vm::InternalCallEntry s_entries[] = {
+#if defined(LEANCLR_EXECUTION_FULL)
+        {"System.Threading.Thread::get_OptimalMaxSpinWaitsPerSpinIteration()", (vm::InternalCallFunction)&optimal_spin_count, optimal_spin_count_invoker},
+#endif
         {"System.Threading.Thread::InternalFinalize()", (vm::InternalCallFunction)&SystemThreadingThread::internal_finalize, internal_finalize_invoker},
         {"System.Threading.Thread::SleepInternal(System.Int32)", (vm::InternalCallFunction)&SystemThreadingThread::sleep_internal, sleep_internal_invoker},
         {"System.Threading.Thread::YieldInternal", (vm::InternalCallFunction)&SystemThreadingThread::yield_internal, yield_internal_invoker},

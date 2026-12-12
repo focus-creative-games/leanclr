@@ -310,6 +310,13 @@ internal static class Program
 
     public static void FullWorkerLifecycle()
     {
+        Thread.SpinWait(-1);
+        Thread.SpinWait(5);
+        Thread.SpinWait(4096);
+        var spinner = new SpinWait();
+        spinner.SpinOnce();
+        Check(spinner.Count == 1, "managed spin iteration");
+
         var sleeper = new Thread(() =>
         {
             try { Thread.Sleep(Timeout.Infinite); }
