@@ -14,6 +14,9 @@
 #endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#if defined(LEANCLR_EXECUTION_FULL)
+#include <winternl.h>
+#endif
 #endif
 
 #include "build_config.h"
@@ -618,6 +621,128 @@ bool Kernel32::query_performance_counter(int64_t* counter)
     *counter = os::Time::get_current_time_nanos();
     return true;
 }
+#endif
+
+bool Kernel32::create_directory_private(vm::RtString* path, void* security_attributes)
+{
+    return create_directory_private((path ? vm::String::get_chars_ptr(path) : nullptr), security_attributes);
+}
+
+bool Kernel32::remove_directory_private(vm::RtString* path)
+{
+    return remove_directory_private((path ? vm::String::get_chars_ptr(path) : nullptr));
+}
+
+bool Kernel32::move_file_ex_private(vm::RtString* src, vm::RtString* dst, uint32_t flags)
+{
+    return move_file_ex_private((src ? vm::String::get_chars_ptr(src) : nullptr), (dst ? vm::String::get_chars_ptr(dst) : nullptr), flags);
+}
+
+#if defined(LEANCLR_EXECUTION_FULL)
+namespace
+{
+template <bool Write>
+bool transfer_file(intptr_t handle, void* buffer, uint32_t size, uint32_t* transferred, void* overlapped)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    DWORD bytes = 0;
+    BOOL ok;
+    if constexpr (Write)
+        ok = ::WriteFile(reinterpret_cast<HANDLE>(handle), buffer, size, transferred ? &bytes : nullptr, static_cast<OVERLAPPED*>(overlapped));
+    else
+        ok = ::ReadFile(reinterpret_cast<HANDLE>(handle), buffer, size, transferred ? &bytes : nullptr, static_cast<OVERLAPPED*>(overlapped));
+    if (transferred)
+        *transferred = bytes;
+    return ok != 0;
+#else
+    // The CoreLib OVERLAPPED has two pointer-sized status fields followed by
+    // the little-endian 64-bit file offset. Never move a shared descriptor's cursor.
+    uint64_t position = 0;
+    if (overlapped)
+        std::memcpy(&position, static_cast<uint8_t*>(overlapped) + 2 * sizeof(uintptr_t), sizeof(position));
+    ssize_t result;
+    do
+    {
+        if constexpr (Write)
+            result =
+                overlapped ? ::pwrite(static_cast<int>(handle), buffer, size, static_cast<off_t>(position)) : ::write(static_cast<int>(handle), buffer, size);
+        else
+            result =
+                overlapped ? ::pread(static_cast<int>(handle), buffer, size, static_cast<off_t>(position)) : ::read(static_cast<int>(handle), buffer, size);
+    } while (result < 0 && errno == EINTR);
+    if (transferred)
+        *transferred = result < 0 ? 0 : static_cast<uint32_t>(result);
+    if (result < 0)
+    {
+        set_last_error_from_errno(errno);
+        return false;
+    }
+    if (overlapped)
+    {
+        const uintptr_t status[2] = {0, static_cast<uintptr_t>(result)};
+        std::memcpy(overlapped, status, sizeof(status));
+    }
+    return true;
+#endif
+}
+} // namespace
+
+bool Kernel32::read_file(intptr_t handle, void* buffer, uint32_t size, uint32_t* transferred, void* overlapped)
+{
+    return transfer_file<false>(handle, buffer, size, transferred, overlapped);
+}
+
+bool Kernel32::write_file(intptr_t handle, void* buffer, uint32_t size, uint32_t* transferred, void* overlapped)
+{
+    return transfer_file<true>(handle, buffer, size, transferred, overlapped);
+}
+
+bool Kernel32::flush_file_buffers(intptr_t handle)
+{
+    int error = 0;
+    {
+        vm::NativeWaitScope native;
+#ifdef LEANCLR_PLATFORM_WIN
+        if (!::FlushFileBuffers(reinterpret_cast<HANDLE>(handle)))
+            error = static_cast<int>(::GetLastError());
+#else
+        int result;
+        do
+            result = ::fsync(static_cast<int>(handle));
+        while (result == -1 && errno == EINTR);
+        if (result == -1)
+            error = errno;
+#endif
+    }
+#ifdef LEANCLR_PLATFORM_WIN
+    if (error)
+        ::SetLastError(static_cast<DWORD>(error));
+#else
+    if (error)
+        set_last_error_from_errno(error);
+#endif
+    return error == 0;
+}
+
+#ifdef LEANCLR_PLATFORM_WIN
+int32_t Kernel32::query_directory(intptr_t file, intptr_t event, intptr_t apc, void* context, void* status, void* buffer, uint32_t length, int32_t info_class,
+                                  uint8_t single, void* pattern, uint8_t restart)
+{
+    using Query =
+        NTSTATUS(NTAPI*)(HANDLE, HANDLE, PIO_APC_ROUTINE, PVOID, PIO_STATUS_BLOCK, PVOID, ULONG, FILE_INFORMATION_CLASS, BOOLEAN, PUNICODE_STRING, BOOLEAN);
+    static const auto query = reinterpret_cast<Query>(::GetProcAddress(::GetModuleHandleW(L"ntdll.dll"), "NtQueryDirectoryFile"));
+    if (!query)
+        return static_cast<int32_t>(0xc0000002); // STATUS_NOT_IMPLEMENTED
+    return query(reinterpret_cast<HANDLE>(file), reinterpret_cast<HANDLE>(event), reinterpret_cast<PIO_APC_ROUTINE>(apc), context,
+                 static_cast<PIO_STATUS_BLOCK>(status), buffer, length, static_cast<FILE_INFORMATION_CLASS>(info_class), single,
+                 static_cast<PUNICODE_STRING>(pattern), restart);
+}
+
+bool Kernel32::find_close(intptr_t handle)
+{
+    return ::FindClose(reinterpret_cast<HANDLE>(handle)) != 0;
+}
+#endif
 #endif
 
 uint64_t Kernel32::get_tick_count64()
@@ -1252,7 +1377,9 @@ intptr_t Kernel32::get_proc_address(intptr_t h_module, const char* proc_name)
 
 uint32_t Kernel32::get_temp_path(uint32_t buffer_length, Utf16Char* buffer)
 {
-    return static_cast<uint32_t>(::GetTempPathW(static_cast<DWORD>(buffer_length), reinterpret_cast<LPWSTR>(buffer)));
+    using GetPath = decltype(&::GetTempPathW);
+    static const auto get_path2 = reinterpret_cast<GetPath>(::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "GetTempPath2W"));
+    return (get_path2 ? get_path2 : ::GetTempPathW)(buffer_length, reinterpret_cast<LPWSTR>(buffer));
 }
 
 bool Kernel32::close_handle(intptr_t handle)
@@ -1469,9 +1596,9 @@ bool Kernel32::copy_file_ex_private(vm::RtString* src, vm::RtString* dst, intptr
     return ok != 0;
 }
 
-bool Kernel32::create_directory_private(vm::RtString* path, void* security_attributes)
+bool Kernel32::create_directory_private(const Utf16Char* path, void* security_attributes)
 {
-    return ::CreateDirectoryW(reinterpret_cast<LPCWSTR>(vm::String::get_chars_ptr(path)), static_cast<LPSECURITY_ATTRIBUTES>(security_attributes)) != 0;
+    return ::CreateDirectoryW(reinterpret_cast<LPCWSTR>(path), static_cast<LPSECURITY_ATTRIBUTES>(security_attributes)) != 0;
 }
 
 intptr_t Kernel32::create_file_private(vm::RtString* name, int32_t desired_access, int32_t share_mode, void* security_attributes, int32_t creation_disposition,
@@ -1536,15 +1663,14 @@ int32_t Kernel32::get_logical_drives()
     return static_cast<int32_t>(::GetLogicalDrives());
 }
 
-bool Kernel32::move_file_ex_private(vm::RtString* src, vm::RtString* dst, uint32_t flags)
+bool Kernel32::move_file_ex_private(const Utf16Char* src, const Utf16Char* dst, uint32_t flags)
 {
-    return ::MoveFileExW(reinterpret_cast<LPCWSTR>(vm::String::get_chars_ptr(src)), reinterpret_cast<LPCWSTR>(vm::String::get_chars_ptr(dst)),
-                         static_cast<DWORD>(flags)) != 0;
+    return ::MoveFileExW(reinterpret_cast<LPCWSTR>(src), reinterpret_cast<LPCWSTR>(dst), static_cast<DWORD>(flags)) != 0;
 }
 
-bool Kernel32::remove_directory_private(vm::RtString* path)
+bool Kernel32::remove_directory_private(const Utf16Char* path)
 {
-    return ::RemoveDirectoryW(reinterpret_cast<LPCWSTR>(vm::String::get_chars_ptr(path))) != 0;
+    return ::RemoveDirectoryW(reinterpret_cast<LPCWSTR>(path)) != 0;
 }
 
 bool Kernel32::replace_file_private(vm::RtString* replaced_file_name, vm::RtString* replacement_file_name, vm::RtString* backup_file_name,
@@ -1634,11 +1760,11 @@ bool Kernel32::copy_file_ex_private(vm::RtString* src, vm::RtString* dst, intptr
     return copy_file_contents(src_path.get_const_chars(), dst_path.get_const_chars(), static_cast<uint32_t>(flags));
 }
 
-bool Kernel32::create_directory_private(vm::RtString* path, void* security_attributes)
+bool Kernel32::create_directory_private(const Utf16Char* path, void* security_attributes)
 {
     (void)security_attributes;
     utils::Utf8StringBuilder utf8_path;
-    if (!rt_string_path_to_utf8(path, utf8_path))
+    if (!utf16_path_to_utf8(path, utf8_path))
     {
         return false;
     }
@@ -1657,7 +1783,7 @@ int32_t Kernel32::get_logical_drives()
     return 0;
 }
 
-bool Kernel32::move_file_ex_private(vm::RtString* src, vm::RtString* dst, uint32_t flags)
+bool Kernel32::move_file_ex_private(const Utf16Char* src, const Utf16Char* dst, uint32_t flags)
 {
     if ((flags & kMoveFileDelayUntilReboot) != 0)
     {
@@ -1667,7 +1793,7 @@ bool Kernel32::move_file_ex_private(vm::RtString* src, vm::RtString* dst, uint32
 
     utils::Utf8StringBuilder src_path;
     utils::Utf8StringBuilder dst_path;
-    if (!rt_string_path_to_utf8(src, src_path) || !rt_string_path_to_utf8(dst, dst_path))
+    if (!utf16_path_to_utf8(src, src_path) || !utf16_path_to_utf8(dst, dst_path))
     {
         return false;
     }
@@ -1705,10 +1831,10 @@ bool Kernel32::move_file_ex_private(vm::RtString* src, vm::RtString* dst, uint32
     return false;
 }
 
-bool Kernel32::remove_directory_private(vm::RtString* path)
+bool Kernel32::remove_directory_private(const Utf16Char* path)
 {
     utils::Utf8StringBuilder utf8_path;
-    if (!rt_string_path_to_utf8(path, utf8_path))
+    if (!utf16_path_to_utf8(path, utf8_path))
     {
         return false;
     }

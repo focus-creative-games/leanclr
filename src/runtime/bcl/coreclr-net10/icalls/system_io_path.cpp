@@ -2,6 +2,7 @@
 #include "system_io_path.h"
 
 #include "platform/rt_path.h"
+#include "bcl/coreclr-net10/platform/kernel32.h"
 
 namespace leanclr
 {
@@ -22,7 +23,21 @@ static RtResultVoid get_temp_path_invoker(metadata::RtManagedMethodPointer, cons
     RET_VOID_OK();
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+static RtResultVoid temp_path_buffer_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                             interp::RtStackObject* ret) noexcept
+{
+    auto capacity = EvalStackOp::get_param<uint32_t>(args, 0);
+    auto buffer = EvalStackOp::get_param<Utf16Char*>(args, 1);
+    EvalStackOp::set_return(ret, platform::Kernel32::get_temp_path(capacity, buffer));
+    RET_VOID_OK();
+}
+#endif
+
 static vm::InternalCallEntry s_internal_call_entries_system_io_path[] = {
+#if defined(LEANCLR_EXECUTION_FULL)
+    {"System.IO.Path::<GetTempPath>g__GetTempPathW|62_0", nullptr, temp_path_buffer_invoker},
+#endif
     {"System.IO.Path::get_temp_path", (vm::InternalCallFunction)&SystemIOPath::get_temp_path, get_temp_path_invoker},
 };
 

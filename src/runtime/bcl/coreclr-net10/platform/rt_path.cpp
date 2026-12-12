@@ -4,6 +4,7 @@
 
 #include "vm/rt_string.h"
 #include "vm/settings.h"
+#include "utils/string_builder.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -71,12 +72,28 @@ Utf16Char Path::get_volume_separator_char()
 #endif
 }
 
+static vm::RtString* temp_directory_with_separator(const char* path)
+{
+    utils::Utf8StringBuilder directory;
+    directory.append_cstr(path);
+    const char last = path[std::strlen(path) - 1];
+#if defined(LEANCLR_PLATFORM_WIN)
+    if (last != '/' && last != '\\')
+        directory.append_char('\\');
+#else
+    if (last != '/')
+        directory.append_char('/');
+#endif
+    directory.sure_null_terminator_but_not_append();
+    return vm::String::create_string_from_utf8cstr(directory.get_const_chars());
+}
+
 vm::RtString* Path::get_temp_path()
 {
     const char* temp_dir = vm::Settings::get_temp_dir();
     if (temp_dir && temp_dir[0])
     {
-        return vm::String::create_string_from_utf8cstr(temp_dir);
+        return temp_directory_with_separator(temp_dir);
     }
 #ifdef LEANCLR_PLATFORM_WIN
     wchar_t buffer[MAX_PATH + 1];
@@ -104,7 +121,7 @@ vm::RtString* Path::get_temp_path()
         temp_dir = "/tmp";
 #endif
     }
-    return vm::String::create_string_from_utf8cstr(temp_dir);
+    return temp_directory_with_separator(temp_dir);
 #endif
 }
 

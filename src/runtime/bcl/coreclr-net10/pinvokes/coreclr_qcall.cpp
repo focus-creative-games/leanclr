@@ -3039,27 +3039,6 @@ RtResultVoid native_library_load_by_name_invoker(metadata::RtManagedMethodPointe
 #endif
 }
 
-RtResultVoid native_get_temp_path_w_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
-                                            interp::RtStackObject* ret) noexcept
-{
-    int32_t buffer_length = interp::EvalStackOp::get_param<int32_t>(params, 0);
-    auto buffer = interp::EvalStackOp::get_param<Utf16Char*>(params, 1);
-
-    uint32_t result = platform::Kernel32::get_temp_path(static_cast<uint32_t>(buffer_length), buffer);
-    interp::EvalStackOp::set_return(ret, result);
-    RET_VOID_OK();
-}
-
-const metadata::RtMethodInfo* get_native_get_temp_path_w_method() noexcept
-{
-    static metadata::RtMethodInfo method{};
-    method.name = "Kernel32.GetTempPathW";
-    method.invoke_method_ptr = native_get_temp_path_w_invoker;
-    method.parameter_count = 2;
-    method.invoker_type = metadata::RtInvokerType::RuntimeImpl;
-    return &method;
-}
-
 RtResultVoid native_library_get_symbol_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                interp::RtStackObject* ret) noexcept
 {
@@ -3074,14 +3053,7 @@ RtResultVoid native_library_get_symbol_invoker(metadata::RtManagedMethodPointer,
     {
         utils::Utf8StringBuilder symbol(symbol_name, static_cast<size_t>(utils::StringUtil::get_utf16chars_length(symbol_name)));
         symbol.sure_null_terminator_but_not_append();
-        if (std::strcmp(symbol.get_const_chars(), "GetTempPathW") == 0 || std::strcmp(symbol.get_const_chars(), "GetTempPath2W") == 0)
-        {
-            result = reinterpret_cast<intptr_t>(get_native_get_temp_path_w_method());
-        }
-        else
-        {
-            result = platform::Kernel32::get_proc_address(handle, symbol.get_const_chars());
-        }
+        result = platform::Kernel32::get_proc_address(handle, symbol.get_const_chars());
     }
     interp::EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
@@ -3122,6 +3094,24 @@ RtResultVoid ole32_co_create_guid_invoker(metadata::RtManagedMethodPointer, cons
     RET_VOID_OK();
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+template <bool (*operation)(intptr_t, void*, uint32_t, uint32_t*, void*)>
+RtResultVoid kernel32_file_io_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                      interp::RtStackObject* ret) noexcept
+{
+    auto handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    auto* buffer = interp::EvalStackOp::get_param<void*>(params, 1);
+    auto count = interp::EvalStackOp::get_param<uint32_t>(params, 2);
+    auto* transferred = interp::EvalStackOp::get_param<uint32_t*>(params, 3);
+    auto* overlapped = interp::EvalStackOp::get_param<void*>(params, 4);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(operation(handle, buffer, count, transferred, overlapped)));
+    RET_VOID_OK();
+}
+
+constexpr auto kernel32_write_file_invoker = kernel32_file_io_invoker<platform::Kernel32::write_file>;
+constexpr auto kernel32_read_file_intptr_invoker = kernel32_file_io_invoker<platform::Kernel32::read_file>;
+constexpr auto kernel32_read_file_int_ptr_invoker = kernel32_read_file_intptr_invoker;
+#else
 RtResultVoid kernel32_write_file_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                          interp::RtStackObject* ret) noexcept
 {
@@ -3199,6 +3189,7 @@ RtResultVoid kernel32_read_file_int_ptr_invoker(metadata::RtManagedMethodPointer
     interp::EvalStackOp::set_return(ret, 1);
     RET_VOID_OK();
 }
+#endif
 
 RtResultVoid kernel32_get_file_type_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                             interp::RtStackObject* ret) noexcept
@@ -3240,6 +3231,58 @@ RtResultVoid kernel32_create_file_private_ptr_invoker(metadata::RtManagedMethodP
     RET_VOID_OK();
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+#ifdef LEANCLR_PLATFORM_WIN
+RtResultVoid ntdll_query_directory_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                           interp::RtStackObject* ret) noexcept
+{
+    using Op = interp::EvalStackOp;
+    auto result = platform::Kernel32::query_directory(Op::get_param<intptr_t>(args, 0), Op::get_param<intptr_t>(args, 1), Op::get_param<intptr_t>(args, 2),
+                                                      Op::get_param<void*>(args, 3), Op::get_param<void*>(args, 4), Op::get_param<void*>(args, 5),
+                                                      Op::get_param<uint32_t>(args, 6), Op::get_param<int32_t>(args, 7), Op::get_param<uint8_t>(args, 8),
+                                                      Op::get_param<void*>(args, 9), Op::get_param<uint8_t>(args, 10));
+    Op::set_return(ret, result);
+    RET_VOID_OK();
+}
+#endif
+
+template <bool (*operation)(intptr_t)>
+RtResultVoid kernel32_handle_operation(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                       interp::RtStackObject* ret) noexcept
+{
+    auto handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(operation(handle)));
+    RET_VOID_OK();
+}
+
+RtResultVoid kernel32_create_directory_private_ptr_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                           interp::RtStackObject* ret) noexcept
+{
+    auto path = interp::EvalStackOp::get_param<const Utf16Char*>(params, 0);
+    auto security_attributes = interp::EvalStackOp::get_param<void*>(params, 1);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(platform::Kernel32::create_directory_private(path, security_attributes)));
+    RET_VOID_OK();
+}
+
+RtResultVoid kernel32_remove_directory_private_ptr_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                           interp::RtStackObject* ret) noexcept
+{
+    auto path = interp::EvalStackOp::get_param<const Utf16Char*>(params, 0);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(platform::Kernel32::remove_directory_private(path)));
+    RET_VOID_OK();
+}
+
+RtResultVoid kernel32_move_file_ex_private_ptr_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                       interp::RtStackObject* ret) noexcept
+{
+    auto src = interp::EvalStackOp::get_param<const Utf16Char*>(params, 0);
+    auto dst = interp::EvalStackOp::get_param<const Utf16Char*>(params, 1);
+    auto flags = interp::EvalStackOp::get_param<uint32_t>(params, 2);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(platform::Kernel32::move_file_ex_private(src, dst, flags)));
+    RET_VOID_OK();
+}
+
+#endif
 RtResultVoid kernel32_delete_file_private_ptr_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                       interp::RtStackObject* ret) noexcept
 {
@@ -6596,6 +6639,17 @@ void register_coreclr_qcall_pinvokes() noexcept
                                    "SECURITY_ATTRIBUTES*,System.IO.FileMode,System.Int32,System.IntPtr)",
                                    nullptr, kernel32_create_file_private_ptr_invoker);
     vm::PInvokes::register_pinvoke(".Kernel32::<CreateFilePrivate>g____PInvoke|63_0", nullptr, kernel32_create_file_private_ptr_invoker);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<FlushFileBuffers>g____PInvoke|119_0", nullptr,
+                                   kernel32_handle_operation<platform::Kernel32::flush_file_buffers>);
+#ifdef LEANCLR_PLATFORM_WIN
+    vm::PInvokes::register_pinvoke("Interop/NtDll::NtQueryDirectoryFile", nullptr, ntdll_query_directory_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<FindClose>g____PInvoke|114_0", nullptr, kernel32_handle_operation<platform::Kernel32::find_close>);
+#endif
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<CreateDirectoryPrivate>g____PInvoke|61_0", nullptr, kernel32_create_directory_private_ptr_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<RemoveDirectoryPrivate>g____PInvoke|203_0", nullptr, kernel32_remove_directory_private_ptr_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<MoveFileExPrivate>g____PInvoke|189_0", nullptr, kernel32_move_file_ex_private_ptr_invoker);
+#endif
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<DeleteFilePrivate>g____PInvoke|80_0(System.UInt16*)", nullptr, kernel32_delete_file_private_ptr_invoker);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<DeleteFilePrivate>g____PInvoke|80_0", nullptr, kernel32_delete_file_private_ptr_invoker);
     vm::PInvokes::register_pinvoke("Kernel32::<DeleteFilePrivate>g____PInvoke|80_0(System.UInt16*)", nullptr, kernel32_delete_file_private_ptr_invoker);

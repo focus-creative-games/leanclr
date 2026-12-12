@@ -222,6 +222,7 @@
   "System.IO.FileLoadException::GetFileLoadExceptionMessage(System.Int32,System.Runtime.CompilerServices.StringHandleOnStack)",
   "System.IO.FileLoadException::GetMessageForHR",
   "System.IO.FileLoadException::GetMessageForHR(System.Int32,System.Runtime.CompilerServices.StringHandleOnStack)",
+  "System.IO.Path::<GetTempPath>g__GetTempPathW|62_0",
   "System.IO.Path::get_temp_path",
   "System.Math::Abs(System.Double)",
   "System.Math::Abs(System.Single)",

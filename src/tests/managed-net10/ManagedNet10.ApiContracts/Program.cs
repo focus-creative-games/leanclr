@@ -5,6 +5,11 @@ internal static class Program
     public static void Main()
     {
         string[] args = Environment.GetCommandLineArgs();
+        if (args.Length == 2 && args[1] == nameof(FullFileRoundTrip))
+        {
+            FullFileRoundTrip();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullWorkerLifecycle))
         {
             FullWorkerLifecycle();
@@ -301,6 +306,34 @@ internal static class Program
     {
         await Task.Delay(30).ConfigureAwait(false);
         return local.Value;
+    }
+
+    public static void FullFileRoundTrip()
+    {
+        var directory = Directory.CreateTempSubdirectory("leanclr-");
+        try
+        {
+            string original = Path.Combine(directory.FullName, "data.txt");
+            string renamed = Path.Combine(directory.FullName, "renamed.txt");
+            const string payload = "LeanCLR \u03bb";
+            File.WriteAllText(original, payload);
+            Check(File.Exists(original) && File.ReadAllText(original) == payload, "UTF-8 file round trip");
+            using (var stream = File.Open(original, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                stream.Seek(0, SeekOrigin.End);
+                stream.WriteByte(33);
+                stream.Flush(true);
+            }
+            File.Move(original, renamed);
+            Check(!File.Exists(original) && File.Exists(renamed), "move did not rename the file");
+            var contents = File.ReadAllText(renamed);
+            Check(contents == payload + "!", "flushed contents: " + contents);
+            string[] files = Directory.GetFiles(directory.FullName, "*.txt");
+            Check(files.Length == 1 && Path.GetFileName(files[0]) == "renamed.txt", "directory enumeration");
+            File.Delete(renamed);
+            Check(!File.Exists(renamed), "file deletion");
+        }
+        finally { directory.Delete(true); }
     }
 
     public static void FullTimers()

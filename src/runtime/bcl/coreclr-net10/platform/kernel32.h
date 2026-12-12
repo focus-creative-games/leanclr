@@ -51,6 +51,16 @@ class Kernel32
     static int32_t wait_for_single_object_ex(intptr_t handle, int32_t milliseconds, int32_t alertable);
     static int32_t wait_for_multiple_objects_ex(intptr_t* handles, int32_t count, int32_t wait_all, int32_t milliseconds);
     static bool close_handle(intptr_t handle);
+#if defined(LEANCLR_EXECUTION_FULL)
+    static bool read_file(intptr_t handle, void* buffer, uint32_t size, uint32_t* transferred, void* overlapped);
+    static bool write_file(intptr_t handle, void* buffer, uint32_t size, uint32_t* transferred, void* overlapped);
+    static bool flush_file_buffers(intptr_t handle);
+#ifdef LEANCLR_PLATFORM_WIN
+    static int32_t query_directory(intptr_t file, intptr_t event, intptr_t apc, void* context, void* status, void* buffer, uint32_t length, int32_t info_class,
+                                   uint8_t single, void* pattern, uint8_t restart);
+    static bool find_close(intptr_t handle);
+#endif
+#endif
     static intptr_t create_file_private(vm::RtString* name, int32_t desired_access, int32_t share_mode, void* security_attributes, int32_t creation_disposition,
                                         int32_t flags_and_attributes, intptr_t template_file);
     static intptr_t create_file_private(const Utf16Char* name, int32_t desired_access, int32_t share_mode, void* security_attributes,
@@ -65,9 +75,12 @@ class Kernel32
     static int32_t copy_file2(vm::RtString* existing, vm::RtString* new_file, void* extended_parameters);
     static bool copy_file_ex_private(vm::RtString* src, vm::RtString* dst, intptr_t progress_routine, intptr_t progress_data, int32_t* cancel, int32_t flags);
     static bool create_directory_private(vm::RtString* path, void* security_attributes);
+    static bool create_directory_private(const Utf16Char* path, void* security_attributes);
     static int32_t get_logical_drives();
     static bool move_file_ex_private(vm::RtString* src, vm::RtString* dst, uint32_t flags);
+    static bool move_file_ex_private(const Utf16Char* src, const Utf16Char* dst, uint32_t flags);
     static bool remove_directory_private(vm::RtString* path);
+    static bool remove_directory_private(const Utf16Char* path);
     static bool replace_file_private(vm::RtString* replaced_file_name, vm::RtString* replacement_file_name, vm::RtString* backup_file_name,
                                      int32_t replace_flags, intptr_t exclude, intptr_t reserved);
     static bool set_file_attributes_private(vm::RtString* name, int32_t attributes);
