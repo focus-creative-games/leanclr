@@ -5,6 +5,11 @@ internal static class Program
     public static void Main()
     {
         string[] args = Environment.GetCommandLineArgs();
+        if (args.Length == 2 && args[1] == nameof(FullCulture))
+        {
+            FullCulture();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullLoopback))
         {
             FullLoopback();
@@ -321,6 +326,16 @@ internal static class Program
     {
         await Task.Delay(30).ConfigureAwait(false);
         return local.Value;
+    }
+
+    public static void FullCulture()
+    {
+        var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+        var en = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        Check(1234.5m.ToString("N1", de) == "1.234,5", "German number formatting");
+        Check(decimal.Parse("1,234.5", en) == 1234.5m, "US number parsing");
+        Check(de.CompareInfo.Compare("Apfel", "apfel", System.Globalization.CompareOptions.IgnoreCase) == 0, "case-insensitive collation");
+        Check("i".ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) == "\u0130", "Turkish casing");
     }
 
     public static void FullLoopback()

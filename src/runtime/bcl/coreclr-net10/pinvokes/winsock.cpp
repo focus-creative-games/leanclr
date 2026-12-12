@@ -1,10 +1,9 @@
 #include "build_config.h"
 #if defined(LEANCLR_EXECUTION_FULL)
 #include <cstring>
-#include <utility>
+#include "native_call.h"
 #include "winsock.h"
 #include "vm/execution.h"
-#include "interp/eval_stack_op.h"
 #include "platform/rt_sys.h"
 #include "vm/pinvoke.h"
 
@@ -21,26 +20,6 @@ namespace leanclr::pinvokes
 {
 namespace
 {
-template <auto Native>
-struct SocketCall;
-
-template <typename R, typename... A, R (*Native)(A...)>
-struct SocketCall<Native>
-{
-    template <size_t... I>
-    static R invoke(const interp::RtStackObject* args, std::index_sequence<I...>)
-    {
-        return Native(interp::EvalStackOp::get_param<A>(args, I)...);
-    }
-
-    static RtResultVoid run(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
-                            interp::RtStackObject* ret) noexcept
-    {
-        interp::EvalStackOp::set_return(ret, invoke(args, std::index_sequence_for<A...>{}));
-        RET_VOID_OK();
-    }
-};
-
 int startup(int16_t version, void* data)
 {
 #ifdef LEANCLR_PLATFORM_WIN
@@ -301,22 +280,22 @@ int transfer(intptr_t fd, char* data, int length, int flags)
 
 void register_winsock()
 {
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<ioctlsocket>g____PInvoke|10_0", nullptr, SocketCall<ioctl_socket>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<ioctlsocket>g____PInvoke|11_0", nullptr, SocketCall<ioctl_socket>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<closesocket>g____PInvoke|3_0", nullptr, SocketCall<close_socket>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<bind>g____PInvoke|1_0", nullptr, SocketCall<address_operation<false>>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<listen>g____PInvoke|12_0", nullptr, SocketCall<listen_socket>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<getsockname>g____PInvoke|5_0", nullptr, SocketCall<local_name>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<getpeername>g____PInvoke|4_0", nullptr, SocketCall<peer_name>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<shutdown>g____PInvoke|26_0", nullptr, SocketCall<shutdown_socket>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<WSAConnect>g____PInvoke|38_0", nullptr, SocketCall<connect_socket>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<accept>g____PInvoke|0_0", nullptr, SocketCall<name_operation<0>>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<send>g____PInvoke|17_0", nullptr, SocketCall<transfer<true>>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<recv>g____PInvoke|13_0", nullptr, SocketCall<transfer<false>>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::WSAStartup", nullptr, SocketCall<startup>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::WSACleanup", nullptr, SocketCall<cleanup>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<WSASocketW>g____PInvoke|54_0", nullptr, SocketCall<create_socket>::run);
-    vm::PInvokes::register_pinvoke("Interop/Winsock::<WSASocketW>g____PInvoke|55_0", nullptr, SocketCall<create_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<ioctlsocket>g____PInvoke|10_0", nullptr, NativeCall<ioctl_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<ioctlsocket>g____PInvoke|11_0", nullptr, NativeCall<ioctl_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<closesocket>g____PInvoke|3_0", nullptr, NativeCall<close_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<bind>g____PInvoke|1_0", nullptr, NativeCall<address_operation<false>>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<listen>g____PInvoke|12_0", nullptr, NativeCall<listen_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<getsockname>g____PInvoke|5_0", nullptr, NativeCall<local_name>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<getpeername>g____PInvoke|4_0", nullptr, NativeCall<peer_name>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<shutdown>g____PInvoke|26_0", nullptr, NativeCall<shutdown_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<WSAConnect>g____PInvoke|38_0", nullptr, NativeCall<connect_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<accept>g____PInvoke|0_0", nullptr, NativeCall<name_operation<0>>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<send>g____PInvoke|17_0", nullptr, NativeCall<transfer<true>>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<recv>g____PInvoke|13_0", nullptr, NativeCall<transfer<false>>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::WSAStartup", nullptr, NativeCall<startup>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::WSACleanup", nullptr, NativeCall<cleanup>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<WSASocketW>g____PInvoke|54_0", nullptr, NativeCall<create_socket>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<WSASocketW>g____PInvoke|55_0", nullptr, NativeCall<create_socket>::run);
 }
 } // namespace leanclr::pinvokes
 #endif

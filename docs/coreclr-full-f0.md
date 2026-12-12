@@ -88,3 +88,5 @@ python scripts/dotnet10/resource-budget.py --runtime "$runtime" --samples 7 `
 ## Full-profile cryptography dependency
 
 Linux builds of the .NET 10 Full profile require the OpenSSL Crypto development package (libssl-dev on Ubuntu). Windows builds use BCrypt.
+
+Linux Full uses the .NET 10.0.8 native globalization library and system ICU for culture-sensitive operations. Native builds locate the library through `dotnet --list-runtimes`. Cross-builds can set `LEANCLR_GLOBALIZATION_LIBRARY` to the target library. Deploy `libSystem.Globalization.Native.so` on the native loader search path alongside the system ICU libraries.

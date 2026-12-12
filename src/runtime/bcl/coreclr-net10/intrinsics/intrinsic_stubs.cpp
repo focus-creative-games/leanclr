@@ -36,7 +36,7 @@ static void Append(utils::Vector<T>& entries, const utils::Span<T>& sub_entries)
     entries.push_range(sub_entries.begin(), sub_entries.size());
 }
 
-#if !LEANCLR_PLATFORM_WIN
+#if !LEANCLR_PLATFORM_WIN && !defined(LEANCLR_EXECUTION_FULL)
 // The minimal profile has no ICU/NLS provider on these hosts. Use CoreLib's
 // invariant algorithms (including Unicode casing), not fake linguistic results.
 static RtResult<bool> minimal_globalization_invariant() noexcept
@@ -55,7 +55,7 @@ static RtResultVoid minimal_globalization_invariant_invoker(metadata::RtManagedM
 void IntrinsicStubs::get_intrinsic_entries(utils::Vector<vm::IntrinsicEntry>& entries) noexcept
 {
     entries.reserve(1000);
-#if !LEANCLR_PLATFORM_WIN
+#if !LEANCLR_PLATFORM_WIN && !defined(LEANCLR_EXECUTION_FULL)
     entries.push_back({"System.Globalization.GlobalizationMode::get_Invariant()", (vm::IntrinsicFunction)minimal_globalization_invariant,
                        minimal_globalization_invariant_invoker});
     entries.push_back({"System.Globalization.GlobalizationMode::get_InvariantNoLoad()", (vm::IntrinsicFunction)minimal_globalization_invariant,

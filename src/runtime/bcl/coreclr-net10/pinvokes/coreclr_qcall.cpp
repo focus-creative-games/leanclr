@@ -1,6 +1,7 @@
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "coreclr_qcall.h"
 #include "winsock.h"
+#include "globalization.h"
 #include "bcl/coreclr-net10/assembly_load_context.h"
 #include "intrinsics/system_runtime_compilerservices_runtimehelpers.h"
 
@@ -4060,6 +4061,7 @@ RtResultVoid kernel32_get_system_info_invoker(metadata::RtManagedMethodPointer, 
     RET_VOID_OK();
 }
 
+#if !defined(LEANCLR_EXECUTION_FULL) || defined(LEANCLR_PLATFORM_WIN)
 RtResultVoid globalization_load_icu_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
                                             interp::RtStackObject* ret) noexcept
 {
@@ -4071,6 +4073,8 @@ extern "C" int32_t LEANCLR_PINVOKE_CALL_WINAPI GlobalizationNative_LoadICU() noe
 {
     return 0;
 }
+
+#endif
 
 RtResultVoid advapi32_event_register_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                              interp::RtStackObject* ret) noexcept
@@ -7214,6 +7218,9 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("Kernel32::GetNativeSystemInfo", nullptr, kernel32_get_system_info_invoker);
     vm::PInvokes::register_pinvoke(".Kernel32::GetNativeSystemInfo(Interop/Kernel32/SYSTEM_INFO*)", nullptr, kernel32_get_system_info_invoker);
     vm::PInvokes::register_pinvoke(".Kernel32::GetNativeSystemInfo", nullptr, kernel32_get_system_info_invoker);
+#if defined(LEANCLR_EXECUTION_FULL) && !defined(LEANCLR_PLATFORM_WIN)
+    register_globalization();
+#else
     vm::PInvokes::register_pinvoke("Interop/Globalization::LoadICU()", nullptr, globalization_load_icu_invoker);
     vm::PInvokes::register_pinvoke("Interop/Globalization::LoadICU", nullptr, globalization_load_icu_invoker);
     vm::PInvokes::register_pinvoke("Globalization::LoadICU()", nullptr, globalization_load_icu_invoker);
@@ -7221,6 +7228,7 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("[System.Globalization.Native]GlobalizationNative_LoadICU", (vm::PInvokeFunction)GlobalizationNative_LoadICU,
                                    globalization_load_icu_invoker);
     vm::PInvokes::register_pinvoke("GlobalizationNative_LoadICU", (vm::PInvokeFunction)GlobalizationNative_LoadICU, globalization_load_icu_invoker);
+#endif
     vm::PInvokes::register_pinvoke("Interop/Advapi32::EventRegister", nullptr, advapi32_event_register_invoker);
     vm::PInvokes::register_pinvoke("Interop/Advapi32::EventRegister(System.Guid*,delegate* "
                                    "unmanaged[Unmanaged]<System.Guid*,System.Int32,System.Byte,System.Int64,System.Int64,Interop/Advapi32/"
