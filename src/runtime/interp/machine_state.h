@@ -6,6 +6,7 @@
 #include "interp_defs.h"
 #include "gc/gc_roots.h"
 #include "utils/rt_span.h"
+#include "utils/rt_vector.h"
 
 namespace leanclr
 {
@@ -44,6 +45,37 @@ struct InterpFrame
     }
 };
 
+struct ThrowFlow
+{
+    vm::RtException* ex;
+    InterpFrame* frame;
+    const void* ip;
+    size_t next_search_clause_idx;
+    const RtInterpExceptionClause* cur_clause;
+    bool handled;
+};
+
+struct LeaveFlow
+{
+    InterpFrame* frame;
+    const void* src_ip;
+    const void* target_ip;
+    const RtInterpExceptionClause* cur_finally_clause;
+    size_t next_search_clause_idx;
+    size_t remain_finally_clause_count;
+};
+
+struct ExceptionFlow
+{
+    bool throw_flow;
+
+    union
+    {
+        ThrowFlow throw_data;
+        LeaveFlow leave_data;
+    };
+};
+
 struct MachineStateSavePoint;
 
 struct MethodArgumentRoots;
@@ -53,6 +85,10 @@ class MachineState
 {
   public:
     static void initialize();
+    utils::Vector<ExceptionFlow> exception_flows;
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::RtException* pending_exception = nullptr;
+#endif
 
     static MachineState& get_global_machine_state()
     {

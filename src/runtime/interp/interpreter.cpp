@@ -117,58 +117,16 @@ inline T* get_resolved_data(const RtInterpMethodInfo* imi, size_t index)
     return (T*)imi->resolved_datas[index];
 }
 
-struct ThrowFlow
-{
-    vm::RtException* ex;
-    InterpFrame* frame;
-    const void* ip;
-    size_t next_search_clause_idx;
-    const RtInterpExceptionClause* cur_clause;
-    bool handled;
-};
-
-struct LeaveFlow
-{
-    InterpFrame* frame;
-    const void* src_ip;
-    const void* target_ip;
-    const RtInterpExceptionClause* cur_finally_clause;
-    size_t next_search_clause_idx;
-    size_t remain_finally_clause_count;
-};
-
-struct ExceptionFlow
-{
-    bool throw_flow;
-
-    union
-    {
-        ThrowFlow throw_data;
-        LeaveFlow leave_data;
-    };
-};
-
-static utils::Vector<ExceptionFlow> s_exception_flows;
-
-#if LEANCLR_BCL_CORECLR_NET10
-void Interpreter::visit_exception_roots(gc::GcVisitObjectRoot visit, void* userdata)
-{
-    for (const auto& flow : s_exception_flows)
-    {
-        if (flow.throw_flow && flow.throw_data.ex != nullptr)
-            visit(reinterpret_cast<vm::RtObject*>(flow.throw_data.ex), userdata);
-    }
-}
-#endif
-
 ExceptionFlow* peek_top_exception_flow()
 {
-    assert(!s_exception_flows.empty());
-    return &s_exception_flows.back();
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    assert(!flows.empty());
+    return &flows.back();
 }
 
 void push_throw_flow(vm::RtException* ex, InterpFrame* frame, const void* ip)
 {
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
     ExceptionFlow flow;
     flow.throw_flow = true;
     auto& data = flow.throw_data;
@@ -178,36 +136,39 @@ void push_throw_flow(vm::RtException* ex, InterpFrame* frame, const void* ip)
     data.next_search_clause_idx = 0;
     data.cur_clause = nullptr;
     data.handled = false;
-    s_exception_flows.push_back(flow);
+    flows.push_back(flow);
 }
 
 void pop_throw_flow(vm::RtException* ex, InterpFrame* frame)
 {
-    assert(!s_exception_flows.empty());
-    ExceptionFlow& flow = s_exception_flows.back();
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    assert(!flows.empty());
+    ExceptionFlow& flow = flows.back();
     assert(flow.throw_flow);
     auto& data = flow.throw_data;
     assert(data.ex == ex);
     assert(data.frame == frame);
-    s_exception_flows.pop_back();
+    flows.pop_back();
 }
 
 void pop_leave_flow(InterpFrame* frame)
 {
-    assert(!s_exception_flows.empty());
-    ExceptionFlow& flow = s_exception_flows.back();
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    assert(!flows.empty());
+    ExceptionFlow& flow = flows.back();
     assert(!flow.throw_flow);
     auto& data = flow.leave_data;
     assert(data.frame == frame);
-    s_exception_flows.pop_back();
+    flows.pop_back();
 }
 
 void pop_outscope_flows(const RtInterpMethodInfo* imi, InterpFrame* frame, const void* ip)
 {
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
     uint32_t ip_offset = static_cast<uint32_t>((const uint8_t*)ip - imi->codes);
-    while (!s_exception_flows.empty())
+    while (!flows.empty())
     {
-        ExceptionFlow& flow = s_exception_flows.back();
+        ExceptionFlow& flow = flows.back();
         if (flow.throw_flow)
         {
             auto& data = flow.throw_data;
@@ -234,15 +195,16 @@ void pop_outscope_flows(const RtInterpMethodInfo* imi, InterpFrame* frame, const
                 break;
             }
         }
-        s_exception_flows.pop_back();
+        flows.pop_back();
     }
 }
 
 void pop_all_flow_of_cur_frame_exclude_last(InterpFrame* frame)
 {
-    while (!s_exception_flows.empty())
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    while (!flows.empty())
     {
-        ExceptionFlow& flow = s_exception_flows.back();
+        ExceptionFlow& flow = flows.back();
         if (flow.throw_flow)
         {
             auto& data = flow.throw_data;
@@ -260,14 +222,15 @@ void pop_all_flow_of_cur_frame_exclude_last(InterpFrame* frame)
                 break;
             }
         }
-        s_exception_flows.pop_back();
+        flows.pop_back();
     }
 }
 
 void setup_filter_checker(const RtInterpExceptionClause* clause)
 {
-    assert(!s_exception_flows.empty());
-    ExceptionFlow& flow = s_exception_flows.back();
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    assert(!flows.empty());
+    ExceptionFlow& flow = flows.back();
     assert(flow.throw_flow);
     auto& data = flow.throw_data;
     assert(!data.handled);
@@ -276,9 +239,10 @@ void setup_filter_checker(const RtInterpExceptionClause* clause)
 
 void setup_filter_handler(const RtInterpMethodInfo* imi, InterpFrame* frame, const void* handler_start_ip)
 {
-    assert(!s_exception_flows.empty());
-    ExceptionFlow flow = s_exception_flows.back();
-    s_exception_flows.pop_back();
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    assert(!flows.empty());
+    ExceptionFlow flow = flows.back();
+    flows.pop_back();
     assert(flow.throw_flow);
     auto& data = flow.throw_data;
     assert(!data.handled);
@@ -295,14 +259,15 @@ void setup_filter_handler(const RtInterpMethodInfo* imi, InterpFrame* frame, con
     new_data.cur_clause = data.cur_clause;
     new_data.handled = true;
     pop_outscope_flows(imi, frame, handler_start_ip);
-    s_exception_flows.push_back(new_flow);
+    flows.push_back(new_flow);
 }
 
 void setup_catch_handler(const RtInterpMethodInfo* imi, InterpFrame* frame, const RtInterpExceptionClause* clause, const void* handler_start_ip)
 {
-    assert(!s_exception_flows.empty());
-    ExceptionFlow flow = s_exception_flows.back();
-    s_exception_flows.pop_back();
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    assert(!flows.empty());
+    ExceptionFlow flow = flows.back();
+    flows.pop_back();
     assert(flow.throw_flow);
     auto& data = flow.throw_data;
     assert(!data.handled);
@@ -318,13 +283,14 @@ void setup_catch_handler(const RtInterpMethodInfo* imi, InterpFrame* frame, cons
     new_data.cur_clause = clause;
     new_data.handled = true;
     pop_outscope_flows(imi, frame, handler_start_ip);
-    s_exception_flows.push_back(new_flow);
+    flows.push_back(new_flow);
 }
 
 void setup_finally_or_fault_handler(const RtInterpMethodInfo* imi, const RtInterpExceptionClause* clause, const void* handler_start_ip)
 {
-    assert(!s_exception_flows.empty());
-    ExceptionFlow& flow = s_exception_flows.back();
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    assert(!flows.empty());
+    ExceptionFlow& flow = flows.back();
     assert(flow.throw_flow);
     auto& data = flow.throw_data;
     assert(!data.handled);
@@ -335,6 +301,7 @@ void setup_finally_or_fault_handler(const RtInterpMethodInfo* imi, const RtInter
 void push_leave_flow(InterpFrame* frame, const void* src_ip, const void* target_ip, const RtInterpExceptionClause* clause, size_t next_search_clause_idx,
                      size_t finally_clause_count)
 {
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
     ExceptionFlow flow;
     flow.throw_flow = false;
     auto& data = flow.leave_data;
@@ -344,16 +311,17 @@ void push_leave_flow(InterpFrame* frame, const void* src_ip, const void* target_
     data.cur_finally_clause = clause;
     data.next_search_clause_idx = next_search_clause_idx;
     data.remain_finally_clause_count = finally_clause_count;
-    s_exception_flows.push_back(flow);
+    flows.push_back(flow);
 }
 
 bool is_in_filter_check_flow(InterpFrame* frame)
 {
-    if (s_exception_flows.empty())
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    if (flows.empty())
     {
         return false;
     }
-    ExceptionFlow& flow = s_exception_flows.back();
+    ExceptionFlow& flow = flows.back();
     if (!flow.throw_flow)
     {
         return false;
@@ -364,9 +332,10 @@ bool is_in_filter_check_flow(InterpFrame* frame)
 
 vm::RtException* find_exception_in_enclosing_throw_flow(InterpFrame* frame, uint32_t ip_offset)
 {
-    for (size_t i = s_exception_flows.size(); i > 0; --i)
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    for (size_t i = flows.size(); i > 0; --i)
     {
-        ExceptionFlow& flow = s_exception_flows[i - 1];
+        ExceptionFlow& flow = flows[i - 1];
         if (flow.throw_flow)
         {
             auto& data = flow.throw_data;
@@ -385,8 +354,9 @@ vm::RtException* find_exception_in_enclosing_throw_flow(InterpFrame* frame, uint
 
 vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t ip_offset)
 {
-    assert(!s_exception_flows.empty());
-    ExceptionFlow& flow = s_exception_flows.back();
+    auto& flows = MachineState::get_global_machine_state().exception_flows;
+    assert(!flows.empty());
+    ExceptionFlow& flow = flows.back();
     assert(flow.throw_flow);
     auto& data = flow.throw_data;
     assert(data.frame == frame);

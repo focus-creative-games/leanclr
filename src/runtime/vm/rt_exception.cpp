@@ -1,4 +1,7 @@
 #include "rt_exception.h"
+#if defined(LEANCLR_EXECUTION_FULL)
+#include "interp/machine_state.h"
+#endif
 #include "gc/gc_roots.h"
 #include "stacktrace.h"
 #include "settings.h"
@@ -10,11 +13,19 @@ namespace vm
 {
 // Execution state is core-owned; the adapter only creates/inspects managed
 // exception fields and maps CLR error categories to its BCL exception classes.
-static RtException* s_ref_exception = nullptr;
+static RtException*& pending_exception()
+{
+#if defined(LEANCLR_EXECUTION_FULL)
+    return interp::MachineState::get_global_machine_state().pending_exception;
+#else
+    static RtException* value = nullptr;
+    return value;
+#endif
+}
 
 RtException* Exception::get_current_exception()
 {
-    return s_ref_exception;
+    return pending_exception();
 }
 
 RtResultVoid Exception::initialize()
@@ -24,18 +35,20 @@ RtResultVoid Exception::initialize()
 
 void register_exception_gc_roots()
 {
-    gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&s_ref_exception));
+#if !defined(LEANCLR_EXECUTION_FULL)
+    gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&pending_exception()));
+#endif
 }
 
 void Exception::set_current_exception(RtException* ex)
 {
-    s_ref_exception = ex;
+    pending_exception() = ex;
 }
 
 RtException* Exception::get_and_clear_current_exception()
 {
-    RtException* ex = s_ref_exception;
-    s_ref_exception = nullptr;
+    RtException* ex = pending_exception();
+    pending_exception() = nullptr;
     return ex;
 }
 

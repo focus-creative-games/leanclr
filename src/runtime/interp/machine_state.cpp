@@ -208,7 +208,14 @@ static void visit_interpreter_frame_roots(const RtInterpMethodInfo* imi, RtStack
 void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) const
 {
 #if defined(LEANCLR_EXECUTION_FULL)
+    if (pending_exception)
+        visit(reinterpret_cast<vm::RtObject*>(pending_exception), userdata);
     codegen::AotRootScope::scan_chain(*aot_roots, visit, userdata);
+#endif
+#if LEANCLR_BCL_CORECLR_NET10
+    for (const auto& flow : exception_flows)
+        if (flow.throw_flow && flow.throw_data.ex)
+            visit(reinterpret_cast<vm::RtObject*>(flow.throw_data.ex), userdata);
 #endif
     for (auto* roots = indirect_arguments; roots; roots = roots->previous)
     {
@@ -322,9 +329,6 @@ void MachineState::initialize()
     if (!roots_registered)
     {
         gc::GcRoots::register_visit_object_roots(visit_machine_state_roots);
-#if LEANCLR_BCL_CORECLR_NET10
-        gc::GcRoots::register_visit_object_roots(Interpreter::visit_exception_roots);
-#endif
 #if !defined(LEANCLR_EXECUTION_FULL)
         gc::GcRoots::register_visit_object_roots(codegen::AotRootScope::visit_roots);
 #endif

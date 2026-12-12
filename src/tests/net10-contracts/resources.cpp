@@ -80,6 +80,8 @@ static void test_worker_stack_root()
     auto aot_result = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(vm::Class::get_corlib_types().cls_byte, 8, "worker AOT root");
     check(aot_result.is_ok());
     auto* aot_object = reinterpret_cast<vm::RtObject*>(aot_result.unwrap());
+    vm::RtException* worker_exception = nullptr;
+    vm::RtException* unwinding_exception = nullptr;
     auto* main_machine = &interp::MachineState::get_global_machine_state();
     std::promise<void> published, resume;
     auto ready = published.get_future();
@@ -96,11 +98,28 @@ static void test_worker_stack_root()
             uintptr_t buffer[1]{};
             codegen::AotRootScope scope(buffer, 1, nullptr, 0);
             scope.assign({codegen::AotRootRange::from(aot_object)});
+            auto allocate_exception = []
+            {
+                auto result = LEANCLR_NEWOBJ_INTERNAL(vm::Class::get_corlib_types().cls_exception, "worker exception root");
+                check(result.is_ok());
+                return reinterpret_cast<vm::RtException*>(result.unwrap());
+            };
+            worker_exception = allocate_exception();
+            vm::Exception::set_current_exception(worker_exception);
+            unwinding_exception = allocate_exception();
+            interp::ExceptionFlow flow{};
+            flow.throw_flow = true;
+            flow.throw_data.ex = unwinding_exception;
+            machine.exception_flows.push_back(flow);
             published.set_value();
             release.wait();
+            check(vm::Exception::get_and_clear_current_exception() == worker_exception);
+            machine.exception_flows.pop_back();
             machine.leave_frame_from_icall_or_intrinsic(top);
         });
     ready.wait();
+    check(vm::Exception::get_current_exception() == nullptr);
+    check(main_machine->exception_flows.empty());
     auto main_result = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(vm::Class::get_corlib_types().cls_byte, 8, "main AOT root");
     check(main_result.is_ok());
     auto* main_object = reinterpret_cast<vm::RtObject*>(main_result.unwrap());
@@ -110,9 +129,13 @@ static void test_worker_stack_root()
         gc::GarbageCollector::collect();
         check(gc::GarbageCollector::find_object_containing(object) == object);
         check(gc::GarbageCollector::find_object_containing(aot_object) == aot_object);
+        check(gc::GarbageCollector::find_object_containing(worker_exception) == reinterpret_cast<vm::RtObject*>(worker_exception));
+        check(gc::GarbageCollector::find_object_containing(unwinding_exception) == reinterpret_cast<vm::RtObject*>(unwinding_exception));
         resume.set_value();
         worker.join();
         gc::GarbageCollector::collect();
+        check(gc::GarbageCollector::find_object_containing(worker_exception) == nullptr);
+        check(gc::GarbageCollector::find_object_containing(unwinding_exception) == nullptr);
         check(gc::GarbageCollector::find_object_containing(object) == nullptr);
         check(gc::GarbageCollector::find_object_containing(aot_object) == nullptr);
         check(gc::GarbageCollector::find_object_containing(main_object) == main_object);
