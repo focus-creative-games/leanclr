@@ -163,17 +163,23 @@ RtException* Exception::raise_internal_runtime_exception(metadata::RtClass* ex_c
 
 void Exception::format_exception(RtException* ex, utils::Utf8StringBuilder& sb)
 {
-    const metadata::RtClass* klass = ex->klass;
-    if (klass->namespaze && klass->namespaze[0] != 0)
+    // Report wrapped scheduler and type-initializer failures without invoking managed code.
+    for (unsigned depth = 0; ex && depth < 16; ++depth, ex = ex->inner_exception)
     {
-        sb.append_cstr(klass->namespaze);
-        sb.append_char('.');
-    }
-    sb.append_cstr(klass->name);
-    if (ex->message)
-    {
-        sb.append_cstr(": ");
-        sb.append_utf16_str(vm::String::get_chars_ptr(ex->message), static_cast<size_t>(vm::String::get_length(ex->message)));
+        if (depth)
+            sb.append_cstr("\n  Caused by: ");
+        const metadata::RtClass* klass = ex->klass;
+        if (klass->namespaze && klass->namespaze[0] != 0)
+        {
+            sb.append_cstr(klass->namespaze);
+            sb.append_char('.');
+        }
+        sb.append_cstr(klass->name);
+        if (ex->message)
+        {
+            sb.append_cstr(": ");
+            sb.append_utf16_str(vm::String::get_chars_ptr(ex->message), static_cast<size_t>(vm::String::get_length(ex->message)));
+        }
     }
     sb.sure_null_terminator_but_not_append();
 }
