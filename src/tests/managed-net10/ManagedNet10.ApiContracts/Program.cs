@@ -9,7 +9,7 @@ internal static class Program
         {
             var method = typeof(Program).GetMethod(args[1], System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
                 Type.EmptyTypes);
-            if (method == null || !method.Name.StartsWith("Full", StringComparison.Ordinal) || method.ReturnType != typeof(void))
+            if (method == null || (!method.Name.StartsWith("Full", StringComparison.Ordinal) && method.Name != nameof(MeasureWorkers)) || method.ReturnType != typeof(void))
                 throw new ArgumentException("Unknown Full contract: " + args[1]);
             method.CreateDelegate<Action>()();
             return;
@@ -197,6 +197,47 @@ internal static class Program
             sum += values[j];
         }
         return sum;
+    }
+
+    public static void MeasureWorkers()
+    {
+        int workers = int.Parse(Environment.GetEnvironmentVariable("LEANCLR_BENCH_WORKERS")!);
+        const int iterations = 12800000;
+        Check(workers == 1 || workers == 2 || workers == 4, "unexpected worker count");
+        var values = new int[workers][];
+        var addends = new int[workers][];
+        var threads = new Thread[workers - 1];
+        var sums = new int[workers];
+        int ready = 0, start = 0;
+        for (int index = 0; index < workers; ++index)
+        {
+            values[index] = new int[32];
+            addends[index] = new int[32];
+            Array.Fill(addends[index], 1);
+            if (index == 0) continue;
+            int slot = index;
+            threads[index - 1] = new Thread(() =>
+            {
+                Interlocked.Increment(ref ready);
+                while (Volatile.Read(ref start) == 0) Thread.Yield();
+                sums[slot] = AddArray(values[slot], addends[slot], iterations / workers);
+            });
+            threads[index - 1].Start();
+        }
+        AddArray(new int[32],addends[0],32000);
+        while (Volatile.Read(ref ready) != workers - 1) Thread.Yield();
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        Volatile.Write(ref start, 1);
+        sums[0] = AddArray(values[0],addends[0], iterations / workers);
+        foreach (var thread in threads) thread.Join();
+        elapsed.Stop();
+        long rounds = iterations / (workers * 32);
+        int expected = unchecked((int)(32L * rounds * (rounds + 1) / 2));
+        for (int slot = 0; slot < workers; ++slot)
+        {
+            Check(sums[slot] == expected && Array.TrueForAll(values[slot], v => v == rounds), "scaling checksum");
+        }
+        Console.WriteLine("workers=" + workers + " iterations=" + iterations + " ticks=" + elapsed.Elapsed.Ticks);
     }
 
     public static void FullParallelArrays()

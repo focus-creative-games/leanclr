@@ -25,3 +25,18 @@ Each [GC sample](data/coreclr-full-gc-win64.json) runs 100 collection cycles. Th
 | 16,384 | Incremental | 7.4 | 190.1 | 1,587,752 | 169,611,264 |
 
 At 16,384 roots incremental collection completed all 700 cycles without falling back to full collection. It spent about 10% of allocation throughput and an additional 1.54 MiB peak RSS to reduce the median process maximum pause from 4.05 ms to 0.19 ms.
+
+## Shared-heap worker scaling
+
+The worker test at db5196a7 partitions 12,800,000 array updates equally across independent managed workers. Timing starts after thread creation and warm-up and includes release of the start flag, the updates and joins. Each sample verifies the per-worker checksums and final array contents. Unlike the earlier single-thread microbenchmarks this test uses the default OS affinity so workers can execute on different cores.
+
+| Engine | 1 worker (ms) | 2 workers (ms) | 4 workers (ms) | Speedup at 4 |
+| --- | ---: | ---: | ---: | ---: |
+| F0 interpreter | 407.25 | — | — | — |
+| Full interpreter | 411.80 | 210.07 | 112.25 | 3.67× |
+| Full LeanAOT | 10.59 | 11.30 | 4.02 | 2.63× |
+| .NET 10.0.8 JIT | 5.35 | 2.83 | 2.29 | 2.33× |
+
+Medians cover seven independently launched processes in shuffled order on Windows x64. The F0 interpreter was rebuilt from 06dde129 and ran the same managed DLL. F0 only supports serial execution. All Full 2- and 4-worker samples recorded overlapping execution claims. AOT with two workers took 5.44–12.10 ms and its median was slower than the single-worker median. Four-worker AOT times ranged from 2.98 to 11.83 ms. These ranges matter when interpreting scaling for this short workload.
+
+[Worker samples](data/coreclr-full-workers-win64.json) · [Reproduction script](../../scripts/dotnet10/worker-scaling.py)
