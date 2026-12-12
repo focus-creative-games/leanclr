@@ -103,10 +103,12 @@ def main():
     for assembly, directory in zip(assemblies, directories):
         source = ROOT / f'src/tests/managed-net10/{assembly}/Program.cs'
         visibility = 'private' if assembly == 'ManagedNet10.Smoke' else 'public'
-        entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source.read_text(encoding='utf-8-sig'))
+        source_text = source.read_text(encoding='utf-8-sig')
+        entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source_text)
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
-            entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
-            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs', 'FullPoolDispatch', 'FullTimers', 'FullFileRoundTrip', 'FullEntropy', 'FullHash', 'FullLoopback', 'FullDatagrams', 'FullDns', 'FullCulture', 'FullBackgroundShutdown'))
+            entries.remove('TestWorkerThreadRejected')
+            full_entries = re.findall(r'public static void (Full\w+)\(\)', source_text)
+            entries.extend(full_entries)
         for entry in entries:
             stats = ['--execution-stats'] if entry in ('FullParallelArrays', 'FullParallelGraphs') else []
             command = [*prefix, runner, *stats, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly]

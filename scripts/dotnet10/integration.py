@@ -70,10 +70,12 @@ def main():
         run(['dotnet', 'build', project, '-c', managed_configuration], assembly + '-build')
         directory = ROOT / f'out/dotnet/{assembly}/{managed_configuration}/net10.0'
         visibility = 'private' if assembly == 'ManagedNet10.Smoke' else 'public'
-        entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', project.with_name('Program.cs').read_text(encoding='utf-8-sig'))
+        source_text = project.with_name('Program.cs').read_text(encoding='utf-8-sig')
+        entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source_text)
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
-            entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
-            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs', 'FullPoolDispatch', 'FullTimers', 'FullFileRoundTrip', 'FullEntropy', 'FullHash', 'FullLoopback', 'FullDatagrams', 'FullDns', 'FullCulture', 'FullBackgroundShutdown'))
+            entries.remove('TestWorkerThreadRejected')
+            full_entries = re.findall(r'public static void (Full\w+)\(\)', source_text)
+            entries.extend(full_entries)
         for entry in entries:
             stats = ['--execution-stats'] if entry in ('FullParallelArrays', 'FullParallelGraphs') else []
             run([runner, *stats, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly], assembly + '-' + entry, 30)
@@ -82,7 +84,7 @@ def main():
             results.append(dict(assembly=assembly, entry=entry, passed=True))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             version = ['--fx-version', args.reference_version] if args.reference_version else []
-            for entry in ('FullWorkerLifecycle', 'FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs', 'FullPoolDispatch', 'FullTimers', 'FullFileRoundTrip', 'FullEntropy', 'FullHash', 'FullLoopback', 'FullDatagrams', 'FullDns', 'FullCulture', 'FullBackgroundShutdown'):
+            for entry in full_entries:
                 run(['dotnet', *version, directory / (assembly + '.dll'), entry], 'stock-runtime-' + entry, 30)
         if assembly == 'ManagedNet10.GcContracts':
             version = ['--fx-version', args.reference_version] if args.reference_version else []

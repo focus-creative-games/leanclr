@@ -5,84 +5,13 @@ internal static class Program
     public static void Main()
     {
         string[] args = Environment.GetCommandLineArgs();
-        if (args.Length == 2 && args[1] == nameof(FullDns))
+        if (args.Length == 2)
         {
-            FullDns();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullDatagrams))
-        {
-            FullDatagrams();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullCulture))
-        {
-            FullCulture();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullLoopback))
-        {
-            FullLoopback();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullHash))
-        {
-            FullHash();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullEntropy))
-        {
-            FullEntropy();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullFileRoundTrip))
-        {
-            FullFileRoundTrip();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullWorkerLifecycle))
-        {
-            FullWorkerLifecycle();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullTypeInitialization))
-        {
-            FullTypeInitialization();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullTimers))
-        {
-            FullTimers();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullPoolDispatch))
-        {
-            FullPoolDispatch();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullBackgroundShutdown))
-        {
-            FullBackgroundShutdown();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullParallelGraphs))
-        {
-            FullParallelGraphs();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullParallelArrays))
-        {
-            FullParallelArrays();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullMonitor))
-        {
-            FullMonitor();
-            return;
-        }
-        if (args.Length == 2 && args[1] == nameof(FullWaitHandles))
-        {
-            FullWaitHandles();
+            var method = typeof(Program).GetMethod(args[1], System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                Type.EmptyTypes);
+            if (method == null || !method.Name.StartsWith("Full", StringComparison.Ordinal) || method.ReturnType != typeof(void))
+                throw new ArgumentException("Unknown Full contract: " + args[1]);
+            method.CreateDelegate<Action>()();
             return;
         }
         TestArrayLayout();
@@ -489,6 +418,40 @@ internal static class Program
             throw new Exception("timer cancellation was lost");
         }
         catch (AggregateException ex) when (ex.InnerException is TaskCanceledException) { }
+    }
+
+    public static void FullRegisteredWait()
+    {
+        using var signal = new AutoResetEvent(false);
+        using var callback = new AutoResetEvent(false);
+        using var removed = new ManualResetEvent(false);
+        var local = new AsyncLocal<int> { Value = 19 };
+        bool timedOut = false;
+        int captured = 0;
+        var registration = ThreadPool.RegisterWaitForSingleObject(signal, (_, timeout) =>
+        {
+            timedOut = timeout;
+            captured = local.Value;
+            callback.Set();
+        }, null, Timeout.Infinite, false);
+        local.Value = 42;
+        signal.Set();
+        Check(callback.WaitOne(5000) && !timedOut && captured == 19, "registered signal or captured context");
+        Check(registration.Unregister(removed) && removed.WaitOne(5000), "registration disposal");
+        signal.Set();
+        Check(!callback.WaitOne(25), "callback after unregister");
+        signal.Reset();
+        var once = ThreadPool.RegisterWaitForSingleObject(signal, (_, timeout) =>
+        {
+            timedOut = timeout;
+            callback.Set();
+        }, null, 20, true);
+        Check(callback.WaitOne(5000) && timedOut, "registered timeout");
+        once.Unregister(null);
+
+        var fault = Task.Run(() => throw new InvalidOperationException("worker fault"));
+        try { fault.GetAwaiter().GetResult(); throw new Exception("missing task exception"); }
+        catch (InvalidOperationException ex) when (ex.Message == "worker fault") { }
     }
 
     public static void FullPoolDispatch()
