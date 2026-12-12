@@ -210,6 +210,19 @@ void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) cons
     if (object_invocations)
         visit_object_invocation_roots(visit, userdata);
 #if defined(LEANCLR_EXECUTION_FULL)
+    for (const auto& block : thread_statics)
+    {
+        const auto* klass = block.first;
+        for (size_t i = 0; i < klass->static_gc_bitmap_word_count; ++i)
+            for (size_t bits = klass->static_gc_bitmap[i]; bits; bits &= bits - 1)
+            {
+                const size_t slot = i * vm::Class::kBitsPerWord + utils::MemOp::count_trailing_zeros_nonzero(bits);
+                vm::RtObject* object;
+                std::memcpy(&object, block.second.data() + slot * sizeof(void*), sizeof(object));
+                if (object)
+                    visit(object, userdata);
+            }
+    }
     if (pending_exception)
         visit(reinterpret_cast<vm::RtObject*>(pending_exception), userdata);
     codegen::AotRootScope::scan_chain(*aot_roots, visit, userdata);

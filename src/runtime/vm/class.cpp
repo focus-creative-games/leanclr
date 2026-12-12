@@ -743,6 +743,13 @@ RtResultVoid Class::setup_fields_typedef(metadata::RtClass* klass)
         field->token = metadata::RtToken::encode(metadata::TableType::Field, fieldRid);
         field->offset = 0; // To be set up in layout step
         field->flags = fieldRow.flags;
+#if defined(LEANCLR_EXECUTION_FULL)
+        field->thread_static = false;
+        if (Field::is_static_excluded_literal_and_rva(field) && g_corlibTypes.cls_thread_static)
+        {
+            UNWRAP_OR_RET_ERR_ON_FAIL(field->thread_static, CustomAttribute::has_customattribute_on_field(field, g_corlibTypes.cls_thread_static));
+        }
+#endif
         UNWRAP_OR_RET_ERR_ON_FAIL(field->type_sig, mod->read_field_sig(fieldRow.signature, get_generic_container_context(klass), nullptr));
     }
 

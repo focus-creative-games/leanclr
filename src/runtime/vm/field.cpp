@@ -3,6 +3,9 @@
 #include <cstdlib>
 
 #include "field.h"
+#if defined(LEANCLR_EXECUTION_FULL)
+#include "interp/machine_state.h"
+#endif
 #include "class.h"
 #include "runtime.h"
 #include "object.h"
@@ -18,6 +21,15 @@ namespace leanclr
 {
 namespace vm
 {
+
+#if defined(LEANCLR_EXECUTION_FULL)
+uint8_t* Field::thread_data(const metadata::RtFieldInfo* field)
+{
+    auto& blocks = interp::MachineState::get_global_machine_state().thread_statics;
+    auto* klass = field->parent;
+    return blocks.try_emplace(klass, klass->static_size).first->second.data();
+}
+#endif
 
 // Inflate field with generic context
 RtResult<const metadata::RtFieldInfo*> Field::inflate_field(const metadata::RtFieldInfo* field, const metadata::RtGenericContext* generic_context)
@@ -111,7 +123,7 @@ RtResultVoid Field::get_static_value(const metadata::RtFieldInfo* field, void* v
     }
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(size_t, size, get_field_size(field));
 
-    std::memcpy(value, field->parent->static_fields_data + field->offset, size);
+    std::memcpy(value, Field::static_data(field) + field->offset, size);
 
     RET_VOID_OK();
 }
@@ -123,13 +135,9 @@ RtResultVoid Field::set_static_value(const metadata::RtFieldInfo* field, const v
         RET_ERR(RtErr::FieldAccess);
     }
 
-    metadata::RtClass* klass = static_cast<metadata::RtClass*>(field->parent);
-
-    // TODO: Call run_class_static_constructor(klass)?
-
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(size_t, size, get_field_size(field));
 
-    uint8_t* static_field_data_ptr = klass->static_fields_data + field->offset;
+    uint8_t* static_field_data_ptr = Field::static_data(field) + field->offset;
     std::memcpy(static_field_data_ptr, value, size);
 
     RET_VOID_OK();
@@ -162,7 +170,7 @@ RtResult<RtObject*> Field::get_value_object(const metadata::RtFieldInfo* field, 
         }
         else
         {
-            fieldDataPtr = klass->static_fields_data + field->offset;
+            fieldDataPtr = Field::static_data(field) + field->offset;
         }
     }
     else
@@ -209,7 +217,7 @@ RtResultVoid Field::set_value_object(const metadata::RtFieldInfo* field, RtObjec
         }
         else
         {
-            fieldDataPtr = klass->static_fields_data + field->offset;
+            fieldDataPtr = Field::static_data(field) + field->offset;
         }
     }
     else

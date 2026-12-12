@@ -51,6 +51,7 @@
 #include "vm/stacktrace.h"
 #include "vm/rt_thread.h"
 #include "vm/execution.h"
+#include "bcl/coreclr-net10/thread_workers.h"
 #include "vm/type.h"
 
 namespace leanclr
@@ -2478,9 +2479,12 @@ RtResultVoid thread_set_priority_invoker(metadata::RtManagedMethodPointer, const
 RtResultVoid thread_start_internal_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                            interp::RtStackObject*) noexcept
 {
-    // Running a worker inline changes scheduling, ordering and deadlock behavior.
-    // The minimal profile does not implement native managed threads.
+#if defined(LEANCLR_EXECUTION_FULL)
+    auto* internal = interp::EvalStackOp::get_param<vm::RtInternalThread*>(params, 0);
+    return vm::start_coreclr_worker(internal, interp::EvalStackOp::get_param<int32_t>(params, 1));
+#else
     RET_ERR(RtErr::NotSupported);
+#endif
 }
 
 RtResultVoid thread_inform_thread_name_change_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
@@ -2543,9 +2547,18 @@ RtResultVoid thread_interrupt_invoker(metadata::RtManagedMethodPointer, const me
 RtResultVoid thread_join_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                  interp::RtStackObject* ret) noexcept
 {
-    (void)interp::EvalStackOp::get_param<vm::RtObject**>(params, 0);
-    (void)interp::EvalStackOp::get_param<int32_t>(params, 1);
+#if defined(LEANCLR_EXECUTION_FULL)
+    auto** slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 0);
+    if (!slot || !*slot)
+        return RtErr::ArgumentNull;
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtInternalThread*, internal, get_coreclr_internal_thread(*slot));
+    RtObjectSlotRootGuard roots;
+    roots.register_slot(slot);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, joined, vm::join_coreclr_thread(internal, interp::EvalStackOp::get_param<int32_t>(params, 1)));
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(joined));
+#else
     interp::EvalStackOp::set_return(ret, static_cast<int32_t>(1));
+#endif
     RET_VOID_OK();
 }
 

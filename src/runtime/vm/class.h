@@ -70,6 +70,10 @@ struct CorLibTypes
     metadata::RtClass* cls_bad_image_format_exception;
     metadata::RtClass* cls_file_not_found_exception;
     metadata::RtClass* cls_invalid_operation_exception;
+#if defined(LEANCLR_EXECUTION_FULL)
+    metadata::RtClass* cls_thread_state_exception;
+    metadata::RtClass* cls_thread_static;
+#endif
     metadata::RtClass* cls_entry_point_not_found_exception;
     metadata::RtClass* cls_missing_member_exception;
     metadata::RtClass* cls_not_supported_exception;

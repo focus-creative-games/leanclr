@@ -2,6 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#if defined(LEANCLR_EXECUTION_FULL)
+#include <unordered_map>
+#include <vector>
+#endif
 
 #include "interp_defs.h"
 #include "gc/gc_roots.h"
@@ -92,6 +96,7 @@ class MachineState
     static void initialize();
     utils::Vector<ExceptionFlow> exception_flows;
 #if defined(LEANCLR_EXECUTION_FULL)
+    std::unordered_map<const metadata::RtClass*, std::vector<uint8_t>> thread_statics;
     vm::RtException* pending_exception = nullptr;
 #endif
 

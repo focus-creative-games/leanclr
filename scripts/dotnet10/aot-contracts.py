@@ -11,10 +11,10 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def checked(command, log):
+def checked(command, log, timeout=None):
     print('Running', log.name, flush=True)
     with log.open('w', encoding='utf-8') as stream:
-        process = subprocess.run(list(map(str, command)), cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+        process = subprocess.run(list(map(str, command)), cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=timeout)
     if process.returncode:
         details = log.read_text(encoding="utf-8", errors="replace")[-4000:]
         if os.environ.get('GITHUB_ACTIONS') == 'true':
@@ -98,9 +98,11 @@ def main():
         source = ROOT / f'src/tests/managed-net10/{assembly}/Program.cs'
         visibility = 'private' if assembly == 'ManagedNet10.Smoke' else 'public'
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source.read_text(encoding='utf-8-sig'))
+        if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
+            entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
         for entry in entries:
             command = [*prefix, runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly]
-            checked(command, output / f'{assembly}-{entry}.log')
+            checked(command, output / f'{assembly}-{entry}.log', timeout=30)
             results.append(dict(assembly=assembly, entry=entry, result='passed'))
     (output / 'results.json').write_text(json.dumps(dict(variant=args.variant, configuration=args.configuration,
         target=args.target, execution_profile=args.execution_profile, host=platform.platform(), corelib_sha256=hashlib.sha256((args.runtime / 'System.Private.CoreLib.dll').read_bytes()).hexdigest(),

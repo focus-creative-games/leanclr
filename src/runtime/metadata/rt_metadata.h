@@ -467,6 +467,9 @@ struct RtFieldInfo
     uint32_t flags;
     uint32_t offset;
     EncodedTokenId token;
+#if defined(LEANCLR_EXECUTION_FULL)
+    bool thread_static;
+#endif
 };
 
 // Generic instance structure

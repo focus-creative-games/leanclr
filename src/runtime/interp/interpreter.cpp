@@ -485,8 +485,7 @@ static inline int32_t branch_offset(InterpFrame* frame, int32_t offset)
 template <typename T>
 T* get_static_field_address(const metadata::RtFieldInfo* field)
 {
-    const metadata::RtClass* klass = field->parent;
-    return reinterpret_cast<T*>(klass->static_fields_data + field->offset);
+    return reinterpret_cast<T*>(vm::Field::static_data(field) + field->offset);
 }
 
 // Instructions and switch payloads are four-byte aligned; opcodes are always 16 bits.

@@ -550,6 +550,9 @@ struct RtReflectionMonoEventInfo
 // Native thread (opaque type)
 struct RtNativeThread
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    const metadata::RtMethodInfo* start_callback;
+#endif
 };
 
 // Internal thread

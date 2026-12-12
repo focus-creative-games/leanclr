@@ -1,4 +1,9 @@
 #include "managed_layouts.h"
+#if defined(LEANCLR_EXECUTION_FULL)
+#include "vm/execution.h"
+#include <algorithm>
+#include <vector>
+#endif
 
 #include "vm/rt_managed_types.h"
 #include "vm/rt_thread.h"
@@ -12,12 +17,26 @@ namespace leanclr
 {
 namespace vm
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+static thread_local RtThread* g_current_thread = nullptr;
+static std::vector<RtThread*> attached_threads;
+#else
 static RtThread* g_current_thread = nullptr;
+#endif
 static int32_t g_priority = static_cast<int32_t>(ThreadPriority::Normal);
 
 void register_threading_gc_roots()
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    gc::GcRoots::register_visit_object_roots(
+        [](gc::GcVisitObjectRoot visit, void* data)
+        {
+            for (auto* thread : attached_threads)
+                visit(thread, data);
+        });
+#else
     gc::GcRoots::register_slot(reinterpret_cast<RtObject**>(&g_current_thread));
+#endif
 }
 
 RtThread* Thread::get_current_thread()
@@ -28,19 +47,27 @@ RtThread* Thread::get_current_thread()
 
 RtThread* Thread::get_main_thread()
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    return attached_threads.empty() ? nullptr : attached_threads.front();
+#else
     assert(g_current_thread != nullptr);
     return g_current_thread;
+#endif
 }
 
 bool Thread::is_vm_thread(RtThread* thread)
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    return std::find(attached_threads.begin(), attached_threads.end(), thread) != attached_threads.end();
+#else
     return true;
+#endif
 }
 
 void Thread::setup_internal_thread(RtThread* thread)
 {
     assert(thread != nullptr);
-    // This profile has one attached host thread and no Mono InternalThread.
+    // Bootstrap the main managed thread before CoreLib requests its native handle.
     thread->managed_thread_id = 1;
     thread->priority = static_cast<int32_t>(ThreadPriority::Normal);
 }
@@ -60,13 +87,31 @@ RtThread* Thread::attach_current_thread(RtAppDomain* app_domain)
     auto thread_obj = static_cast<RtThread*>(LEANCLR_NEWOBJ_INTERNAL(thread_class, "Thread::attach_current_thread").unwrap());
 
     setup_internal_thread(thread_obj);
+#if defined(LEANCLR_EXECUTION_FULL)
+    attach_managed_thread(thread_obj);
+#else
     g_current_thread = thread_obj;
+#endif
     return thread_obj;
 }
+
+#if defined(LEANCLR_EXECUTION_FULL)
+void Thread::attach_managed_thread(RtThread* thread)
+{
+    assert(Execution::owned && thread && !g_current_thread);
+    attached_threads.push_back(thread);
+    g_current_thread = thread;
+}
+#endif
 
 void Thread::detach(RtThread* thread)
 {
     assert(thread != nullptr && thread == g_current_thread);
+#if defined(LEANCLR_EXECUTION_FULL)
+    auto it = std::find(attached_threads.begin(), attached_threads.end(), thread);
+    assert(it != attached_threads.end());
+    attached_threads.erase(it);
+#endif
     g_current_thread = nullptr;
 }
 
@@ -74,8 +119,13 @@ RtThread** Thread::get_all_attached_threads(size_t* size)
 {
     assert(size != nullptr);
     assert(g_current_thread != nullptr);
+#if defined(LEANCLR_EXECUTION_FULL)
+    *size = attached_threads.size();
+    return attached_threads.data();
+#else
     *size = 1;
     return &g_current_thread;
+#endif
 }
 
 RtResultVoid Thread::construct_internal_thread(RtThread*)

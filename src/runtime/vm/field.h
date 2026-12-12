@@ -54,9 +54,23 @@ class Field
     // Check if field is thread static
     static bool is_thread_static(const metadata::RtFieldInfo* field)
     {
-        (void)field;
-        // Thread static fields not yet implemented
+#if defined(LEANCLR_EXECUTION_FULL)
+        return field->thread_static;
+#else
         return false;
+#endif
+    }
+
+#if defined(LEANCLR_EXECUTION_FULL)
+    static uint8_t* thread_data(const metadata::RtFieldInfo* field);
+#endif
+    static uint8_t* static_data(const metadata::RtFieldInfo* field)
+    {
+#if defined(LEANCLR_EXECUTION_FULL)
+        if (field->thread_static)
+            return thread_data(field);
+#endif
+        return field->parent->static_fields_data;
     }
 
     // Check if field is public
@@ -156,6 +170,7 @@ class Field
         assert(strcmp(has_value_field->name, "hasValue") == 0);
         return has_value_field;
     }
+
     static const metadata::RtFieldInfo* get_nullable_value_field(const metadata::RtClass* klass)
     {
         // The second field is the actual value

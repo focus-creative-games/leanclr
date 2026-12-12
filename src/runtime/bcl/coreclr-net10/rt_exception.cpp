@@ -58,6 +58,10 @@ static metadata::RtClass* get_exception_klass_of_runtime_error(RtErr err)
         return types.cls_missing_member_exception;
     case RtErr::FileNotFound:
         return types.cls_file_not_found_exception;
+#if defined(LEANCLR_EXECUTION_FULL)
+    case RtErr::ThreadState:
+        return types.cls_thread_state_exception;
+#endif
     case RtErr::InvalidOperation:
         return types.cls_invalid_operation_exception;
     case RtErr::BadImageFormat:

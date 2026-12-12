@@ -2,7 +2,20 @@ namespace ManagedNet10.ApiContracts;
 internal static class Program
 {
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
-    public static void Main() { TestArrayLayout(); TestArrayInterfaces(); TestSpanAndCollections(); TestWorkerThreadRejected(); TestStructReturn(); TestVarargsRejected(); }
+    public static void Main(string[] args)
+    {
+        if (args.Length == 1 && args[0] == nameof(FullWorkerLifecycle))
+        {
+            FullWorkerLifecycle();
+            return;
+        }
+        TestArrayLayout();
+        TestArrayInterfaces();
+        TestSpanAndCollections();
+        TestWorkerThreadRejected();
+        TestStructReturn();
+        TestVarargsRejected();
+    }
     public static void TestArrayLayout()
     {
         var values = new int[2, 3];
@@ -36,6 +49,49 @@ internal static class Program
         Check(map["answer"] == 42 && string.Join(",", list) == "7,7,42,7", "span/collection/string contract");
         Check(typeof(List<int>).GetGenericArguments()[0] == typeof(int), "basic generic reflection");
     }
+    private static class WorkerSlot<T>
+    {
+        [ThreadStatic] public static T? Value;
+    }
+
+    public static void FullWorkerLifecycle()
+    {
+        int mainId = Thread.CurrentThread.ManagedThreadId;
+        int workerId = 0, ready = 0, release = 0, workerResult = 0;
+        WorkerSlot<int>.Value = 17;
+        var slot = typeof(WorkerSlot<int>).GetField("Value")!;
+        var mainArray = new[] { 23 };
+        WorkerSlot<int[]>.Value = mainArray;
+        var worker = new Thread(() =>
+        {
+            workerId = Thread.CurrentThread.ManagedThreadId;
+            bool zeroed = WorkerSlot<int>.Value == 0 && WorkerSlot<int[]>.Value == null;
+            slot.SetValue(null, 41);
+            WorkerSlot<int[]>.Value = new[] { 1 };
+            Volatile.Write(ref ready, 1);
+            while (Volatile.Read(ref release) == 0) { }
+            if (zeroed)
+                workerResult = WorkerSlot<int>.Value + WorkerSlot<int[]>.Value![0];
+        });
+        try { worker.Join(0); throw new Exception("joined an unstarted thread"); }
+        catch (ThreadStateException) { }
+        worker.Start();
+        while (Volatile.Read(ref ready) == 0) { }
+        Check((int)slot.GetValue(null)! == 17 && ReferenceEquals(WorkerSlot<int[]>.Value, mainArray), "main thread statics");
+        Check(workerId != mainId && workerId == worker.ManagedThreadId, "managed thread identity");
+        Check(!worker.Join(5), "join timeout");
+        GC.Collect();
+        Volatile.Write(ref release, 1);
+        Check(worker.Join(5000) && worker.Join(0), "join after completion");
+        Check(workerResult == 42, "worker generic and reference thread statics survived GC");
+        int argument = 0;
+        var withParameter = new Thread(value => argument = (int)value!);
+        withParameter.Start(73);
+        Check(withParameter.Join(5000) && argument == 73, "parameterized worker");
+        try { worker.Start(); throw new Exception("worker restarted"); }
+        catch (ThreadStateException) { }
+    }
+
     public static void TestWorkerThreadRejected()
     {
         bool ran = false;

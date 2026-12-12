@@ -2,6 +2,7 @@
 #include "system_threading_thread.h"
 
 #include "icall_base.h"
+#include "alloc/general_allocation.h"
 #include "vm/rt_thread.h"
 #include "vm/rt_array.h"
 #include "vm/rt_string.h"
@@ -27,8 +28,15 @@ RtResultVoid SystemThreadingThread::reset_abort_native(vm::RtThread* this_thread
     RET_VOID_OK();
 }
 
-RtResultVoid SystemThreadingThread::internal_finalize() noexcept
+RtResultVoid SystemThreadingThread::internal_finalize(vm::RtThread* thread) noexcept
 {
+    if (thread && thread->native_thread)
+    {
+        auto* internal = reinterpret_cast<vm::RtInternalThread*>(thread->native_thread);
+        thread->native_thread = 0;
+        RET_ERR_ON_FAIL(vm::Thread::free_internal_thread(internal));
+        alloc::GeneralAllocation::free(internal);
+    }
     RET_VOID_OK();
 }
 
@@ -348,7 +356,7 @@ static RtResultVoid reset_abort_native_invoker(metadata::RtManagedMethodPointer 
 static RtResultVoid internal_finalize_invoker(metadata::RtManagedMethodPointer methodPtr, const metadata::RtMethodInfo* method,
                                               const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
 {
-    RET_ERR_ON_FAIL(SystemThreadingThread::internal_finalize());
+    RET_ERR_ON_FAIL(SystemThreadingThread::internal_finalize(EvalStackOp::get_param<vm::RtThread*>(params, 0)));
     RET_VOID_OK();
 }
 

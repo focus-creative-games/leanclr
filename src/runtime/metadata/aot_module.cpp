@@ -22,7 +22,7 @@ RtResultVoid AotModule::register_aot_modules(const RtAotModulesData* initData)
     if (!initData || (initData->module_count && !initData->modules) || (initData->generic_method_entry_count && !initData->generic_method_entries))
         return RtErr::BadImageFormat;
 #if defined(LEANCLR_EXECUTION_FULL)
-    constexpr uint32_t dispatch_protocol = 5u << 8;
+    constexpr uint32_t dispatch_protocol = 6u << 8;
 #else
     constexpr uint32_t dispatch_protocol = 3u << 8;
 #endif

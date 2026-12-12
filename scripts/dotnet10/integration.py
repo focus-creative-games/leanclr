@@ -71,9 +71,14 @@ def main():
         directory = ROOT / f'out/dotnet/{assembly}/{managed_configuration}/net10.0'
         visibility = 'private' if assembly == 'ManagedNet10.Smoke' else 'public'
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', project.with_name('Program.cs').read_text(encoding='utf-8-sig'))
+        if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
+            entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
         for entry in entries:
             run([runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly], assembly + '-' + entry, 30)
             results.append(dict(assembly=assembly, entry=entry, passed=True))
+        if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
+            version = ['--fx-version', args.reference_version] if args.reference_version else []
+            run(['dotnet', *version, directory / (assembly + '.dll'), 'FullWorkerLifecycle'], 'stock-runtime-worker', 30)
         if assembly == 'ManagedNet10.GcContracts':
             version = ['--fx-version', args.reference_version] if args.reference_version else []
             run(['dotnet', *version, directory / (assembly + '.dll')], 'stock-runtime-gc', 120)

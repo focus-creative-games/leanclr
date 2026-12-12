@@ -529,6 +529,10 @@ void Runtime::shutdown()
     // A reentrant shutdown during startup must not invalidate the init stack.
     if (runtime_state == State::Initializing || runtime_state == State::Stopped)
         return;
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (runtime_state == State::Running && !Thread::drain_workers())
+        return;
+#endif
     Environment::shutdown();
     runtime_state = State::Stopped;
 }

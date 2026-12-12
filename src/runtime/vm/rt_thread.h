@@ -30,6 +30,10 @@ class Thread
     // Attach current thread to app domain
     static RtThread* attach_current_thread(RtAppDomain* app_domain);
     static void detach(RtThread* thread);
+#if defined(LEANCLR_EXECUTION_FULL)
+    static void attach_managed_thread(RtThread* thread);
+    static bool drain_workers();
+#endif
     static RtThread** get_all_attached_threads(size_t* size);
 
     // Setup internal thread structure
