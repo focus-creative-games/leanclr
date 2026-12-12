@@ -100,6 +100,7 @@ extern "C"
     int32_t CryptoNative_X509GetExtCount(X509* x);
     X509_NAME* CryptoNative_X509GetIssuerName(X509* x509);
     X509_NAME* CryptoNative_X509GetSubjectName(X509* x509);
+    int32_t CryptoNative_X509StackAddDirectoryStore(X509Stack* stack, char* storePath);
     int32_t CryptoNative_X509StackAddMultiple(X509Stack* dest, X509Stack* src);
     int32_t CryptoNative_X509StoreCtxCommitToChain(X509_STORE_CTX* storeCtx);
     X509_STORE_CTX* CryptoNative_X509StoreCtxCreate(void);
@@ -289,6 +290,8 @@ void register_linux_crypto()
                                    NativeCall<CryptoNative_X509GetIssuerName>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<X509GetSubjectName>g____PInvoke|466_0", nullptr,
                                    NativeCall<CryptoNative_X509GetSubjectName>::run);
+    vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StackAddDirectoryStore>g____PInvoke|516_0", nullptr,
+                                   NativeCall<CryptoNative_X509StackAddDirectoryStore>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StackAddMultiple>g____PInvoke|518_0", nullptr,
                                    NativeCall<CryptoNative_X509StackAddMultiple>::run);
     vm::PInvokes::register_pinvoke("[System.Security.Cryptography]Interop/Crypto::<CryptoNative_X509StoreCtxCommitToChain>g____PInvoke|524_0", nullptr,

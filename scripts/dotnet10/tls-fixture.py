@@ -83,6 +83,14 @@ def main():
         path = Path(temp)
         certificates(path)
         env = dict(os.environ, LEANCLR_TLS_CA=str(path / "ca.der"))
+        if sys.platform.startswith("linux"):
+            # Exercise the directory store even on a fresh runner. Keep the test CA
+            # outside the default trust store so the untrusted-issuer case stays independent.
+            home = path / "home"
+            stores = home / ".dotnet/corefx/cryptography/x509stores"
+            for name in ("ca", "my", "root"):
+                (stores / name).mkdir(parents=True)
+            env["HOME"] = str(home)
         for name in ("valid", "wrong"):
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.load_cert_chain(path / (name + ".pem"), path / (name + ".key"))
