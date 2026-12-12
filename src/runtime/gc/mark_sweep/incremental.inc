@@ -385,7 +385,7 @@ int MarkSweepHeap::step_incremental(uint64_t ns, uint32_t units)
     auto& c = *cycle;
     do
     {
-        if (c.budget.failed || (!c.sweeping && c.remarks >= 8) || (!done && GcPressure::should_collect(false)))
+        if (c.budget.failed || (!c.sweeping && c.remarks >= 8) || (!done && GcPressure::should_restart_incremental()))
         {
             collect();
             return 3;

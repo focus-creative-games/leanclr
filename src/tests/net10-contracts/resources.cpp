@@ -357,6 +357,16 @@ static void test_incremental_handles()
     check(leanclr_gc_begin(1));
     check(leanclr_gc_step(0, 1) == 3);
     check(leanclr_gc_stats(&fallbacks, nullptr) && fallbacks == 1);
+    check(leanclr_gc_begin(0));
+    while (gc::GcPressure::get_bytes_allocated_since_last_gc() < gc::GC_DEFAULT_BYTE_THRESHOLD)
+        make();
+    check(leanclr_gc_step(0, 1) == 1);
+    while (gc::GcPressure::get_bytes_allocated_since_last_gc() < 2 * gc::GC_DEFAULT_BYTE_THRESHOLD)
+        make();
+    check(leanclr_gc_step(0, 1) == 3);
+    check(leanclr_gc_begin(0));
+    gc::GcPressure::record_external(gc::GC_DEFAULT_BYTE_THRESHOLD);
+    check(leanclr_gc_step(0, 1) == 3);
 }
 #endif
 

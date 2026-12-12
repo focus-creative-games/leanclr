@@ -78,6 +78,21 @@ int64_t GcPressure::get_total_allocated_bytes()
     return s_total_allocated_bytes;
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+bool GcPressure::should_restart_incremental()
+{
+    if (s_config.soft_heap_limit > 0 && s_used_size >= s_config.soft_heap_limit)
+        return true;
+    const int64_t threshold = s_config.byte_threshold;
+    if (threshold <= 0)
+        return false;
+    // The first allocation window requests a collection, which is already in
+    // progress. Allow one more window before forcing synchronous reclamation.
+    // External pressure is not reclaimed by sweeping arena pages.
+    return s_state.external_pressure >= threshold || get_effective_pressure() >= add_saturated(threshold, static_cast<uint64_t>(threshold));
+}
+#endif
+
 bool GcPressure::should_collect(bool force)
 {
     if (force)

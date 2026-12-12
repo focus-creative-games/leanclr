@@ -36,6 +36,9 @@ class GcPressure
     static int64_t get_total_allocated_bytes();
     static void set_used_size(int64_t used);
     static bool should_collect(bool force);
+#if defined(LEANCLR_EXECUTION_FULL)
+    static bool should_restart_incremental();
+#endif
 };
 
 } // namespace gc
