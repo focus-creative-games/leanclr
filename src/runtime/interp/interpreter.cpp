@@ -3,6 +3,7 @@
 #include "utils/integer_math.h"
 
 #include "interpreter.h"
+#include "vm/execution.h"
 #include "host/services.h"
 #include "vm/class.h"
 #include "metadata/module_def.h"
@@ -443,6 +444,19 @@ struct StaticConstructorRootScope
 #define SAVE_GC_CALL_STACK(base, callee) ((void)0)
 #define STATIC_CONSTRUCTOR_ROOT_SCOPE() ((void)0)
 #endif
+
+static inline int32_t branch_offset(InterpFrame* frame, int32_t offset)
+{
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (offset <= 0 && vm::execution.requested())
+    {
+        // A backedge may carry references above the last call's live extent.
+        StaticConstructorRootScope roots(frame);
+        vm::NativeWaitScope yield;
+    }
+#endif
+    return offset;
+}
 
 #define TRY_RUN_CLASS_STATIC_CCTOR(klass)                                                      \
     {                                                                                          \

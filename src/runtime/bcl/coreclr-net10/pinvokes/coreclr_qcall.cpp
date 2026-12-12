@@ -50,6 +50,7 @@
 #include "vm/rt_string.h"
 #include "vm/stacktrace.h"
 #include "vm/rt_thread.h"
+#include "vm/execution.h"
 #include "vm/type.h"
 
 namespace leanclr
@@ -2562,6 +2563,12 @@ RtResultVoid monitor_wait_invoker(metadata::RtManagedMethodPointer, const metada
 RtResultVoid thread_poll_gc_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
                                     interp::RtStackObject*) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (vm::execution.requested())
+    {
+        vm::NativeWaitScope yield;
+    }
+#endif
     RET_VOID_OK();
 }
 

@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "execution.h"
 #include "utils/scope_guard.h"
 #include "host/services.h"
 #include "bcl/adapter.h"
@@ -455,6 +456,9 @@ static Result check_initialization_step(const char* step, Result result)
 
 RtResultVoid Runtime::initialize()
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     if (runtime_state != State::Uninitialized)
         return RtErr::InvalidOperation;
     runtime_state = State::Initializing;
@@ -517,6 +521,9 @@ RtResultVoid Runtime::initialize()
 
 void Runtime::shutdown()
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     // Shutdown is terminal quiescence. Process-lifetime metadata/heap storage
     // remains owned by this runtime; unloading/reinitialization is unsupported.
     // A reentrant shutdown during startup must not invalidate the init stack.
@@ -659,6 +666,9 @@ RtResultVoid Runtime::run_module_static_constructor(metadata::RtModuleDef* modul
 
 RtResult<RtObject*> Runtime::invoke_with_run_cctor(const metadata::RtMethodInfo* method, RtObject* obj, const void* const* params)
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     if (runtime_state != Runtime::State::Running && runtime_state != Runtime::State::Initializing)
         return RtErr::InvalidOperation;
     assert(method);
@@ -674,6 +684,9 @@ RtResult<RtObject*> Runtime::invoke_with_run_cctor(const metadata::RtMethodInfo*
 static RtResult<RtObject*> invoke_object_arguments_impl(const metadata::RtMethodInfo* method, RtObject* obj, RtObject** params, int32_t paramCount,
                                                         bool run_cctor, RtArray* parameter_array = nullptr)
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     if (runtime_state != Runtime::State::Running && runtime_state != Runtime::State::Initializing)
         return RtErr::InvalidOperation;
     assert(method);
@@ -757,6 +770,9 @@ RtResult<RtObject*> Runtime::invoke_object_arguments_with_run_cctor(const metada
 
 RtResult<RtObject*> Runtime::invoke_array_arguments_without_run_cctor(const metadata::RtMethodInfo* method, RtObject* obj, RtArray* params)
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     if (runtime_state != Runtime::State::Running && runtime_state != Runtime::State::Initializing)
         return RtErr::InvalidOperation;
     RtObject** params_data_start;
@@ -776,6 +792,9 @@ RtResult<RtObject*> Runtime::invoke_array_arguments_without_run_cctor(const meta
 
 RtResult<RtObject*> Runtime::invoke_array_arguments_with_run_cctor(const metadata::RtMethodInfo* method, RtObject* obj, RtArray* params)
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     return invoke_object_arguments_impl(method, obj, params ? Array::get_array_data_start_as<RtObject*>(params) : nullptr,
                                         params ? Array::get_array_length(params) : 0, true, params);
 }
@@ -783,6 +802,9 @@ RtResult<RtObject*> Runtime::invoke_array_arguments_with_run_cctor(const metadat
 RtResultVoid Runtime::invoke_stackobject_arguments_without_run_cctor(const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
                                                                      interp::RtStackObject* ret) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     if (runtime_state != Runtime::State::Running && runtime_state != Runtime::State::Initializing)
         return RtErr::InvalidOperation;
     assert(method);
@@ -797,6 +819,9 @@ RtResultVoid Runtime::invoke_stackobject_arguments_without_run_cctor(const metad
 RtResultVoid Runtime::virtual_invoke_stackobject_arguments_without_run_cctor(const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
                                                                              interp::RtStackObject* ret) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     if (runtime_state != Runtime::State::Running && runtime_state != Runtime::State::Initializing)
         return RtErr::InvalidOperation;
     assert(method);
@@ -811,6 +836,9 @@ RtResultVoid Runtime::virtual_invoke_stackobject_arguments_without_run_cctor(con
 RtResultVoid Runtime::invoke_stackobject_arguments_with_run_cctor(const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
                                                                   interp::RtStackObject* ret) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    ManagedExecutionScope execution_scope;
+#endif
     if (runtime_state != Runtime::State::Running && runtime_state != Runtime::State::Initializing)
         return RtErr::InvalidOperation;
     assert(method);
