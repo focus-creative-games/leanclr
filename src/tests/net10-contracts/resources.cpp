@@ -11,6 +11,7 @@
 #include <fstream>
 #include <string>
 #include "gc/garbage_collector.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -41,6 +42,21 @@ static void check(bool condition)
 {
     if (!condition)
         std::abort();
+}
+
+static size_t peak_resident_bytes()
+{
+    size_t peak_rss = 0;
+#if defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS memory{};
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory)))
+        peak_rss = memory.PeakWorkingSetSize;
+#elif defined(__linux__)
+    struct rusage usage{};
+    if (getrusage(RUSAGE_SELF, &usage) == 0)
+        peak_rss = static_cast<size_t>(usage.ru_maxrss) * 1024;
+#endif
+    return peak_rss;
 }
 
 static std::string runtime_directory;
@@ -226,6 +242,80 @@ static void test_worker_stack_root()
 #endif
 
 #if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_GC_MARK_SWEEP
+static void benchmark_collection(bool incremental, size_t count, size_t rounds)
+{
+    using Clock = std::chrono::steady_clock;
+    check(leanclr_attach_thread());
+    const auto& types = vm::Class::get_corlib_types();
+    auto array = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(types.cls_object, static_cast<int32_t>(count), "benchmark roots");
+    check(array.is_ok());
+    auto* roots = array.unwrap();
+    auto handle = vm::GCHandle::new_handle(roots, false);
+    auto replace = [&](size_t index)
+    {
+        auto child = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(types.cls_byte, static_cast<int32_t>(64 + (index & 127)), "benchmark allocation");
+        check(child.is_ok());
+        vm::Array::set_array_data_at<vm::RtObject*>(roots, static_cast<int32_t>(index & (count - 1)), child.unwrap());
+    };
+    for (size_t i = 0; i < count; ++i)
+        replace(i);
+    gc::GarbageCollector::collect();
+    std::vector<double> pauses;
+    auto pause = [&](auto operation)
+    {
+        const auto start = Clock::now();
+        operation();
+        pauses.push_back(std::chrono::duration<double, std::micro>(Clock::now() - start).count());
+    };
+    int64_t peak_heap = gc::GarbageCollector::get_used_size();
+    const auto start = Clock::now();
+    for (size_t round = 0; round < rounds; ++round)
+    {
+        int state = 0;
+        if (incremental)
+            pause(
+                [&]
+                {
+                    check(leanclr_gc_begin(0));
+                    state = 1;
+                });
+        else
+            pause([] { gc::GarbageCollector::collect(); });
+        for (size_t i = 0; i < count / 4; ++i)
+        {
+            replace(round * (count / 4) + i);
+            if (state && (i % 64 == 63))
+                pause([&] { state = leanclr_gc_step(250000, 512); });
+            check(state >= 0 && state <= 3);
+            if (state == 3)
+                state = 0;
+        }
+        peak_heap = std::max(peak_heap, gc::GarbageCollector::get_used_size());
+        while (state == 1 || state == 2)
+            pause([&] { state = leanclr_gc_step(250000, 512); });
+        check(state == 0 || state == 3);
+    }
+    const double seconds = std::chrono::duration<double>(Clock::now() - start).count();
+    for (size_t i = 0; i < count; ++i)
+    {
+        auto* child = vm::Array::get_array_data_at<vm::RtArray*>(roots, static_cast<int32_t>(i));
+        check(child && child->length == 64 + static_cast<int32_t>(i & 127));
+    }
+    std::sort(pauses.begin(), pauses.end());
+    auto percentile = [&](size_t pc) { return pauses[(pc * pauses.size() + 99) / 100 - 1]; };
+    uint64_t fallbacks = 0, scratch = 0;
+    check(leanclr_gc_stats(&fallbacks, &scratch));
+    std::printf("{\"mode\":\"%s\",\"rounds\":%zu,\"roots\":%zu,\"pauses\":%zu,\"p95_us\":%.3f,\"p99_us\":%.3f,"
+                "\"max_us\":%.3f,\"allocations_per_second\":%.0f,\"sampled_heap_bytes\":%lld,\"peak_rss_bytes\":%zu,"
+                "\"last_scratch_peak_bytes\":%llu,\"fallbacks\":%llu}\n",
+                incremental ? "incremental" : "full", rounds, count, pauses.size(), percentile(95), percentile(99), pauses.back(),
+                double(count / 4) * rounds / seconds, static_cast<long long>(peak_heap), peak_resident_bytes(), static_cast<unsigned long long>(scratch),
+                static_cast<unsigned long long>(fallbacks));
+    vm::GCHandle::free_handle(handle);
+    check(leanclr_detach_thread());
+    vm::Runtime::shutdown();
+}
+
 static void test_incremental_handles()
 {
     auto make = []
@@ -295,6 +385,12 @@ int main(int argc, char** argv)
             return 0;
         }
 #if LEANCLR_GC_MARK_SWEEP
+        if (argc == 5 && (std::string(argv[4]) == "bench-full" || std::string(argv[4]) == "bench-incremental"))
+        {
+            check(count >= 128);
+            benchmark_collection(std::string(argv[4]) == "bench-incremental", count, iterations);
+            return 0;
+        }
         if (argc == 5 && std::string(argv[4]) == "incremental")
         {
             check(!leanclr_gc_begin(0) && leanclr_gc_step(0, 1) == -1);
@@ -378,18 +474,10 @@ int main(int argc, char** argv)
     const double slot_ns = std::chrono::duration<double, std::nano>(middle - start).count() / iterations;
     const double membership_ns = std::chrono::duration<double, std::nano>(end - middle).count() / iterations;
     size_t wasm_heap = 0;
-    size_t peak_rss = 0;
 #if defined(__EMSCRIPTEN__)
     wasm_heap = emscripten_get_heap_size();
-#elif defined(_WIN32)
-    PROCESS_MEMORY_COUNTERS memory{};
-    if (GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory)))
-        peak_rss = memory.PeakWorkingSetSize;
-#elif defined(__linux__)
-    struct rusage usage{};
-    if (getrusage(RUSAGE_SELF, &usage) == 0)
-        peak_rss = static_cast<size_t>(usage.ru_maxrss) * 1024;
 #endif
+    const size_t peak_rss = peak_resident_bytes();
     const auto managed_heap_bytes = gc::GarbageCollector::get_used_size();
     auto* old_slot = slots.front();
     for (auto* handle : handles)
