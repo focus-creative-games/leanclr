@@ -344,14 +344,38 @@ internal static class Program
         listener.Start();
         var endpoint = (System.Net.IPEndPoint)listener.LocalEndpoint;
         using var client = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork);
+        Exception? workerError = null;
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                using var peer = listener.AcceptTcpClient();
+                using var receiver = peer.GetStream();
+                Check(receiver.ReadByte() == 0x61, "loopback request");
+                receiver.WriteByte(0x7a);
+            }
+            catch (Exception ex) { workerError = ex; }
+        }) { IsBackground = true };
+        worker.Start();
         client.Connect(endpoint);
-        using var peer = listener.AcceptTcpClient();
         using var sender = client.GetStream();
-        using var receiver = peer.GetStream();
         sender.WriteByte(0x61);
-        Check(receiver.ReadByte() == 0x61, "loopback request");
-        receiver.WriteByte(0x7a);
         Check(sender.ReadByte() == 0x7a, "loopback reply");
+        Check(worker.Join(5000) && workerError == null, "blocking socket worker");
+
+        using var bound = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+            System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+        bound.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        using var refused = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork);
+        try
+        {
+            refused.Connect((System.Net.IPEndPoint)bound.LocalEndPoint!);
+            throw new Exception("connect to a non-listening socket succeeded");
+        }
+        catch (System.Net.Sockets.SocketException ex)
+        {
+            Check(ex.SocketErrorCode == System.Net.Sockets.SocketError.ConnectionRefused, "socket error mapping");
+        }
     }
 
     public static void FullHash()

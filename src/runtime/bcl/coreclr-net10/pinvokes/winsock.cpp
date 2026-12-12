@@ -45,22 +45,6 @@ int cleanup()
 #endif
 }
 
-intptr_t create_socket(int family, int type, int protocol, void* info, uint32_t group, uint32_t flags)
-{
-#ifdef LEANCLR_PLATFORM_WIN
-    return static_cast<intptr_t>(::WSASocketW(family, type, protocol, static_cast<WSAPROTOCOL_INFOW*>(info), group, flags));
-#else
-    if (info || group || (flags & ~0x81u) || (family != 2 && family != 23) || (type != 1 && type != 2))
-    {
-        platform::RtSys::set_last_win32_error(10045);
-        return -1;
-    }
-    int fd = ::socket(family == 2 ? AF_INET : AF_INET6, (type == 1 ? SOCK_STREAM : SOCK_DGRAM) | SOCK_CLOEXEC, protocol);
-    if (fd < 0)
-        platform::RtSys::set_last_win32_error(errno == EMFILE ? 10024 : errno == ENOBUFS ? 10055 : 10043);
-    return fd;
-#endif
-}
 #ifndef LEANCLR_PLATFORM_WIN
 int socket_error(int e)
 {
@@ -98,6 +82,20 @@ int socket_error(int e)
         return 10065;
     case EMSGSIZE:
         return 10040;
+    case EPROTONOSUPPORT:
+        return 10043;
+    case EOPNOTSUPP:
+        return 10045;
+    case EISCONN:
+        return 10056;
+    case ECONNABORTED:
+        return 10053;
+    case EFAULT:
+        return 10014;
+    case EMFILE:
+    case ENFILE:
+        return 10024;
+    case ENOMEM:
     case ENOBUFS:
         return 10055;
     default:
@@ -125,6 +123,30 @@ auto socket_operation(F call)
     }
     platform::RtSys::set_last_win32_error(error);
     return value;
+}
+
+intptr_t create_socket(int family, int type, int protocol, void* info, uint32_t group, uint32_t flags)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    return socket_operation([&] { return static_cast<intptr_t>(::WSASocketW(family, type, protocol, static_cast<WSAPROTOCOL_INFOW*>(info), group, flags)); });
+#else
+    if (info || group || (flags & ~0x81u))
+    {
+        platform::RtSys::set_last_win32_error(10045);
+        return -1;
+    }
+    if (family != 2 && family != 23)
+    {
+        platform::RtSys::set_last_win32_error(10047);
+        return -1;
+    }
+    if (type != 1 && type != 2)
+    {
+        platform::RtSys::set_last_win32_error(10044);
+        return -1;
+    }
+    return socket_operation([&] { return ::socket(family == 2 ? AF_INET : AF_INET6, (type == 1 ? SOCK_STREAM : SOCK_DGRAM) | SOCK_CLOEXEC, protocol); });
+#endif
 }
 
 int close_socket(intptr_t fd)
@@ -220,7 +242,13 @@ intptr_t name_operation(intptr_t fd, uint8_t* address, int* length)
         [&]() -> intptr_t
         {
             if constexpr (Kind == 0)
+            {
+#if defined(__linux__)
+                return ::accept4(fd, addr, &size, SOCK_CLOEXEC);
+#else
                 return static_cast<intptr_t>(::accept(fd, addr, &size));
+#endif
+            }
             if constexpr (Kind == 1)
                 return ::getsockname(fd, addr, &size);
             return ::getpeername(fd, addr, &size);
