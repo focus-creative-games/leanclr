@@ -1,5 +1,10 @@
 #include <cstring>
 #include <cstdio>
+#if defined(LEANCLR_EXECUTION_FULL)
+#include <algorithm>
+#include <mutex>
+#include <vector>
+#endif
 #include "machine_state.h"
 
 #include "alloc/general_allocation.h"
@@ -15,12 +20,34 @@ namespace leanclr
 {
 namespace interp
 {
-MethodArgumentRoots* MethodArgumentRoots::current = nullptr;
-IndirectArgumentRoots* IndirectArgumentRoots::current = nullptr;
+#if defined(LEANCLR_EXECUTION_FULL)
+static std::mutex machine_registry_mutex;
+static std::vector<MachineState*> machines;
+
+MachineState::~MachineState()
+{
+    if (_eval_stack_base == nullptr)
+        return;
+    std::lock_guard<std::mutex> lock(machine_registry_mutex);
+    auto it = std::find(machines.begin(), machines.end(), this);
+    assert(it != machines.end());
+    machines.erase(it);
+    alloc::GeneralAllocation::free(_frame_stack_base);
+    alloc::GeneralAllocation::free(_eval_stack_base);
+}
+#endif
 
 static void visit_machine_state_roots(gc::GcVisitObjectRoot visit, void* userdata)
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    // Collection requires all mutators to be parked. The registry lock keeps
+    // a departing thread's stack storage alive throughout enumeration.
+    std::lock_guard<std::mutex> lock(machine_registry_mutex);
+    for (const auto* machine : machines)
+        machine->visit_roots(visit, userdata);
+#else
     MachineState::get_global_machine_state().visit_roots(visit, userdata);
+#endif
 }
 
 static void visit_object_if_valid(vm::RtObject* obj, gc::GcVisitObjectRoot visit, void* userdata)
@@ -180,7 +207,7 @@ static void visit_interpreter_frame_roots(const RtInterpMethodInfo* imi, RtStack
 
 void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) const
 {
-    for (auto* roots = IndirectArgumentRoots::current; roots; roots = roots->previous)
+    for (auto* roots = indirect_arguments; roots; roots = roots->previous)
     {
         if (!roots->args)
             continue;
@@ -193,7 +220,7 @@ void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) cons
             visit_typed_argument_roots(&type, &slot, visit, userdata);
         }
     }
-    for (auto* roots = MethodArgumentRoots::current; roots != nullptr; roots = roots->previous)
+    for (auto* roots = method_arguments; roots != nullptr; roots = roots->previous)
         visit_method_argument_roots(roots->method, roots->args, roots->method->total_arg_stack_object_size, visit, userdata);
 #if LEANCLR_BCL_CORECLR_NET10
     for (uint32_t frame_idx = 0; frame_idx < _frame_stack_top; ++frame_idx)
@@ -262,6 +289,11 @@ void MachineState::visit_roots(gc::GcVisitObjectRoot visit, void* userdata) cons
 void MachineState::initialize()
 {
     MachineState& ms = get_global_machine_state();
+#if defined(LEANCLR_EXECUTION_FULL)
+    std::lock_guard<std::mutex> lock(machine_registry_mutex);
+    if (ms._eval_stack_base == nullptr)
+        machines.push_back(&ms);
+#endif
     if (ms._eval_stack_base == nullptr)
     {
         size_t default_size = vm::Settings::get_default_eval_stack_object_count();

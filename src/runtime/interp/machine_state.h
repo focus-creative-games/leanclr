@@ -41,52 +41,8 @@ struct InterpFrame
 
 struct MachineStateSavePoint;
 
-// Stack-linked native roots do not allocate and cannot exhaust the interpreter
-// frame reserve. Their lifetime covers callbacks and nested managed invocations.
-struct MethodArgumentRoots
-{
-    const metadata::RtMethodInfo* method;
-    RtStackObject* args;
-    MethodArgumentRoots* previous;
-    static MethodArgumentRoots* current;
-
-    MethodArgumentRoots(const metadata::RtMethodInfo* method, const RtStackObject* args)
-        : method(method), args(const_cast<RtStackObject*>(args)), previous(current)
-    {
-        current = this;
-    }
-
-    ~MethodArgumentRoots()
-    {
-        current = previous;
-    }
-
-    MethodArgumentRoots(const MethodArgumentRoots&) = delete;
-    MethodArgumentRoots& operator=(const MethodArgumentRoots&) = delete;
-};
-
-// Native reflection arguments are pointers to typed storage, including unboxed
-// structs. Keep all inputs alive while earlier arguments are being boxed.
-struct IndirectArgumentRoots
-{
-    const metadata::RtMethodInfo* method;
-    void** args;
-    IndirectArgumentRoots* previous;
-    static IndirectArgumentRoots* current;
-
-    IndirectArgumentRoots(const metadata::RtMethodInfo* method, void** args) : method(method), args(args), previous(current)
-    {
-        current = this;
-    }
-
-    ~IndirectArgumentRoots()
-    {
-        current = previous;
-    }
-
-    IndirectArgumentRoots(const IndirectArgumentRoots&) = delete;
-    IndirectArgumentRoots& operator=(const IndirectArgumentRoots&) = delete;
-};
+struct MethodArgumentRoots;
+struct IndirectArgumentRoots;
 
 class MachineState
 {
@@ -95,7 +51,11 @@ class MachineState
 
     static MachineState& get_global_machine_state()
     {
+#if defined(LEANCLR_EXECUTION_FULL)
+        static thread_local MachineState machine_state;
+#else
         static MachineState machine_state;
+#endif
         return machine_state;
     }
 
@@ -163,7 +123,14 @@ class MachineState
     void leave_frame_from_icall_or_intrinsic(uint32_t old_frame_top);
 
   private:
+    friend struct MethodArgumentRoots;
+    friend struct IndirectArgumentRoots;
+    MethodArgumentRoots* method_arguments = nullptr;
+    IndirectArgumentRoots* indirect_arguments = nullptr;
     MachineState() = default;
+#if defined(LEANCLR_EXECUTION_FULL)
+    ~MachineState();
+#endif
 
     RtStackObject* _eval_stack_base = nullptr;
     uint32_t _eval_stack_size = 0;
@@ -171,6 +138,61 @@ class MachineState
     InterpFrame* _frame_stack_base = nullptr;
     uint32_t _frame_stack_size = 0;
     uint32_t _frame_stack_top = 0;
+};
+
+// Stack-linked native roots do not allocate and cannot exhaust the interpreter
+// frame reserve. Their lifetime covers callbacks and nested managed invocations.
+struct MethodArgumentRoots
+{
+    const metadata::RtMethodInfo* method;
+    RtStackObject* args;
+    MethodArgumentRoots* previous;
+
+    static MethodArgumentRoots*& current()
+    {
+        return MachineState::get_global_machine_state().method_arguments;
+    }
+
+    MethodArgumentRoots(const metadata::RtMethodInfo* method, const RtStackObject* args)
+        : method(method), args(const_cast<RtStackObject*>(args)), previous(current())
+    {
+        current() = this;
+    }
+
+    ~MethodArgumentRoots()
+    {
+        current() = previous;
+    }
+
+    MethodArgumentRoots(const MethodArgumentRoots&) = delete;
+    MethodArgumentRoots& operator=(const MethodArgumentRoots&) = delete;
+};
+
+// Native reflection arguments are pointers to typed storage, including unboxed
+// structs. Keep all inputs alive while earlier arguments are being boxed.
+struct IndirectArgumentRoots
+{
+    const metadata::RtMethodInfo* method;
+    void** args;
+    IndirectArgumentRoots* previous;
+
+    static IndirectArgumentRoots*& current()
+    {
+        return MachineState::get_global_machine_state().indirect_arguments;
+    }
+
+    IndirectArgumentRoots(const metadata::RtMethodInfo* method, void** args) : method(method), args(args), previous(current())
+    {
+        current() = this;
+    }
+
+    ~IndirectArgumentRoots()
+    {
+        current() = previous;
+    }
+
+    IndirectArgumentRoots(const IndirectArgumentRoots&) = delete;
+    IndirectArgumentRoots& operator=(const IndirectArgumentRoots&) = delete;
 };
 
 struct MachineStateSavePoint

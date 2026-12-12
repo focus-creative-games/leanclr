@@ -387,8 +387,8 @@ RtResultVoid run()
         for (int repeat = 0; repeat < (std::strcmp(name, "NativeCollect") == 0 ? 8 : 1); ++repeat)
         {
             RET_ERR_ON_FAIL(vm::Runtime::invoke_array_arguments_with_run_cctor(entry, nullptr, nullptr));
-            check(interp::MachineState::get_global_machine_state().get_frame_stack_top() == frames && interp::MethodArgumentRoots::current == nullptr &&
-                  interp::IndirectArgumentRoots::current == nullptr);
+            check(interp::MachineState::get_global_machine_state().get_frame_stack_top() == frames && interp::MethodArgumentRoots::current() == nullptr &&
+                  interp::IndirectArgumentRoots::current() == nullptr);
         }
     }
     check(callback_error == RtErr::None && calli_fixture_effect_count() == effects_before + 1);

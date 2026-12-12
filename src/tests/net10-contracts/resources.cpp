@@ -15,6 +15,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
+#if defined(LEANCLR_EXECUTION_FULL)
+#include "interp/machine_state.h"
+#include <future>
+#include <thread>
+#endif
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/heap.h>
 #elif defined(_WIN32)
@@ -56,6 +61,39 @@ static bool load(const char* name, const char* extension, host::FileData& data)
     return true;
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+static void test_worker_stack_root()
+{
+    auto result = LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(vm::Class::get_corlib_types().cls_byte, 8, "worker stack root");
+    check(result.is_ok());
+    auto* object = reinterpret_cast<vm::RtObject*>(result.unwrap());
+    auto* main_machine = &interp::MachineState::get_global_machine_state();
+    std::promise<void> published, resume;
+    auto ready = published.get_future();
+    auto release = resume.get_future();
+    std::thread worker(
+        [&]
+        {
+            interp::MachineState::initialize();
+            auto& machine = interp::MachineState::get_global_machine_state();
+            check(&machine != main_machine);
+            interp::RtStackObject slot{};
+            slot.ptr = object;
+            auto top = machine.enter_frame_from_icall_or_intrinsic(nullptr, &slot, 1, interp::InterpFrameRootScanMode::ExplicitObjectRoots);
+            published.set_value();
+            release.wait();
+            machine.leave_frame_from_icall_or_intrinsic(top);
+        });
+    ready.wait();
+    gc::GarbageCollector::collect();
+    check(gc::GarbageCollector::find_object_containing(object) == object);
+    resume.set_value();
+    worker.join();
+    gc::GarbageCollector::collect();
+    check(gc::GarbageCollector::find_object_containing(object) == nullptr);
+}
+#endif
+
 int main(int argc, char** argv)
 {
     configure_test_assertions();
@@ -74,6 +112,13 @@ int main(int argc, char** argv)
         const auto startup_begin = std::chrono::steady_clock::now();
         check(vm::Runtime::initialize().is_ok());
         vm_startup_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startup_begin).count();
+#if defined(LEANCLR_EXECUTION_FULL)
+        if (argc == 5 && std::string(argv[4]) == "worker-root")
+        {
+            test_worker_stack_root();
+            return 0;
+        }
+#endif
         auto reference_array = vm::ArrayClass::get_szarray_class_from_element_class(vm::Class::get_corlib_types().cls_string);
         check(reference_array.is_ok());
         auto early_handle = vm::Reflection::get_net10_method_table(reference_array.unwrap()->by_val);
