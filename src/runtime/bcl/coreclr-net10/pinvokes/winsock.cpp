@@ -194,20 +194,11 @@ int ioctl_socket(intptr_t fd, int32_t cmd, uint32_t* value)
 #endif
 }
 
-int set_option(intptr_t fd, int level, int option, const char* value, int size)
+#ifndef LEANCLR_PLATFORM_WIN
+bool native_option(int& level, int& option)
 {
-#ifdef LEANCLR_PLATFORM_WIN
-    return ::setsockopt(fd, level, option, value, size);
-#else
     if (level == 0xffff)
     {
-        if (option == 0x700b || option == 0x7010)
-        {
-            // POSIX accept/connect establish the socket context in the syscall.
-            sockaddr_storage peer{};
-            socklen_t len = sizeof(peer);
-            return socket_operation([&] { return ::getpeername(fd, reinterpret_cast<sockaddr*>(&peer), &len); });
-        }
         level = SOL_SOCKET;
         switch (option)
         {
@@ -220,15 +211,23 @@ int set_option(intptr_t fd, int level, int option, const char* value, int size)
         case 0x20:
             option = SO_BROADCAST;
             break;
+        case 0x80:
+            option = SO_LINGER;
+            break;
         case 0x1001:
             option = SO_SNDBUF;
             break;
         case 0x1002:
             option = SO_RCVBUF;
             break;
+        case 0x1007:
+            option = SO_ERROR;
+            break;
+        case 0x1008:
+            option = SO_TYPE;
+            break;
         default:
-            platform::RtSys::set_last_win32_error(10042);
-            return -1;
+            return false;
         }
     }
     else if (level == 41 && option == 27)
@@ -242,11 +241,91 @@ int set_option(intptr_t fd, int level, int option, const char* value, int size)
         option = TCP_NODELAY;
     }
     else
+        return false;
+    return true;
+}
+#endif
+
+int set_option(intptr_t fd, int level, int option, const char* value, int size)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    return ::setsockopt(fd, level, option, value, size);
+#else
+    if (level == 0xffff && (option == 0x700b || option == 0x7010))
+    {
+        sockaddr_storage peer{};
+        socklen_t len = sizeof(peer);
+        return socket_operation([&] { return ::getpeername(fd, reinterpret_cast<sockaddr*>(&peer), &len); });
+    }
+    if (!native_option(level, option))
     {
         platform::RtSys::set_last_win32_error(10042);
         return -1;
     }
+    if (level == SOL_SOCKET && option == SO_LINGER)
+    {
+        uint16_t pair[2];
+        if (!value || size != sizeof(pair))
+        {
+            platform::RtSys::set_last_win32_error(10014);
+            return -1;
+        }
+        std::memcpy(pair, value, sizeof(pair));
+        linger native{pair[0], pair[1]};
+        return socket_operation([&] { return ::setsockopt(fd, level, option, &native, sizeof(native)); });
+    }
     return socket_operation([&] { return ::setsockopt(fd, level, option, value, size); });
+#endif
+}
+
+int get_option(intptr_t fd, int level, int option, char* value, int* size)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    return ::getsockopt(fd, level, option, value, size);
+#else
+    if (!value || !size || *size < 0)
+    {
+        platform::RtSys::set_last_win32_error(10014);
+        return -1;
+    }
+    if (!native_option(level, option))
+    {
+        platform::RtSys::set_last_win32_error(10042);
+        return -1;
+    }
+    if (level == SOL_SOCKET && option == SO_LINGER)
+    {
+        if (*size < 4)
+        {
+            platform::RtSys::set_last_win32_error(10014);
+            return -1;
+        }
+        linger native{};
+        socklen_t n = sizeof(native);
+        if (socket_operation([&] { return ::getsockopt(fd, level, option, &native, &n); }) < 0)
+            return -1;
+        uint16_t pair[2] = {static_cast<uint16_t>(native.l_onoff), static_cast<uint16_t>(native.l_linger)};
+        std::memcpy(value, pair, sizeof(pair));
+        *size = sizeof(pair);
+        return 0;
+    }
+    socklen_t n = *size;
+    int result = socket_operation([&] { return ::getsockopt(fd, level, option, value, &n); });
+    if (result == 0)
+    {
+        *size = static_cast<int>(n);
+        if (level == SOL_SOCKET && option == SO_ERROR && n == sizeof(int))
+        {
+            int error;
+            std::memcpy(&error, value, n);
+            if (error)
+            {
+                error = socket_error(error);
+                std::memcpy(value, &error, n);
+            }
+        }
+    }
+    return result;
 #endif
 }
 
@@ -789,6 +868,9 @@ void register_winsock()
                                    NativeCall<platform::socket_async::cancel>::run);
 #endif
     vm::PInvokes::register_pinvoke("Interop/Winsock::<WSAIoctl>g____PInvoke|42_0", nullptr, extension_ioctl);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<getsockopt>g____PInvoke|6_0", nullptr, NativeCall<get_option>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<getsockopt>g____PInvoke|7_0", nullptr, NativeCall<get_option>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<setsockopt>g____PInvoke|19_0", nullptr, NativeCall<set_option>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<setsockopt>g____PInvoke|20_0", nullptr, NativeCall<set_option>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<setsockopt>g____PInvoke|21_0", nullptr, NativeCall<set_option>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<setsockopt>g____PInvoke|22_0", nullptr, NativeCall<set_option>::run);

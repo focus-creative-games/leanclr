@@ -267,6 +267,38 @@ internal static class Program
         return local.Value;
     }
 
+    public static void FullHttp()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        Exception? serverError = null;
+        var server = new Thread(() =>
+        {
+            try
+            {
+                using var peer = listener.AcceptTcpClient();
+                using var stream = peer.GetStream();
+                using var reader = new StreamReader(stream, System.Text.Encoding.ASCII, false, 1024, true);
+                for (int i = 0; i < 2; ++i)
+                {
+                    Check(reader.ReadLine() == "GET /fixture HTTP/1.1", "HTTP request line");
+                    string? header;
+                    do { header = reader.ReadLine(); } while (!string.IsNullOrEmpty(header));
+                    var response = System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\na b\r\n2\r\n42\r\n0\r\n\r\n");
+                    stream.Write(response);
+                }
+            }
+            catch (Exception ex) { serverError = ex; }
+        }) { IsBackground = true };
+        server.Start();
+        using var handler = new System.Net.Http.SocketsHttpHandler { UseProxy = false };
+        using var client = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+        string uri = "http://127.0.0.1:" + ((System.Net.IPEndPoint)listener.LocalEndpoint).Port + "/fixture";
+        for (int i = 0; i < 2; ++i)
+            Check(client.GetStringAsync(uri).GetAwaiter().GetResult() == "a b42", "chunked HTTP response");
+        Check(server.Join(5000) && serverError == null, "HTTP connection reuse");
+    }
+
     public static void FullAsyncConnect()
     {
         using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
