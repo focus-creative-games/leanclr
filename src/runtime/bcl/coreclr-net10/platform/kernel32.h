@@ -93,6 +93,11 @@ class Kernel32
     static bool set_file_information_by_handle(intptr_t h_file, int32_t file_information_class, void* file_information, uint32_t buffer_size);
 
 #if LEANCLR_PLATFORM_WIN || defined(LEANCLR_EXECUTION_FULL)
+    /// Wraps GetTimeZoneInformation. @p lp_time_zone_information points at the managed
+    /// TIME_ZONE_INFORMATION layout (172 bytes, Unicode names).
+    static uint32_t get_time_zone_information(void* lp_time_zone_information);
+    static uint32_t get_dynamic_time_zone_information(void* lp_dynamic_tz);
+
     static intptr_t create_io_completion_port(intptr_t file_handle, intptr_t existing_completion_port, uintptr_t completion_key,
                                               int32_t number_of_concurrent_threads);
     static bool post_queued_completion_status(intptr_t completion_port, uint32_t number_of_bytes_transferred, uintptr_t completion_key, intptr_t overlapped);
@@ -106,11 +111,6 @@ class Kernel32
     /// Wraps FindFirstFileExW. Returns a Win32 HANDLE as intptr_t (INVALID_HANDLE_VALUE on failure).
     static intptr_t find_first_file_ex_private(vm::RtString* lp_file_name, uint32_t f_info_level_id, void* lp_find_file_data, uint32_t f_search_op,
                                                intptr_t lp_search_filter, int32_t dw_additional_flags);
-
-    /// Wraps GetTimeZoneInformation. @p lp_time_zone_information points at the managed
-    /// TIME_ZONE_INFORMATION layout (172 bytes, Unicode names).
-    static uint32_t get_time_zone_information(void* lp_time_zone_information);
-    static uint32_t get_dynamic_time_zone_information(void* lp_dynamic_tz);
 
     static bool delete_volume_mount_point_private(vm::RtString* mount_point);
     static bool free_library(intptr_t h_module);

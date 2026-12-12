@@ -45,6 +45,10 @@ jobs:
           }
           $runtime = python scripts/dotnet10/fetch-corelib.py --rid win-x64 --version $env:NET10_RUNTIME_VERSION --verify-pinned
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($IsLinux) {
+            $runtime = python scripts/dotnet10/prepare-full-runtime.py --corelib-dir "$runtime"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
           $sanitizers = @()
           if ($env:NET10_SANITIZERS) { $sanitizers = @('--sanitizers', $env:NET10_SANITIZERS) }
           python scripts/dotnet10/integration.py --execution-profile FULL --runtime "$runtime" --reference-version $env:NET10_RUNTIME_VERSION --output out/net10-full-f0/full-interp @sanitizers
@@ -59,6 +63,8 @@ jobs:
           name: coreclr-full-${{ strategy.job-index }}
           path: |
             out/net10-runtime-win-x64/provenance.json
+            out/net10-full-linux-runtime/provenance.json
+            out/net10-full-f0/**/resource-trend.json
             out/net10-full-f0/**/*.log
             out/net10-full-f0/**/results.json
             out/net10-engine-full-*/*.log

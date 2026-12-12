@@ -543,6 +543,19 @@ internal static class Program
         Check((guid[7] >> 4) == 4 && (guid[8] & 0xc0) == 0x80, "random GUID layout");
     }
 
+    public static void CheckLocalTimeZone()
+    {
+        var year = DateTime.UtcNow.Year;
+        var expected = Environment.GetEnvironmentVariable("LEANCLR_ZONE_OFFSETS")!.Split(',');
+        for (int month = 1; month <= 12; ++month)
+        {
+            var utc = new DateTime(year, month, 15, 12, 0, 0, DateTimeKind.Utc);
+            var local = utc.ToLocalTime();
+            int minutes = (int)(local - utc).TotalMinutes;
+            Check(minutes == int.Parse(expected[month - 1]), "local offset for month " + month + ": " + minutes);
+        }
+    }
+
     public static void FullFileRoundTrip()
     {
         var directory = Directory.CreateTempSubdirectory("leanclr-");

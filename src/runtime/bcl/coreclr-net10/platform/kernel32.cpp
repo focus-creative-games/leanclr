@@ -1,3 +1,4 @@
+#include <ctime>
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "kernel32.h"
 #if defined(LEANCLR_EXECUTION_FULL)
@@ -1567,6 +1568,132 @@ int32_t Kernel32::wait_for_multiple_objects_ex(intptr_t* handles, int32_t count,
     return 0;
 #endif
 }
+
+#if defined(__linux__) && defined(LEANCLR_EXECUTION_FULL)
+namespace
+{
+struct ZoneTransition
+{
+    uint16_t year, month, weekday, week, hour, minute, second, milliseconds;
+};
+
+struct ZoneInfo
+{
+    int32_t bias;
+    char16_t standard_name[32];
+    ZoneTransition standard_date;
+    int32_t standard_bias;
+    char16_t daylight_name[32];
+    ZoneTransition daylight_date;
+    int32_t daylight_bias;
+};
+
+struct DynamicZoneInfo
+{
+    ZoneInfo current;
+    char16_t key_name[128];
+    uint8_t dynamic_daylight_time_disabled;
+};
+
+static_assert(sizeof(ZoneInfo) == 172 && sizeof(DynamicZoneInfo) == 432);
+
+void zone_name(char16_t (&dest)[32], const char* abbreviation)
+{
+    for (size_t i = 0; abbreviation && abbreviation[i] && i < 31; ++i)
+        dest[i] = static_cast<unsigned char>(abbreviation[i]);
+}
+
+uint32_t local_zone_info(void* buffer, bool dynamic)
+{
+    const time_t now = time(nullptr);
+    struct tm current{};
+    if (!buffer || !localtime_r(&now, &current))
+        return UINT32_MAX;
+    ZoneInfo zone{};
+    struct tm january{};
+    january.tm_year = current.tm_year;
+    january.tm_mday = 1;
+    january.tm_isdst = -1;
+    time_t first = mktime(&january);
+    january.tm_year++;
+    january.tm_isdst = -1;
+    const time_t end = mktime(&january);
+    struct tm before{};
+    if (first == -1 || end == -1 || !localtime_r(&first, &before))
+        return UINT32_MAX;
+    int32_t standard = -int32_t(before.tm_gmtoff / 60), daylight = standard;
+    zone_name(zone.standard_name, before.tm_zone);
+    for (time_t day = first; day < end;)
+    {
+        const time_t next = day + 86400 < end ? day + 86400 : end;
+        struct tm after{};
+        if (!localtime_r(&next, &after))
+            return UINT32_MAX;
+        if (after.tm_isdst != before.tm_isdst)
+        {
+            time_t low = day, high = next;
+            while (high - low > 1)
+            {
+                time_t middle = low + (high - low) / 2;
+                struct tm value{};
+                if (!localtime_r(&middle, &value))
+                    return UINT32_MAX;
+                if (value.tm_isdst == before.tm_isdst)
+                    low = middle;
+                else
+                    high = middle;
+            }
+            const time_t wall = high + before.tm_gmtoff;
+            struct tm local{};
+            if (!gmtime_r(&wall, &local))
+                return UINT32_MAX;
+            // Windows uses week 5 for the last occurrence in the month.
+            time_t week_later = wall + 7 * 86400;
+            struct tm following{};
+            if (!gmtime_r(&week_later, &following))
+                return UINT32_MAX;
+            auto& date = after.tm_isdst ? zone.daylight_date : zone.standard_date;
+            date = {0,
+                    uint16_t(local.tm_mon + 1),
+                    uint16_t(local.tm_wday),
+                    uint16_t(following.tm_mon != local.tm_mon ? 5 : 1 + (local.tm_mday - 1) / 7),
+                    uint16_t(local.tm_hour),
+                    uint16_t(local.tm_min),
+                    uint16_t(local.tm_sec),
+                    0};
+        }
+        if (after.tm_isdst)
+        {
+            daylight = -int32_t(after.tm_gmtoff / 60);
+            zone_name(zone.daylight_name, after.tm_zone);
+        }
+        else
+        {
+            standard = -int32_t(after.tm_gmtoff / 60);
+            zone_name(zone.standard_name, after.tm_zone);
+        }
+        day = next;
+        before = after;
+    }
+    zone.bias = standard;
+    zone.daylight_bias = daylight - standard;
+    if (dynamic)
+        memset(buffer, 0, sizeof(DynamicZoneInfo));
+    memcpy(buffer, &zone, sizeof(zone));
+    return zone.daylight_date.month && zone.standard_date.month ? (current.tm_isdst ? 2u : 1u) : 0u;
+}
+} // namespace
+
+uint32_t Kernel32::get_time_zone_information(void* buffer)
+{
+    return local_zone_info(buffer, false);
+}
+
+uint32_t Kernel32::get_dynamic_time_zone_information(void* buffer)
+{
+    return local_zone_info(buffer, true);
+}
+#endif
 
 #ifdef LEANCLR_PLATFORM_WIN
 bool Kernel32::set_thread_error_mode(uint32_t mode, uint32_t& old_mode)

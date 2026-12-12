@@ -88,6 +88,16 @@ def main():
             results.append(dict(assembly=assembly, entry=entry, passed=True))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             version = ['--fx-version', args.reference_version] if args.reference_version else []
+            if sys.platform.startswith('linux'):
+                from datetime import datetime, timezone
+                from zoneinfo import ZoneInfo
+                year = datetime.now(timezone.utc).year
+                for zone in ('UTC', 'America/New_York', 'Australia/Sydney', 'Asia/Kathmandu'):
+                    offsets = [datetime(year, m, 15, 12, tzinfo=timezone.utc).astimezone(ZoneInfo(zone)).utcoffset()
+                               for m in range(1, 13)]
+                    run(['env', 'TZ=' + zone, 'LEANCLR_ZONE_OFFSETS=' + ','.join(str(int(t.total_seconds() // 60)) for t in offsets),
+                         runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::CheckLocalTimeZone',
+                         assembly], 'zone-' + zone.replace('/', '-'), 30)
             run([sys.executable, ROOT / 'scripts/dotnet10/resource-trend.py', '--output', output / 'resource-trend.json',
                  '--', runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::MeasureResourceTrend',
                  assembly], 'resource-trend', 120)

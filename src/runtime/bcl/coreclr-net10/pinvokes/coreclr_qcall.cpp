@@ -2,6 +2,7 @@
 #include "coreclr_qcall.h"
 #include "winsock.h"
 #include "windows_tls.h"
+#include "linux_crypto.h"
 #include "native_call.h"
 #include "globalization.h"
 #include "bcl/coreclr-net10/assembly_load_context.h"
@@ -7396,12 +7397,26 @@ void register_coreclr_qcall_pinvokes() noexcept
 #if defined(LEANCLR_EXECUTION_FULL)
     register_winsock();
     vm::PInvokes::register_pinvoke("Interop/Kernel32::GetUserPreferredUILanguages", nullptr, NativeCall<platform::RtSys::preferred_ui_languages>::run);
-#ifdef LEANCLR_PLATFORM_WIN
+#if defined(LEANCLR_PLATFORM_WIN) || defined(__linux__)
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<GetTimeZoneInformation>g____PInvoke|258_0", nullptr,
+                                   NativeCall<platform::Kernel32::get_time_zone_information>::run);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<GetDynamicTimeZoneInformation>g____PInvoke|257_0", nullptr,
                                    NativeCall<platform::Kernel32::get_dynamic_time_zone_information>::run);
 #endif
 #ifdef LEANCLR_PLATFORM_WIN
     register_windows_tls();
+#elif defined(__linux__)
+    register_linux_crypto();
+    // Windows CoreLib probes the time-zone registry before falling back to
+    // the host's TIME_ZONE_INFORMATION. Linux has no Windows registry.
+    constexpr auto open_registry_key = +[](intptr_t, const char16_t*, uint32_t, uint32_t, intptr_t* handle) -> int32_t
+    {
+        if (!handle)
+            return 87; // ERROR_INVALID_PARAMETER
+        *handle = 0;
+        return 2; // ERROR_FILE_NOT_FOUND
+    };
+    vm::PInvokes::register_pinvoke("[System.Private.CoreLib]Interop/Advapi32::<RegOpenKeyEx>g____PInvoke|71_0", nullptr, NativeCall<open_registry_key>::run);
 #endif
     vm::PInvokes::register_pinvoke("Interop/Ucrtbase::malloc", nullptr, NativeCall<alloc::GeneralAllocation::malloc>::run);
     vm::PInvokes::register_pinvoke("Interop/Ucrtbase::free", nullptr, NativeCall<alloc::GeneralAllocation::free>::run);

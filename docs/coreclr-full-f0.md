@@ -87,6 +87,11 @@ python scripts/dotnet10/resource-budget.py --runtime "$runtime" --samples 7 `
 
 ## Full-profile cryptography dependency
 
-Linux builds of the .NET 10 Full profile require the OpenSSL Crypto development package (libssl-dev on Ubuntu). Windows builds use BCrypt.
+Linux builds of the .NET 10 Full profile require the OpenSSL development package (libssl-dev on Ubuntu). Windows uses BCrypt for hashing and entropy, and SChannel for TLS.
 
 Linux Full uses the .NET 10.0.8 native globalization library and system ICU for culture-sensitive operations. Native builds locate the library through `dotnet --list-runtimes`. Cross-builds can set `LEANCLR_GLOBALIZATION_LIBRARY` to the target library. Deploy `libSystem.Globalization.Native.so` on the native loader search path alongside the system ICU libraries.
+
+
+Linux Full uses the 10.0.8 Linux builds of `System.Net.Security.dll` and `System.Security.Cryptography.dll` with the pinned CoreLib. Run `python scripts/dotnet10/prepare-full-runtime.py --corelib-dir <verified-win-x64-runtime>` to assemble the directory for both LeanAOT and the runtime loader. For cross-builds, pass the target runtime directory with `--platform-dir`. The build resolves `libSystem.Security.Cryptography.Native.OpenSsl.so` alongside `libSystem.Globalization.Native.so`. Deploy both shims and matching system OpenSSL libraries.
+
+The Linux adapter negotiates fresh TLS sessions. Managed TLS session-cache callbacks require a reverse-call bridge, so cross-connection session resumption is disabled. HTTP connection reuse remains available. Linux local time uses the host's current-year offset and transition rules. Windows registry time-zone history is outside this adapter's coverage.
