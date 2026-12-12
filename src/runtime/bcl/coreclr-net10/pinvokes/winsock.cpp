@@ -12,6 +12,7 @@
 #ifdef LEANCLR_PLATFORM_WIN
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <winternl.h>
 #else
 #include <sys/socket.h>
 #include <sys/ioctl.h>
@@ -370,6 +371,38 @@ int receive_from(intptr_t fd, char* data, int length, int flags, uint8_t* addres
     return static_cast<int>(count);
 }
 
+#ifdef LEANCLR_PLATFORM_WIN
+uint32_t nt_status_error(int status)
+{
+    return ::RtlNtStatusToDosError(status);
+}
+
+int completion_modes(intptr_t fd, int flags)
+{
+    return ::SetFileCompletionNotificationModes(reinterpret_cast<HANDLE>(fd), static_cast<UCHAR>(flags));
+}
+
+int receive_async(intptr_t fd, WSABUF* buffers, uint32_t count, DWORD* bytes, DWORD* flags, OVERLAPPED* overlapped, LPWSAOVERLAPPED_COMPLETION_ROUTINE callback)
+{
+    return ::WSARecv(fd, buffers, count, bytes, flags, overlapped, callback);
+}
+
+int send_async(intptr_t fd, WSABUF* buffers, uint32_t count, DWORD* bytes, DWORD flags, OVERLAPPED* overlapped, LPWSAOVERLAPPED_COMPLETION_ROUTINE callback)
+{
+    return ::WSASend(fd, buffers, count, bytes, flags, overlapped, callback);
+}
+
+int cancel_io(intptr_t fd, OVERLAPPED* overlapped)
+{
+    return ::CancelIoEx(reinterpret_cast<HANDLE>(fd), overlapped);
+}
+
+int overlapped_result(intptr_t fd, OVERLAPPED* overlapped, DWORD* bytes, int wait, DWORD* flags)
+{
+    return ::WSAGetOverlappedResult(fd, overlapped, bytes, wait, flags);
+}
+#endif
+
 int host_name(char* name, int capacity)
 {
     if (!name || capacity <= 0)
@@ -534,6 +567,17 @@ int reverse_lookup(const uint8_t* address, int length, Utf16Char* node, int capa
 
 void register_winsock()
 {
+#ifdef LEANCLR_PLATFORM_WIN
+    vm::PInvokes::register_pinvoke("Interop/NtDll::RtlNtStatusToDosError", nullptr, NativeCall<nt_status_error>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<SetFileCompletionNotificationModes>g____PInvoke|3_0", nullptr,
+                                   NativeCall<completion_modes>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Winsock::<WSARecv>g____PInvoke|44_0", nullptr, NativeCall<receive_async>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Winsock::<WSASend>g____PInvoke|49_0", nullptr, NativeCall<send_async>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Winsock::<WSAGetOverlappedResult>g____PInvoke|41_0", nullptr,
+                                   NativeCall<overlapped_result>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<CancelIoEx>g____PInvoke|0_0", nullptr, NativeCall<cancel_io>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<CancelIoEx>g____PInvoke|1_0", nullptr, NativeCall<cancel_io>::run);
+#endif
     vm::PInvokes::register_pinvoke("Interop/Winsock::<GetNameInfoW>g____PInvoke|3_0", nullptr, NativeCall<reverse_lookup>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<WSASocketW>g____PInvoke|12_0", nullptr, NativeCall<create_socket>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<closesocket>g____PInvoke|0_0", nullptr, NativeCall<close_socket>::run);

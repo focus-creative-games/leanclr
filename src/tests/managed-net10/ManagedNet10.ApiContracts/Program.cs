@@ -267,6 +267,27 @@ internal static class Program
         return local.Value;
     }
 
+    public static void FullAsyncSocket()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        using var client = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork);
+        client.Connect((System.Net.IPEndPoint)listener.LocalEndpoint);
+        using var peer = listener.AcceptTcpClient();
+        using var input = peer.GetStream();
+        using var output = client.GetStream();
+        byte[] buffer = new byte[1];
+        var read = input.ReadAsync(buffer.AsMemory()).AsTask();
+        Check(!read.IsCompleted, "empty socket read completed before a write");
+        output.WriteAsync(new byte[] { 37 }.AsMemory()).AsTask().GetAwaiter().GetResult();
+        Check(read.Wait(5000) && read.Result == 1 && buffer[0] == 37, "pending socket completion");
+        using var cancel = new CancellationTokenSource();
+        var canceled = input.ReadAsync(buffer.AsMemory(), cancel.Token).AsTask();
+        cancel.Cancel();
+        try { canceled.GetAwaiter().GetResult(); throw new Exception("canceled read succeeded"); }
+        catch (OperationCanceledException) { }
+    }
+
     public static void FullDns()
     {
         var addresses = System.Net.Dns.GetHostAddresses("localhost");

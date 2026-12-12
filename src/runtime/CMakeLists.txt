@@ -151,7 +151,7 @@ if(LEANCLR_EXECUTION_PROFILE STREQUAL "FULL" AND LEANCLR_BCL_ADAPTER STREQUAL "C
 endif()
 if(WIN32 AND LEANCLR_HOST STREQUAL "NATIVE" AND NOT LEANCLR_FORCE_PORTABLE)
     if(LEANCLR_EXECUTION_PROFILE STREQUAL "FULL")
-        target_link_libraries(leanclr PRIVATE ws2_32)
+        target_link_libraries(leanclr PRIVATE ws2_32 ntdll)
     endif()
     target_link_libraries(leanclr PRIVATE bcrypt)
 endif()

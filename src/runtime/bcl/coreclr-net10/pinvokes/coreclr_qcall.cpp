@@ -1,6 +1,7 @@
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "coreclr_qcall.h"
 #include "winsock.h"
+#include "native_call.h"
 #include "globalization.h"
 #include "bcl/coreclr-net10/assembly_load_context.h"
 #include "intrinsics/system_runtime_compilerservices_runtimehelpers.h"
@@ -7393,6 +7394,11 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("MdUtf8String_EqualsCaseInsensitive", nullptr, md_utf8_string_equals_case_insensitive_invoker);
 #if defined(LEANCLR_EXECUTION_FULL)
     register_winsock();
+    vm::PInvokes::register_pinvoke("Interop/Ucrtbase::malloc", nullptr, NativeCall<alloc::GeneralAllocation::malloc>::run);
+    vm::PInvokes::register_pinvoke("Interop/Ucrtbase::free", nullptr, NativeCall<alloc::GeneralAllocation::free>::run);
+    vm::PInvokes::register_pinvoke("Interop/Ucrtbase::realloc", nullptr, NativeCall<alloc::GeneralAllocation::realloc>::run);
+    vm::PInvokes::register_pinvoke("Interop/Ucrtbase::calloc", nullptr, NativeCall<alloc::GeneralAllocation::calloc>::run);
+
     vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptHash", nullptr, bcrypt_hash_invoker);
 #endif
     vm::PInvokes::register_pinvoke("BCrypt::BCryptGenRandom(System.IntPtr,System.Byte*,System.Int32,System.Int32)", nullptr, bcrypt_gen_random_invoker);
