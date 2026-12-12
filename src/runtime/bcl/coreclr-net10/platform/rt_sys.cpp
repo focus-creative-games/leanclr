@@ -321,6 +321,11 @@ int32_t RtSys::set_environment_variable(const Utf16Char* variable_name, const Ut
 #endif
 }
 
+#if defined(LEANCLR_EXECUTION_FULL) && !defined(LEANCLR_PLATFORM_WIN)
+extern "C" int GlobalizationNative_GetDefaultLocaleName(Utf16Char*, int);
+extern "C" int GlobalizationNative_GetLocaleName(const Utf16Char*, Utf16Char*, int);
+#endif
+
 int32_t RtSys::get_locale_info_ex(const Utf16Char* locale_name, uint32_t lc_type, Utf16Char* locale_data, int32_t locale_data_length)
 {
     int32_t dotnet10_override = 0;
@@ -333,6 +338,30 @@ int32_t RtSys::get_locale_info_ex(const Utf16Char* locale_name, uint32_t lc_type
     return static_cast<int32_t>(
         ::GetLocaleInfoEx(reinterpret_cast<LPCWSTR>(locale_name), static_cast<LCTYPE>(lc_type), reinterpret_cast<LPWSTR>(locale_data), locale_data_length));
 #else
+#if defined(LEANCLR_EXECUTION_FULL)
+    // The Windows CoreLib uses this to bootstrap CurrentCulture, even when ICU
+    // implements all subsequent culture-sensitive operations.
+    if ((lc_type & ~0x80000000u) == 0x5c) // LOCALE_SNAME
+    {
+        Utf16Char canonical[85]{};
+        int ok = locale_name ? GlobalizationNative_GetLocaleName(locale_name, canonical, 85) : GlobalizationNative_GetDefaultLocaleName(canonical, 85);
+        if (!ok)
+        {
+            s_last_win32_error = 87;
+            return 0;
+        }
+        int count = utils::StringUtil::get_utf16chars_length(canonical) + 1;
+        if (!locale_data_length)
+            return count;
+        if (!locale_data || locale_data_length < count)
+        {
+            s_last_win32_error = 122;
+            return 0;
+        }
+        std::memcpy(locale_data, canonical, sizeof(Utf16Char) * count);
+        return count;
+    }
+#endif
     (void)locale_name;
     (void)lc_type;
     (void)locale_data;

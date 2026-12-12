@@ -3643,7 +3643,7 @@ RtResultVoid kernel32_get_cp_info_invoker(metadata::RtManagedMethodPointer, cons
 RtResultVoid kernel32_get_locale_info_ex_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                  interp::RtStackObject* ret) noexcept
 {
-#if !LEANCLR_PLATFORM_WIN
+#if !LEANCLR_PLATFORM_WIN && !defined(LEANCLR_EXECUTION_FULL)
     RET_ERR(RtErr::NotSupported);
 #endif
     vm::RtString* locale_name = interp::EvalStackOp::get_param<vm::RtString*>(params, 0);
@@ -3660,7 +3660,7 @@ RtResultVoid kernel32_get_locale_info_ex_invoker(metadata::RtManagedMethodPointe
 RtResultVoid kernel32_get_locale_info_ex_ptr_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                      interp::RtStackObject* ret) noexcept
 {
-#if !LEANCLR_PLATFORM_WIN
+#if !LEANCLR_PLATFORM_WIN && !defined(LEANCLR_EXECUTION_FULL)
     RET_ERR(RtErr::NotSupported);
 #endif
     Utf16Char* locale_name = interp::EvalStackOp::get_param<Utf16Char*>(params, 0);
