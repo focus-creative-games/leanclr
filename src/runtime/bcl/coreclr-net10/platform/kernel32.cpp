@@ -857,6 +857,42 @@ int32_t Kernel32::query_directory(intptr_t file, intptr_t event, intptr_t apc, v
 #endif
 #endif
 
+#if defined(LEANCLR_EXECUTION_FULL)
+uint32_t Kernel32::get_long_path_name(const Utf16Char* path, Utf16Char* buffer, uint32_t capacity)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    return ::GetLongPathNameW(reinterpret_cast<LPCWSTR>(path), reinterpret_cast<LPWSTR>(buffer), capacity);
+#else
+    utils::Utf8StringBuilder name;
+    if (!utf16_path_to_utf8(path, name))
+        return 0;
+    struct stat info;
+    if (::stat(name.get_const_chars(), &info) != 0)
+    {
+        set_last_error_from_errno(errno);
+        return 0;
+    }
+    return copy_utf16_to_kernel32_buffer(path, utils::StringUtil::get_utf16chars_length(path), capacity, buffer);
+#endif
+}
+#ifndef LEANCLR_PLATFORM_WIN
+bool Kernel32::set_thread_error_mode(uint32_t mode, uint32_t& old_mode)
+{
+    // POSIX never opens the Win32 system error dialogs. Preserve the mode
+    // on the calling thread so nested CoreLib suppression scopes restore it.
+    static thread_local uint32_t current = 0;
+    if (mode & ~uint32_t(0x8003))
+    {
+        RtSys::set_last_win32_error(kErrorInvalidParameter);
+        return false;
+    }
+    old_mode = current;
+    current = mode;
+    return true;
+}
+#endif
+#endif
+
 uint64_t Kernel32::get_tick_count64()
 {
 #ifdef LEANCLR_PLATFORM_WIN

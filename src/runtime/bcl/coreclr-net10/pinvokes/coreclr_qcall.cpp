@@ -3232,6 +3232,28 @@ RtResultVoid kernel32_create_file_private_ptr_invoker(metadata::RtManagedMethodP
 }
 
 #if defined(LEANCLR_EXECUTION_FULL)
+RtResultVoid kernel32_long_path_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                        interp::RtStackObject* ret) noexcept
+{
+    using Op = interp::EvalStackOp;
+    Op::set_return(ret, platform::Kernel32::get_long_path_name(Op::get_param<const Utf16Char*>(args, 0), Op::get_param<Utf16Char*>(args, 1),
+                                                               Op::get_param<uint32_t>(args, 2)));
+    RET_VOID_OK();
+}
+
+RtResultVoid kernel32_thread_error_mode_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                                interp::RtStackObject* ret) noexcept
+{
+    using Op = interp::EvalStackOp;
+    uint32_t old = 0;
+    const bool success = platform::Kernel32::set_thread_error_mode(Op::get_param<uint32_t>(args, 0), old);
+    auto* previous = Op::get_param<uint32_t*>(args, 1);
+    if (success && previous)
+        *previous = old;
+    Op::set_return(ret, static_cast<int32_t>(success));
+    RET_VOID_OK();
+}
+
 RtResultVoid ntdll_query_directory_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
                                            interp::RtStackObject* ret) noexcept
 {
@@ -6640,6 +6662,8 @@ void register_coreclr_qcall_pinvokes() noexcept
 #if defined(LEANCLR_EXECUTION_FULL)
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<FlushFileBuffers>g____PInvoke|119_0", nullptr,
                                    kernel32_handle_operation<platform::Kernel32::flush_file_buffers>);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<GetLongPathNameW>g____PInvoke|145_0", nullptr, kernel32_long_path_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<SetThreadErrorMode>g____PInvoke|227_0", nullptr, kernel32_thread_error_mode_invoker);
     vm::PInvokes::register_pinvoke("Interop/NtDll::NtQueryDirectoryFile", nullptr, ntdll_query_directory_invoker);
 #ifdef LEANCLR_PLATFORM_WIN
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<FindClose>g____PInvoke|114_0", nullptr, kernel32_handle_operation<platform::Kernel32::find_close>);

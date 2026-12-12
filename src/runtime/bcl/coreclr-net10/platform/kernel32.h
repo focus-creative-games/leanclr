@@ -27,6 +27,12 @@ class Kernel32
     static bool query_performance_frequency(int64_t* frequency);
     static bool query_performance_counter(int64_t* counter);
 #endif
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
+    static bool set_thread_error_mode(uint32_t mode, uint32_t& old_mode);
+#endif
+#if defined(LEANCLR_EXECUTION_FULL)
+    static uint32_t get_long_path_name(const Utf16Char* path, Utf16Char* buffer, uint32_t capacity);
+#endif
     static uint64_t get_tick_count64();
     static bool get_system_times(int64_t* idle_time, int64_t* kernel_time, int64_t* user_time);
     static intptr_t get_current_thread();
@@ -96,7 +102,6 @@ class Kernel32
                                                 int32_t milliseconds, int32_t alertable);
 #endif
 #if LEANCLR_PLATFORM_WIN
-    static bool set_thread_error_mode(uint32_t mode, uint32_t& old_mode);
 
     /// Wraps FindFirstFileExW. Returns a Win32 HANDLE as intptr_t (INVALID_HANDLE_VALUE on failure).
     static intptr_t find_first_file_ex_private(vm::RtString* lp_file_name, uint32_t f_info_level_id, void* lp_find_file_data, uint32_t f_search_op,
