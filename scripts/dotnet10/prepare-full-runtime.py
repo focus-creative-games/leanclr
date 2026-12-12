@@ -38,6 +38,11 @@ def main():
         platform = Path(matches[0]) / "10.0.8"
     if platform.name != "10.0.8" or not (platform / "libSystem.Security.Cryptography.Native.OpenSsl.so").is_file():
         parser.error("Expected a Linux .NET 10.0.8 runtime including the OpenSSL provider")
+    manifest = json.loads((platform / "Microsoft.NETCore.App.deps.json").read_text(encoding="utf-8-sig"))
+    target = manifest["runtimeTarget"]["name"]
+    rid = target.rsplit("/", 1)[-1]
+    if rid not in ("linux-x64", "linux-arm64") or f"Microsoft.NETCore.App.Runtime.{rid}/10.0.8" not in manifest["targets"][target]:
+        parser.error("Expected the .NET 10.0.8 Linux x64 or ARM64 runtime package")
     output = args.output.resolve()
     if not output.is_relative_to(ROOT / "out") or output == corelib or output == platform.resolve():
         parser.error("Use a distinct output directory below out/")
@@ -51,7 +56,7 @@ def main():
         shutil.copyfile(source, output / base.name)
         if base.name in PLATFORM_ASSEMBLIES:
             hashes[base.name] = digest(source)
-    (output / "provenance.json").write_text(json.dumps(dict(corelib_sha256=CORELIB_SHA, linux_assembly_sha256=hashes), indent=2) + "\n")
+    (output / "provenance.json").write_text(json.dumps(dict(corelib_sha256=CORELIB_SHA, runtime_identifier=rid, linux_assembly_sha256=hashes), indent=2) + "\n")
     print(output)
 
 
