@@ -84,3 +84,7 @@ python scripts/dotnet10/resource-budget.py --runtime "$runtime" --samples 7 `
 `perf-bench.ps1` 每次收集一个托管性能样本。性能表重复执行同一批运行命令，
 采样时跳过构建，按原始数据中的 `shuffle_seed` 和 `affinity_mask` 交替运行。
 资源表取 `resource-budget.py` 的 16,384 句柄档位。
+
+## Full-profile cryptography dependency
+
+Linux builds of the .NET 10 Full profile require the OpenSSL Crypto development package (libssl-dev on Ubuntu). Windows builds use BCrypt.

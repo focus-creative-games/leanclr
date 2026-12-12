@@ -4508,6 +4508,18 @@ RtResultVoid marshal_get_function_pointer_for_delegate_qcall_invoker(metadata::R
     RET_VOID_OK();
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+RtResultVoid bcrypt_hash_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                 interp::RtStackObject* ret) noexcept
+{
+    using Op = interp::EvalStackOp;
+    Op::set_return(ret, platform::Bcrypt::hash(Op::get_param<uintptr_t>(args, 0), Op::get_param<uint8_t*>(args, 1), Op::get_param<int32_t>(args, 2),
+                                               Op::get_param<uint8_t*>(args, 3), Op::get_param<int32_t>(args, 4), Op::get_param<uint8_t*>(args, 5),
+                                               Op::get_param<int32_t>(args, 6)));
+    RET_VOID_OK();
+}
+#endif
+
 RtResultVoid bcrypt_gen_random_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                        interp::RtStackObject* ret) noexcept
 {
@@ -7353,6 +7365,9 @@ void register_coreclr_qcall_pinvokes() noexcept
                                    md_utf8_string_equals_case_insensitive_invoker);
     vm::PInvokes::register_pinvoke("System.MdUtf8String::<EqualsCaseInsensitive>g____PInvoke|0_0", nullptr, md_utf8_string_equals_case_insensitive_invoker);
     vm::PInvokes::register_pinvoke("MdUtf8String_EqualsCaseInsensitive", nullptr, md_utf8_string_equals_case_insensitive_invoker);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptHash", nullptr, bcrypt_hash_invoker);
+#endif
     vm::PInvokes::register_pinvoke("BCrypt::BCryptGenRandom(System.IntPtr,System.Byte*,System.Int32,System.Int32)", nullptr, bcrypt_gen_random_invoker);
     vm::PInvokes::register_pinvoke("BCrypt::BCryptGenRandom", nullptr, bcrypt_gen_random_invoker);
     vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptGenRandom(System.IntPtr,System.Byte*,System.Int32,System.Int32)", nullptr, bcrypt_gen_random_invoker);

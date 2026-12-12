@@ -5,6 +5,11 @@ internal static class Program
     public static void Main()
     {
         string[] args = Environment.GetCommandLineArgs();
+        if (args.Length == 2 && args[1] == nameof(FullHash))
+        {
+            FullHash();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullEntropy))
         {
             FullEntropy();
@@ -311,6 +316,17 @@ internal static class Program
     {
         await Task.Delay(30).ConfigureAwait(false);
         return local.Value;
+    }
+
+    public static void FullHash()
+    {
+        byte[] input = { 97, 98, 99 };
+        byte[] digest = System.Security.Cryptography.SHA256.HashData(input);
+        Check(Convert.ToHexString(digest) == "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD", "SHA-256 abc");
+        byte[] key = new byte[20];
+        Array.Fill(key, (byte)0x0b);
+        byte[] mac = System.Security.Cryptography.HMACSHA256.HashData(key, "Hi There"u8);
+        Check(Convert.ToHexString(mac) == "B0344C61D8DB38535CA8AFCEAF0BF12B881DC200C9833DA726E9376C2E32CFF7", "RFC 4231 HMAC-SHA-256");
     }
 
     public static void FullEntropy()
