@@ -18,6 +18,9 @@ class RtSys
     static void set_last_win32_error(int32_t error);
     static uint32_t get_environment_variable(const Utf16Char* variable_name, Utf16Char* value, uint32_t value_length);
     static int32_t set_environment_variable(const Utf16Char* variable_name, const Utf16Char* value);
+#if defined(LEANCLR_EXECUTION_FULL)
+    static int32_t preferred_ui_languages(uint32_t flags, uint32_t* count, Utf16Char* output, uint32_t* length);
+#endif
     static int32_t get_locale_info_ex(const Utf16Char* locale_name, uint32_t lc_type, Utf16Char* locale_data, int32_t locale_data_length);
     static int32_t lcid_to_locale_name(int32_t locale_id, Utf16Char* locale_name, int32_t locale_name_length, uint32_t flags);
     static int32_t locale_name_to_lcid(const Utf16Char* locale_name, uint32_t flags);

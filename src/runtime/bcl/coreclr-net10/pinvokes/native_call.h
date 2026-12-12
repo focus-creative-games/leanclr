@@ -12,6 +12,8 @@ struct NativeCall;
 template <typename R, typename... A, R (*Native)(A...)>
 struct NativeCall<Native>
 {
+    static_assert(((sizeof(A) <= sizeof(interp::RtStackObject)) && ...), "NativeCall arguments must each fit in a single stack slot");
+
     template <size_t... I>
     static R invoke(const interp::RtStackObject* args, std::index_sequence<I...>)
     {

@@ -1,6 +1,7 @@
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "coreclr_qcall.h"
 #include "winsock.h"
+#include "windows_tls.h"
 #include "native_call.h"
 #include "globalization.h"
 #include "bcl/coreclr-net10/assembly_load_context.h"
@@ -7394,6 +7395,14 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("MdUtf8String_EqualsCaseInsensitive", nullptr, md_utf8_string_equals_case_insensitive_invoker);
 #if defined(LEANCLR_EXECUTION_FULL)
     register_winsock();
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::GetUserPreferredUILanguages", nullptr, NativeCall<platform::RtSys::preferred_ui_languages>::run);
+#ifdef LEANCLR_PLATFORM_WIN
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<GetDynamicTimeZoneInformation>g____PInvoke|257_0", nullptr,
+                                   NativeCall<platform::Kernel32::get_dynamic_time_zone_information>::run);
+#endif
+#ifdef LEANCLR_PLATFORM_WIN
+    register_windows_tls();
+#endif
     vm::PInvokes::register_pinvoke("Interop/Ucrtbase::malloc", nullptr, NativeCall<alloc::GeneralAllocation::malloc>::run);
     vm::PInvokes::register_pinvoke("Interop/Ucrtbase::free", nullptr, NativeCall<alloc::GeneralAllocation::free>::run);
     vm::PInvokes::register_pinvoke("Interop/Ucrtbase::realloc", nullptr, NativeCall<alloc::GeneralAllocation::realloc>::run);

@@ -326,6 +326,48 @@ extern "C" int GlobalizationNative_GetDefaultLocaleName(Utf16Char*, int);
 extern "C" int GlobalizationNative_GetLocaleName(const Utf16Char*, Utf16Char*, int);
 #endif
 
+#if defined(LEANCLR_EXECUTION_FULL)
+int32_t RtSys::preferred_ui_languages(uint32_t flags, uint32_t* count, Utf16Char* output, uint32_t* length)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    ULONG languages = 0, chars = length ? *length : 0;
+    if (!length || !count)
+    {
+        set_last_win32_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    auto ok = ::GetUserPreferredUILanguages(flags, &languages, reinterpret_cast<wchar_t*>(output), &chars);
+    *count = languages;
+    *length = chars;
+    return ok;
+#else
+    if (!length || !count || flags != 8)
+    {
+        set_last_win32_error(87);
+        return 0;
+    }
+    Utf16Char locale[85]{};
+    if (!GlobalizationNative_GetDefaultLocaleName(locale, 85))
+        return 0;
+    auto n = static_cast<unsigned>(utils::StringUtil::get_utf16chars_length(locale));
+    unsigned required = n + 2;
+    auto capacity = *length;
+    *length = required;
+    *count = n ? 1 : 0;
+    if (!output)
+        return 1;
+    if (capacity < required)
+    {
+        set_last_win32_error(122);
+        return 0;
+    }
+    std::memcpy(output, locale, (n + 1) * sizeof(Utf16Char));
+    output[n + 1] = 0;
+    return 1;
+#endif
+}
+#endif
+
 int32_t RtSys::get_locale_info_ex(const Utf16Char* locale_name, uint32_t lc_type, Utf16Char* locale_data, int32_t locale_data_length)
 {
     int32_t dotnet10_override = 0;

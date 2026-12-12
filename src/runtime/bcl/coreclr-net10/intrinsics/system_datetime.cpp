@@ -3,6 +3,11 @@
 
 #include "interp/eval_stack_op.h"
 #include "platform/rt_time.h"
+#if defined(LEANCLR_EXECUTION_FULL) && defined(LEANCLR_PLATFORM_WIN)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <winternl.h>
+#endif
 
 namespace leanclr
 {
@@ -30,7 +35,38 @@ static RtResultVoid utc_now_invoker(metadata::RtManagedMethodPointer methodPtr, 
     RET_VOID_OK();
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+static RtResult<bool> supports_leap_seconds() noexcept
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    static const bool supported = []
+    {
+        struct
+        {
+            BOOLEAN enabled;
+            ULONG flags;
+        } info{};
+        return ::NtQuerySystemInformation(static_cast<SYSTEM_INFORMATION_CLASS>(206), &info, sizeof(info), nullptr) == 0 && info.enabled;
+    }();
+    RET_OK(supported);
+#else
+    RET_OK(false); // POSIX wall-clock timestamps exclude leap seconds.
+#endif
+}
+
+static RtResultVoid leap_seconds_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
+                                         interp::RtStackObject* ret) noexcept
+{
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, supported, supports_leap_seconds());
+    interp::EvalStackOp::set_return(ret, supported);
+    RET_VOID_OK();
+}
+#endif
+
 static vm::IntrinsicEntry s_intrinsic_entries_system_datetime[] = {
+#if defined(LEANCLR_EXECUTION_FULL)
+    {"System.DateTime::get_SystemSupportsLeapSeconds()", (vm::IntrinsicFunction)&supports_leap_seconds, leap_seconds_invoker},
+#endif
     {"System.DateTime::get_UtcNow()", (vm::IntrinsicFunction)&SystemDateTime::utc_now, utc_now_invoker},
 };
 
