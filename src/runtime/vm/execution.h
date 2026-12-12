@@ -18,14 +18,17 @@ class Execution
     uint64_t next = 0;
     uint64_t serving = 0;
     std::atomic<unsigned> waiters{0};
+    unsigned admission_waiters = 0;
 
-    // A loop can only touch the receivers captured before it leaves exclusive
-    // execution. Each native thread owns its claim until it rejoins the VM.
+    // Closed loops capture all receivers at entry. Open graphs lock the current
+    // receiver before accessing its fields and release it before parking.
     struct Claim
     {
         const void* receivers[8];
         size_t count;
         bool writer;
+        bool graph;
+        std::mutex* stripe;
         Claim* next;
     };
 
@@ -36,16 +39,35 @@ class Execution
     bool compatible() const
     {
         for (auto* p = active; p; p = p->next)
-            if (local.writer || p->writer)
-                for (size_t i = 0; i < local.count; ++i)
-                    for (size_t j = 0; j < p->count; ++j)
-                        if (local.receivers[i] && local.receivers[i] == p->receivers[j])
-                            return false;
+        {
+            if (!local.writer && !p->writer)
+                continue;
+            if (local.graph || p->graph)
+            {
+                if (local.graph != p->graph)
+                    return false;
+                continue;
+            }
+            for (size_t i = 0; i < local.count; ++i)
+                for (size_t j = 0; j < p->count; ++j)
+                    if (local.receivers[i] && local.receivers[i] == p->receivers[j])
+                        return false;
+        }
         return true;
+    }
+
+    static void release_stripe()
+    {
+        if (local.stripe)
+        {
+            local.stripe->unlock();
+            local.stripe = nullptr;
+        }
     }
 
     void withdraw()
     {
+        release_stripe();
         auto** link = &active;
         while (*link != &local)
             link = &(*link)->next;
@@ -61,7 +83,9 @@ class Execution
         if (!ready())
         {
             waiters.fetch_add(1, std::memory_order_relaxed);
+            ++admission_waiters;
             changed.wait(guard, ready);
+            --admission_waiters;
             waiters.fetch_sub(1, std::memory_order_relaxed);
         }
     }
@@ -82,13 +106,14 @@ class Execution
     static thread_local bool owned;
     static thread_local bool shared;
 
-    void share(const void* const* receivers, size_t count, bool writer)
+    void share(const void* const* receivers, size_t count, bool writer, bool graph = false)
     {
         assert(owned && count && count <= 8);
         for (size_t i = 0; i < count; ++i)
             local.receivers[i] = receivers[i];
         local.count = count;
         local.writer = writer;
+        local.graph = graph;
         std::unique_lock<std::mutex> guard(mutex);
         owned = false;
         ++serving;
@@ -96,10 +121,36 @@ class Execution
         publish(guard);
     }
 
+    void touch_receiver(const void* receiver)
+    {
+        if (!shared)
+            return;
+        assert(local.graph);
+        static std::mutex stripes[256];
+        auto address = reinterpret_cast<uintptr_t>(receiver);
+        auto* next_stripe = &stripes[((address >> 3) ^ (address >> 12)) & 255];
+        if (local.stripe == next_stripe)
+            return;
+        if (local.stripe)
+            local.stripe->unlock();
+        if (!next_stripe->try_lock())
+        {
+            waiters.fetch_add(1, std::memory_order_relaxed);
+            next_stripe->lock();
+            waiters.fetch_sub(1, std::memory_order_relaxed);
+        }
+        local.stripe = next_stripe;
+    }
+
     void poll_shared()
     {
         assert(shared);
         std::unique_lock<std::mutex> guard(mutex);
+        if (!admission_waiters)
+        {
+            release_stripe();
+            return;
+        }
         withdraw();
         publish(guard);
     }
@@ -145,14 +196,16 @@ class Execution
 extern Execution execution;
 
 // Generated loops install this guard after publishing their stable GC roots.
-class ParallelArrayScope
+class ParallelHeapScope
 {
     const void* const* receivers;
     size_t count;
     bool writer;
+    bool graph;
 
   public:
-    ParallelArrayScope(const void* const* objects, size_t n, bool writes) : receivers(objects), count(n), writer(writes)
+    ParallelHeapScope(const void* const* objects, size_t n, bool writes, bool open_graph = false)
+        : receivers(objects), count(n), writer(writes), graph(open_graph)
     {
     }
 
@@ -161,16 +214,18 @@ class ParallelArrayScope
         if (Execution::shared)
             execution.poll_shared();
         else if (Execution::owned)
-            execution.share(receivers, count, writer);
+            execution.share(receivers, count, writer, graph);
     }
 
-    ~ParallelArrayScope()
+    ~ParallelHeapScope()
     {
         execution.end_shared();
     }
 
-    ParallelArrayScope(const ParallelArrayScope&) = delete;
+    ParallelHeapScope(const ParallelHeapScope&) = delete;
 };
+
+using ParallelArrayScope = ParallelHeapScope;
 
 class ManagedExecutionScope
 {

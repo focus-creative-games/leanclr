@@ -96,6 +96,7 @@ struct RtInterpMethodInfo
 #if defined(LEANCLR_EXECUTION_FULL)
     uint8_t parallel_array_arguments;
     bool parallel_array_writer;
+    bool parallel_heap_graph;
 #endif
     uint32_t code_size;
     const RtInterpResumeEntry* exception_resume_entries;

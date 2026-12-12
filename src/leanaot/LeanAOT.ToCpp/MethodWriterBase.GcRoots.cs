@@ -23,42 +23,65 @@ namespace LeanAOT.ToCpp
             };
         }
 
-        private bool? _parallelArrayWriter;
-        private bool _arrayLoopClassified;
+        private bool? _parallelHeapWriter;
+        private bool _heapLoopClassified;
+        private bool _heapGraph;
 
-        private bool? ParallelArrayWriter
+        private bool? ParallelHeapWriter
         {
             get
             {
-                if (!_arrayLoopClassified)
+                if (!_heapLoopClassified)
                 {
-                    _parallelArrayWriter = ClassifyArrayLoop();
-                    _arrayLoopClassified = true;
+                    _parallelHeapWriter = ClassifyHeapLoop();
+                    _heapLoopClassified = true;
                 }
-                return _parallelArrayWriter;
+                return _parallelHeapWriter;
             }
         }
 
-        private bool? ClassifyArrayLoop()
+        private bool? ClassifyHeapLoop()
         {
             var m = _method.MethodDef;
-            static bool IntArray(TypeSig t) => t is SZArraySig arr && arr.Next.ElementType == ElementType.I4;
-            static bool AllowedType(TypeSig t) => t.ElementType == ElementType.I4 || IntArray(t);
+            static bool Receiver(TypeSig t) => t.ElementType == ElementType.Class ||
+                t is SZArraySig arr && arr.Next.ElementType is ElementType.I4 or ElementType.Class;
+            static bool AllowedType(TypeSig t) => t.ElementType == ElementType.I4 || Receiver(t);
             if (!IsNet10Profile || !m.IsStatic || _method.IsGeneric || _globalConfig.EnableProfileInstrumentation || m.Body.HasExceptionHandlers ||
                 m.ReturnType.ElementType is not (ElementType.I4 or ElementType.Void) || m.Parameters.Count > 8 ||
-                !m.Parameters.Any(p => IntArray(p.Type)) || !m.Parameters.All(p => AllowedType(p.Type)) ||
+                !m.Parameters.Any(p => Receiver(p.Type)) || !m.Parameters.All(p => AllowedType(p.Type)) ||
                 !m.Body.Variables.All(v => AllowedType(v.Type))) return null;
-            bool loop = false, writer = false;
+            if (!m.Body.Instructions.Any(i => i.Operand is Instruction t && t.Offset <= i.Offset)) return null;
+            bool writer = false, graph = false;
             foreach (var inst in m.Body.Instructions)
             {
                 int b = (ushort)inst.OpCode.Value;
-                if (inst.Operand is Instruction target && target.Offset <= inst.Offset) loop = true;
-                if (b == 0x9e) writer = true; // stelem.i4
+                if (b is 0x7b or 0x7d)
+                {
+                    var field = _metadataService.GetFieldDetail((IField)inst.Operand).FieldBase;
+                    if (field.IsStatic || field.DeclaringType.IsValueType) return null;
+                    if (field.FieldType.ElementType != ElementType.I4)
+                    {
+                        if (b == 0x7d || field.FieldType.ElementType is not (ElementType.Class or ElementType.SZArray)) return null;
+                        graph = true;
+                    }
+                    writer |= b == 0x7d;
+                }
+                else if (b == 0x9a) graph = true;
+                else if (b == 0x9e) writer = true; // stelem.i4
                 else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x14 && b <= 0x20) ||
                            b == 0x25 || b == 0x26 || b == 0x2a || (b >= 0x2b && b <= 0x44) || (b >= 0x58 && b <= 0x5a) ||
                            (b >= 0x5f && b <= 0x66) || b == 0x69 || b == 0x8e || b == 0x94 || (b >= 0xfe01 && b <= 0xfe05))) return null;
             }
-            return loop ? writer : null;
+            _heapGraph = graph;
+            return writer;
+        }
+
+        private void TouchHeapReceiver(EvalVariable obj)
+        {
+            if (!ParallelHeapWriter.HasValue || !_heapGraph) return;
+            _bodyWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
+            _bodyWriter.AddLine($"leanclr::vm::execution.touch_receiver((const void*){GetEvalVariableName(obj)});");
+            _bodyWriter.AddLine("#endif");
         }
 
         private void WriteRootSnapshot(Instruction instruction)
@@ -94,7 +117,7 @@ namespace LeanAOT.ToCpp
             _bodyWriter.AddLine($"___aot_roots.assign({{{string.Join(", ", roots.Select(r => $"leanclr::codegen::AotRootRange::from({r.Name})"))}}});");
             if (loop)
             {
-                _bodyWriter.AddLine(ParallelArrayWriter.HasValue ? "___array_scope.poll();" : "leanclr::vm::NativeWaitScope yield;");
+                _bodyWriter.AddLine(ParallelHeapWriter.HasValue ? "___heap_scope.poll();" : "leanclr::vm::NativeWaitScope yield;");
                 _bodyWriter.AddLine("}");
                 _bodyWriter.AddLine("#endif");
             }
@@ -106,11 +129,11 @@ namespace LeanAOT.ToCpp
             {
                 _localsWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
                 WriteRootScope(_rootCapacityExpressions.Union(_loopCapacityExpressions).ToArray());
-                if (_parallelArrayWriter is bool writer)
+                if (_parallelHeapWriter is bool writer)
                 {
-                    var arrays = _parameterVariables.Where(p => p.Type.ElementType == ElementType.SZArray).Select(GetParameterName).ToList();
-                    _localsWriter.AddLine($"const void* ___receivers[] = {{{string.Join(", ", arrays)}}};");
-                    _localsWriter.AddLine($"leanclr::vm::ParallelArrayScope ___array_scope(___receivers, {arrays.Count}, {(writer ? "true" : "false")});");
+                    var receivers = _parameterVariables.Where(p => p.Type.ElementType is ElementType.SZArray or ElementType.Class).Select(GetParameterName).ToList();
+                    _localsWriter.AddLine($"const void* ___receivers[] = {{{string.Join(", ", receivers)}}};");
+                    _localsWriter.AddLine($"leanclr::vm::ParallelHeapScope ___heap_scope(___receivers, {receivers.Count}, {(writer ? "true" : "false")}, {(_heapGraph ? "true" : "false")});");
                 }
                 _localsWriter.AddLine("#else");
             }

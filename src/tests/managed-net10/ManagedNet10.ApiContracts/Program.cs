@@ -15,6 +15,11 @@ internal static class Program
             FullTypeInitialization();
             return;
         }
+        if (args.Length == 2 && args[1] == nameof(FullParallelGraphs))
+        {
+            FullParallelGraphs();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullParallelArrays))
         {
             FullParallelArrays();
@@ -221,6 +226,43 @@ internal static class Program
             Check(first[i] == count / 32 && second[i] == count / 32, "array claim aliasing");
         try { AddArray(first, new int[1], count); throw new Exception("missing array bounds exception"); }
         catch (IndexOutOfRangeException) { }
+    }
+
+    private sealed class Node
+    {
+        public Node? Child;
+        public int Value;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void MarkChildren(Node[] roots, int count, int mark)
+    {
+        for (int i = 0; i < count; ++i)
+            roots[i & 1].Child!.Value = mark;
+    }
+
+    public static void FullParallelGraphs()
+    {
+        var shared = new Node();
+        var left = new Node();
+        var right = new Node();
+        var a = new[] { new Node { Child = left }, new Node { Child = shared } };
+        var b = new[] { new Node { Child = shared }, new Node { Child = right } };
+        int ready = 0;
+        var worker = new Thread(() =>
+        {
+            Volatile.Write(ref ready, 1);
+            MarkChildren(a, 240000, 17);
+        });
+        worker.Start();
+        while (Volatile.Read(ref ready) == 0) Thread.Yield();
+        MarkChildren(b, 240000, 29);
+        GC.Collect();
+        Check(worker.Join(5000), "graph writer completed");
+        Check(left.Value == 17 && right.Value == 29 && (shared.Value == 17 || shared.Value == 29), "aliased graph writes");
+        a[1].Child = null;
+        try { MarkChildren(a, 2, 1); throw new Exception("missing null graph edge exception"); }
+        catch (NullReferenceException) { }
     }
 
     public static void FullMonitor()

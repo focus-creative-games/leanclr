@@ -2029,7 +2029,7 @@ namespace LeanAOT.ToCpp
             bool fullOnly = !_globalConfig.EmitNullChecks && !ExceptionHandoff;
             if (fullOnly)
             {
-                if (!ParallelArrayWriter.HasValue) return;
+                if (!ParallelHeapWriter.HasValue) return;
                 _bodyWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
             }
             _bodyWriter.AddLine($"{VmFunctionNames.GOTO_CHECK_NULL_REFERENCE}({GetEvalVariableName(objVar)}, {CurrentMethodReference}, {GetCurrentIpOffset(inst)});");
@@ -2710,6 +2710,7 @@ namespace LeanAOT.ToCpp
             }
 
             var objVar = Pop();
+            TouchHeapReceiver(objVar);
             var retVar = PushStack(fd.Type);
             string retTypeName = GetTypeName(retVar);
             string exactFieldTypeName = GetExactTypeName(fd.Type);
@@ -2765,6 +2766,7 @@ namespace LeanAOT.ToCpp
 
             var valueVar = Pop();
             var objVar = Pop();
+            TouchHeapReceiver(objVar);
             string valueStr = GetEvalVariableExprWithCast(valueVar, GetExactTypeName(fd.Type));
             if (objVar.type == EvalDataType.I || objVar.type == EvalDataType.Ref)
             {
@@ -2901,7 +2903,7 @@ namespace LeanAOT.ToCpp
             bool fullOnly = !_globalConfig.EnableArrayBoundsCheck && !ExceptionHandoff;
             if (fullOnly)
             {
-                if (!ParallelArrayWriter.HasValue) return;
+                if (!ParallelHeapWriter.HasValue) return;
                 _bodyWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
             }
             string arrVarExpr = GetVariableMayCast(objVar, ConstStrings.ArrayPtrTypeName);
@@ -2986,6 +2988,7 @@ namespace LeanAOT.ToCpp
         {
             var indexVar = Pop();
             var arrayVar = Pop();
+            TouchHeapReceiver(arrayVar);
             var retVar = PushStack(elementType);
             EmitCheckNotNull(inst, arrayVar);
             EmitCheckArrayIndexOutOfRange(inst, arrayVar, indexVar);
@@ -3000,6 +3003,7 @@ namespace LeanAOT.ToCpp
             var valueVar = Pop();
             var indexVar = Pop();
             var arrayVar = Pop();
+            TouchHeapReceiver(arrayVar);
             EmitCheckNotNull(inst, arrayVar);
             EmitCheckArrayIndexOutOfRange(inst, arrayVar, indexVar);
             string elementTypeName = GetExactTypeName(elementType);

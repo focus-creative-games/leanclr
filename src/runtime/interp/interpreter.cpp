@@ -29,7 +29,7 @@ namespace interp
 {
 
 #if defined(LEANCLR_EXECUTION_FULL)
-static void classify_array_loop(RtInterpMethodInfo& info, const metadata::RtMethodInfo* method, const metadata::RtMethodBody& body)
+static void classify_heap_loop(RtInterpMethodInfo& info, const metadata::RtMethodInfo* method, const metadata::RtMethodBody& body)
 {
 #if LEANCLR_PGO_PROFILE
     return;
@@ -45,14 +45,14 @@ static void classify_array_loop(RtInterpMethodInfo& info, const metadata::RtMeth
         auto* t = method->parameters[i];
         if (t->is_by_ref())
             return;
-        if (t->ele_type == E::SZArray && t->data.element_type->ele_type == E::I4)
+        if (t->ele_type == E::Class || (t->ele_type == E::SZArray && (t->data.element_type->ele_type == E::I4 || t->data.element_type->ele_type == E::Class)))
             mask |= static_cast<uint8_t>(1u << i);
         else if (t->ele_type != E::I4)
             return;
     }
     if (!mask)
         return;
-    bool loop = false, writer = false;
+    bool loop = false, writer = false, graph = false;
     auto* end = body.code + body.code_size;
     for (auto* pc = body.code; pc < end;)
     {
@@ -63,6 +63,25 @@ static void classify_array_loop(RtInterpMethodInfo& info, const metadata::RtMeth
         unsigned b = *pc;
         if (b >= 0x2b && b <= 0x44)
             loop |= (pc[size - 1] & 0x80) != 0;
+        else if (b == 0x7b || b == 0x7d) // ldfld, stfld
+        {
+            uint32_t token = uint32_t(pc[1]) | (uint32_t(pc[2]) << 8) | (uint32_t(pc[3]) << 16) | (uint32_t(pc[4]) << 24);
+            auto field = method->parent->image->get_field_by_token(metadata::RtToken::decode(token), {}, nullptr);
+            if (field.is_err() || (field.unwrap()->flags & 0x10) || vm::Class::is_value_type(field.unwrap()->parent))
+                return;
+            auto* t = field.unwrap()->type_sig;
+            if (t->is_by_ref())
+                return;
+            if (t->ele_type != E::I4)
+            {
+                if (b == 0x7d || (t->ele_type != E::Class && t->ele_type != E::SZArray))
+                    return;
+                graph = true;
+            }
+            writer |= b == 0x7d;
+        }
+        else if (b == 0x9a) // ldelem.ref
+            graph = true;
         else if (b == 0x9e) // stelem.i4
             writer = true;
         else if (!(b == 0 || (b >= 2 && b <= 0x0e) || b == 0x11 || b == 0x13 || (b >= 0x14 && b <= 0x20) || b == 0x25 || b == 0x26 || b == 0x2a ||
@@ -74,11 +93,19 @@ static void classify_array_loop(RtInterpMethodInfo& info, const metadata::RtMeth
     {
         info.parallel_array_arguments = mask;
         info.parallel_array_writer = writer;
+        info.parallel_heap_graph = graph;
     }
 }
 
+#define TOUCH_HEAP_RECEIVER(obj)               \
+    do                                         \
+    {                                          \
+        if (imi->parallel_heap_graph)          \
+            vm::execution.touch_receiver(obj); \
+    } while (0)
 #define END_PARALLEL_REGION() vm::execution.end_shared()
 #else
+#define TOUCH_HEAP_RECEIVER(obj) ((void)0)
 #define END_PARALLEL_REGION() ((void)0)
 #endif
 
@@ -109,7 +136,7 @@ static RtResult<const RtInterpMethodInfo*> transform(const metadata::RtMethodInf
     auto result = transformer.build_interp_method_info();
 #if defined(LEANCLR_EXECUTION_FULL)
     if (result.is_ok())
-        classify_array_loop(*const_cast<RtInterpMethodInfo*>(result.unwrap()), method, methodBody);
+        classify_heap_loop(*const_cast<RtInterpMethodInfo*>(result.unwrap()), method, methodBody);
 #endif
     return result;
 }
@@ -523,7 +550,7 @@ static inline int32_t branch_offset(InterpFrame* frame, int32_t offset)
             for (unsigned i = 0; i < 8; ++i)
                 if (info->parallel_array_arguments & (1u << i))
                     receivers[count++] = frame->eval_stack_base[i].cptr;
-            vm::execution.share(receivers, count, info->parallel_array_writer);
+            vm::execution.share(receivers, count, info->parallel_array_writer, info->parallel_heap_graph);
         }
         else
         {

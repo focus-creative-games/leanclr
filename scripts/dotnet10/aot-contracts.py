@@ -67,10 +67,11 @@ def main():
     assert any(item['Reason'] == 'vararg-calling-convention' and 'VarargsTarget' in item['Target'] for item in manifest['method_fallbacks'])
     assert manifest['packed_int32_returns'] == (args.variant == 'optimized')
     if args.execution_profile == 'FULL' and managed_configuration == 'Release':
-        bodies = (path.read_text(encoding='utf-8-sig') for path in generated.glob('ManagedNet10_ApiContracts.method_body_part*.cpp'))
-        if not any(re.search(r'\b\w*Program_AddArray_\w+\([^;{}]*\) noexcept\s*\{(?:(?!^\}).)*ParallelArrayScope', body, re.S | re.M)
-                   for body in bodies):
-            raise RuntimeError('LeanAOT did not emit parallel execution for the managed array kernel')
+        bodies = [path.read_text(encoding='utf-8-sig') for path in generated.glob('ManagedNet10_ApiContracts.method_body_part*.cpp')]
+        for method, marker in [('AddArray', 'ParallelHeapScope'), ('MarkChildren', 'execution.touch_receiver')]:
+            pattern = rf'\b\w*Program_{method}_\w+\([^;{{}}]*\) noexcept\s*\{{(?:(?!^\}}).)*{re.escape(marker)}'
+            if not any(re.search(pattern, body, re.S | re.M) for body in bodies):
+                raise RuntimeError(f'LeanAOT did not emit {marker} for {method}')
     native = output / ('asan' if args.asan else 'native')
     configure = ['cmake', '-S', ROOT / 'src/tests/aot-tester', '-B', native, f'-DCMAKE_BUILD_TYPE={args.configuration}',
                  '-DLEANCLR_BCL_ADAPTER=CORECLR_NET10', f'-DLEANCLR_EXECUTION_PROFILE={args.execution_profile}',
@@ -105,9 +106,9 @@ def main():
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source.read_text(encoding='utf-8-sig'))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
-            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays'))
+            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs'))
         for entry in entries:
-            stats = ['--execution-stats'] if entry == 'FullParallelArrays' else []
+            stats = ['--execution-stats'] if entry in ('FullParallelArrays', 'FullParallelGraphs') else []
             command = [*prefix, runner, *stats, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly]
             checked(command, output / f'{assembly}-{entry}.log', timeout=30)
             if stats and not re.search(r'overlapping_array_claims=[1-9]', (output / f'{assembly}-{entry}.log').read_text()):
