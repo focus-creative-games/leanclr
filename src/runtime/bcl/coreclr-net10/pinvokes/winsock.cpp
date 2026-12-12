@@ -3,6 +3,7 @@
 #include <cstring>
 #include "native_call.h"
 #include "winsock.h"
+#include "vm/calli.h"
 #include "platform/socket_async.h"
 #include "utils/string_builder.h"
 #include <cstdlib>
@@ -18,6 +19,7 @@
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <netdb.h>
 #include <unistd.h>
 #include <cerrno>
@@ -186,6 +188,62 @@ int ioctl_socket(intptr_t fd, int32_t cmd, uint32_t* value)
         return -1;
     }
     return socket_operation([&] { return ::ioctl(fd, request, value); });
+#endif
+}
+
+int set_option(intptr_t fd, int level, int option, const char* value, int size)
+{
+#ifdef LEANCLR_PLATFORM_WIN
+    return ::setsockopt(fd, level, option, value, size);
+#else
+    if (level == 0xffff)
+    {
+        if (option == 0x700b || option == 0x7010)
+        {
+            // POSIX accept/connect establish the socket context in the syscall.
+            sockaddr_storage peer{};
+            socklen_t len = sizeof(peer);
+            return socket_operation([&] { return ::getpeername(fd, reinterpret_cast<sockaddr*>(&peer), &len); });
+        }
+        level = SOL_SOCKET;
+        switch (option)
+        {
+        case 4:
+            option = SO_REUSEADDR;
+            break;
+        case 8:
+            option = SO_KEEPALIVE;
+            break;
+        case 0x20:
+            option = SO_BROADCAST;
+            break;
+        case 0x1001:
+            option = SO_SNDBUF;
+            break;
+        case 0x1002:
+            option = SO_RCVBUF;
+            break;
+        default:
+            platform::RtSys::set_last_win32_error(10042);
+            return -1;
+        }
+    }
+    else if (level == 41 && option == 27)
+    {
+        level = IPPROTO_IPV6;
+        option = IPV6_V6ONLY;
+    }
+    else if (level == 6 && option == 1)
+    {
+        level = IPPROTO_TCP;
+        option = TCP_NODELAY;
+    }
+    else
+    {
+        platform::RtSys::set_last_win32_error(10042);
+        return -1;
+    }
+    return socket_operation([&] { return ::setsockopt(fd, level, option, value, size); });
 #endif
 }
 
@@ -407,6 +465,70 @@ int overlapped_result(intptr_t fd, OVERLAPPED* overlapped, DWORD* bytes, int wai
 }
 #endif
 
+// These are the three unmanaged calli shapes used by the fixed System.Net.Sockets
+// CoreLib companion for AcceptEx, GetAcceptExSockaddrs and ConnectEx.
+constexpr metadata::RtCalliAbiType pointer_shape{15, sizeof(void*), alignof(void*), nullptr, 0};
+constexpr metadata::RtCalliAbiType integer_shape{8, sizeof(int32_t), alignof(int32_t), nullptr, 0};
+constexpr metadata::RtCalliAbiType void_shape{1, 0, 1, nullptr, 0};
+
+template <typename T>
+constexpr const metadata::RtCalliAbiType* socket_shape()
+{
+    static_assert(std::is_same_v<T, void*> || std::is_same_v<T, int> || std::is_void_v<T>);
+    if constexpr (std::is_void_v<T>)
+        return &void_shape;
+    if constexpr (std::is_pointer_v<T>)
+        return &pointer_shape;
+    return &integer_shape;
+}
+
+template <typename R, typename... A>
+struct ExtensionBridge
+{
+    using Fn = R(LEANCLR_PINVOKE_CALL_CDECL*)(A...);
+    static constexpr const metadata::RtCalliAbiType* parameters[] = {socket_shape<A>()...};
+
+    template <size_t... I>
+    static void call(Fn fn, interp::RtStackObject* args, interp::RtStackObject* ret, std::index_sequence<I...>)
+    {
+        if constexpr (std::is_void_v<R>)
+            fn(interp::EvalStackOp::get_param<A>(args, I)...);
+        else
+            interp::EvalStackOp::set_return(ret, fn(interp::EvalStackOp::get_param<A>(args, I)...));
+    }
+
+    static void invoke(void* target, interp::RtStackObject* args, interp::RtStackObject* ret)
+    {
+        call(reinterpret_cast<Fn>(target), args, ret, std::index_sequence_for<A...>{});
+    }
+
+    static constexpr metadata::RtCalliBridge descriptor(const char* name)
+    {
+        return {1, socket_shape<R>(), parameters, sizeof...(A), invoke, name};
+    }
+};
+
+RtResultVoid extension_ioctl(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                             interp::RtStackObject* ret) noexcept
+{
+    using P = void*;
+    static constexpr metadata::RtCalliBridge bridges[] = {ExtensionBridge<int, P, P, P, int, int, int, P, P>::descriptor("AcceptEx"),
+                                                          ExtensionBridge<void, P, int, int, int, P, P, P, P>::descriptor("GetAcceptExSockaddrs"),
+                                                          ExtensionBridge<int, P, P, int, P, int, P, P>::descriptor("ConnectEx")};
+    RET_ERR_ON_FAIL(vm::Calli::register_native_bridges(bridges, 3));
+    using Op = interp::EvalStackOp;
+#ifdef LEANCLR_PLATFORM_WIN
+    int result = ::WSAIoctl(Op::get_param<intptr_t>(args, 0), Op::get_param<uint32_t>(args, 1), Op::get_param<void*>(args, 2), Op::get_param<uint32_t>(args, 3),
+                            Op::get_param<void*>(args, 4), Op::get_param<uint32_t>(args, 5), Op::get_param<DWORD*>(args, 6),
+                            Op::get_param<OVERLAPPED*>(args, 7), Op::get_param<LPWSAOVERLAPPED_COMPLETION_ROUTINE>(args, 8));
+#else
+    int result = -1;
+    platform::RtSys::set_last_win32_error(10045);
+#endif
+    Op::set_return(ret, result);
+    RET_VOID_OK();
+}
+
 int host_name(char* name, int capacity)
 {
     if (!name || capacity <= 0)
@@ -594,6 +716,10 @@ void register_winsock()
     vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<CancelIoEx>g____PInvoke|1_0", nullptr,
                                    NativeCall<platform::socket_async::cancel>::run);
 #endif
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<WSAIoctl>g____PInvoke|42_0", nullptr, extension_ioctl);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<setsockopt>g____PInvoke|20_0", nullptr, NativeCall<set_option>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<setsockopt>g____PInvoke|21_0", nullptr, NativeCall<set_option>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<setsockopt>g____PInvoke|22_0", nullptr, NativeCall<set_option>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<GetNameInfoW>g____PInvoke|3_0", nullptr, NativeCall<reverse_lookup>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<WSASocketW>g____PInvoke|12_0", nullptr, NativeCall<create_socket>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<closesocket>g____PInvoke|0_0", nullptr, NativeCall<close_socket>::run);

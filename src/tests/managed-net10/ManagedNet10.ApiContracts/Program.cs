@@ -267,6 +267,19 @@ internal static class Program
         return local.Value;
     }
 
+    public static void FullAsyncConnect()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var accept = listener.AcceptTcpClientAsync();
+        Check(!accept.IsCompleted, "accept completed without a connection");
+        using var client = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork);
+        client.ConnectAsync((System.Net.IPEndPoint)listener.LocalEndpoint).GetAwaiter().GetResult();
+        using var peer = accept.GetAwaiter().GetResult();
+        client.GetStream().WriteByte(9);
+        Check(peer.GetStream().ReadByte() == 9, "async connect and accept endpoints");
+    }
+
     public static void FullAsyncSocket()
     {
         using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
