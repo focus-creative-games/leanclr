@@ -31,6 +31,29 @@ bool has_state(RtInternalThread* thread, RtThreadState flag)
     return (static_cast<int>(thread->state) & static_cast<int>(flag)) != 0;
 }
 
+template <class Predicate>
+RtResult<bool> wait_interruptibly(int32_t timeout, Predicate ready)
+{
+    auto* current = Thread::get_current_thread();
+    auto native = [&] { return reinterpret_cast<RtInternalThread*>(current->native_thread); };
+    auto interrupted = [&] { return native() && native()->thread_interrupt_requested; };
+    auto complete = [&] { return interrupted() || ready(); };
+    if (auto* thread = native())
+        thread->state = static_cast<RtThreadState>(static_cast<int>(thread->state) | static_cast<int>(RtThreadState::WaitSleepJoin));
+    if (timeout == -1)
+        worker_changed.wait(execution, complete);
+    else
+        worker_changed.wait_for(execution, std::chrono::milliseconds(timeout), complete);
+    if (auto* thread = native())
+        Thread::clear_state(thread, RtThreadState::WaitSleepJoin);
+    if (interrupted())
+    {
+        native()->thread_interrupt_requested = false;
+        return RtErr::ThreadInterrupted;
+    }
+    RET_OK(ready());
+}
+
 void run_worker(void* arg)
 {
     ManagedExecutionScope execution_scope;
@@ -114,10 +137,26 @@ RtResult<bool> join_coreclr_thread(RtInternalThread* internal, int32_t timeout)
     auto stopped = [&] { return has_state(internal, RtThreadState::Stopped); };
     if (timeout == 0)
         RET_OK(stopped());
-    if (timeout > 0)
-        RET_OK(worker_changed.wait_for(execution, std::chrono::milliseconds(timeout), stopped));
-    worker_changed.wait(execution, stopped);
-    RET_OK(true);
+    if (stopped())
+        RET_OK(true);
+    return wait_interruptibly(timeout, stopped);
+}
+
+RtResultVoid sleep_coreclr_thread(int32_t timeout)
+{
+    if (timeout < -1)
+        return RtErr::ArgumentOutOfRange;
+    RET_ERR_ON_FAIL(wait_interruptibly(timeout, [] { return false; }));
+    RET_VOID_OK();
+}
+
+RtResultVoid interrupt_coreclr_thread(RtInternalThread* internal)
+{
+    if (!internal)
+        return RtErr::ArgumentNull;
+    internal->thread_interrupt_requested = true;
+    worker_changed.notify_all();
+    RET_VOID_OK();
 }
 
 bool Thread::drain_workers()

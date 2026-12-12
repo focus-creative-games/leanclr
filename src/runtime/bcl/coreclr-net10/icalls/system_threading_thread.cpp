@@ -1,5 +1,6 @@
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "system_threading_thread.h"
+#include "bcl/coreclr-net10/thread_workers.h"
 
 #include "icall_base.h"
 #include "alloc/general_allocation.h"
@@ -73,8 +74,12 @@ RtResult<bool> SystemThreadingThread::join_internal(vm::RtThread* this_thread, i
 
 RtResultVoid SystemThreadingThread::sleep_internal(int32_t milliseconds) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    return vm::sleep_coreclr_thread(milliseconds);
+#else
     vm::Thread::sleep(milliseconds);
     RET_VOID_OK();
+#endif
 }
 
 RtResult<bool> SystemThreadingThread::yield_internal() noexcept

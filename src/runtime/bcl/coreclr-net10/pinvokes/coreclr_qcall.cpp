@@ -2501,8 +2501,12 @@ RtResultVoid thread_sleep_internal_invoker(metadata::RtManagedMethodPointer, con
                                            interp::RtStackObject*) noexcept
 {
     int32_t milliseconds = interp::EvalStackOp::get_param<int32_t>(params, 0);
+#if defined(LEANCLR_EXECUTION_FULL)
+    return vm::sleep_coreclr_thread(milliseconds);
+#else
     vm::Thread::sleep(milliseconds);
     RET_VOID_OK();
+#endif
 }
 
 RtResultVoid kernel32_sleep_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
@@ -2541,20 +2545,33 @@ RtResultVoid thread_get_current_os_thread_id_invoker(metadata::RtManagedMethodPo
 RtResultVoid thread_interrupt_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                       interp::RtStackObject*) noexcept
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    return vm::interrupt_coreclr_thread(get_coreclr_internal_thread_from_handle(interp::EvalStackOp::get_param<intptr_t>(params, 0)));
+#else
     (void)interp::EvalStackOp::get_param<intptr_t>(params, 0);
     RET_VOID_OK();
+#endif
 }
 
+template <bool NativeHandle = false>
 RtResultVoid thread_join_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                  interp::RtStackObject* ret) noexcept
 {
 #if defined(LEANCLR_EXECUTION_FULL)
-    auto** slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 0);
-    if (!slot || !*slot)
-        return RtErr::ArgumentNull;
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtInternalThread*, internal, get_coreclr_internal_thread(*slot));
+    vm::RtInternalThread* internal;
     RtObjectSlotRootGuard roots;
-    roots.register_slot(slot);
+    if constexpr (NativeHandle)
+    {
+        internal = get_coreclr_internal_thread_from_handle(interp::EvalStackOp::get_param<intptr_t>(params, 0));
+    }
+    else
+    {
+        auto** slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 0);
+        if (!slot || !*slot)
+            return RtErr::ArgumentNull;
+        UNWRAP_OR_RET_ERR_ON_FAIL(internal, get_coreclr_internal_thread(*slot));
+        roots.register_slot(slot);
+    }
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, joined, vm::join_coreclr_thread(internal, interp::EvalStackOp::get_param<int32_t>(params, 1)));
     interp::EvalStackOp::set_return(ret, static_cast<int32_t>(joined));
 #else
@@ -6287,7 +6304,7 @@ void register_coreclr_qcall_pinvokes() noexcept
                                    thread_join_invoker);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::Join", nullptr, thread_join_invoker);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::<Join>g____PInvoke|59_0(System.Threading.ThreadHandle,System.Int32)", nullptr,
-                                   thread_join_invoker);
+                                   thread_join_invoker<true>);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::<Join>g____PInvoke|59_0(System.Runtime.CompilerServices.ObjectHandleOnStack,System.Int32)",
                                    nullptr, thread_join_invoker);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::<Join>g____PInvoke|59_0", nullptr, thread_join_invoker);

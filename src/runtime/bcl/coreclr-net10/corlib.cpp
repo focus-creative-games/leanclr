@@ -87,6 +87,7 @@ RtResultVoid Class::init_corlib_classes(metadata::RtModuleDef* corlib)
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_thread_static, get_class_must_exist(corlib, "System.ThreadStaticAttribute"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_synchronization_lock_exception, get_class_must_exist(corlib, "System.Threading.SynchronizationLockException"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_thread_state_exception, get_class_must_exist(corlib, "System.Threading.ThreadStateException"));
+    UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_thread_interrupted_exception, get_class_must_exist(corlib, "System.Threading.ThreadInterruptedException"));
 #endif
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_entry_point_not_found_exception, get_class_must_exist(corlib, "System.EntryPointNotFoundException"));
     UNWRAP_OR_RET_ERR_ON_FAIL(t.cls_missing_member_exception, get_class_must_exist(corlib, "System.MissingMemberException"));
@@ -202,6 +203,7 @@ RtResultVoid Class::verify_integrity_of_corlib_classes()
     RET_ERR_ON_FAIL(initialize_all(t.cls_invalid_operation_exception));
 #if defined(LEANCLR_EXECUTION_FULL)
     RET_ERR_ON_FAIL(initialize_all(t.cls_thread_state_exception));
+    RET_ERR_ON_FAIL(initialize_all(t.cls_thread_interrupted_exception));
     RET_ERR_ON_FAIL(initialize_all(t.cls_synchronization_lock_exception));
 #endif
     metadata::RtModuleDef* corlib = metadata::RtModuleDef::get_corlib_module();

@@ -61,6 +61,8 @@ static metadata::RtClass* get_exception_klass_of_runtime_error(RtErr err)
 #if defined(LEANCLR_EXECUTION_FULL)
     case RtErr::SynchronizationLock:
         return types.cls_synchronization_lock_exception;
+    case RtErr::ThreadInterrupted:
+        return types.cls_thread_interrupted_exception;
     case RtErr::ThreadState:
         return types.cls_thread_state_exception;
 #endif

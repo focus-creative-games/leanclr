@@ -3,6 +3,14 @@
 #include "vm/execution.h"
 #include <algorithm>
 #include <vector>
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <sched.h>
+#endif
 #endif
 
 #include "vm/rt_managed_types.h"
@@ -170,8 +178,16 @@ void Thread::sleep(int32_t milliseconds)
 
 bool Thread::yield_internal()
 {
-    // No-op for wasm
+#if defined(LEANCLR_EXECUTION_FULL)
+    NativeWaitScope waiting;
+#if defined(_WIN32)
+    return SwitchToThread() != 0;
+#else
+    return sched_yield() == 0;
+#endif
+#else
     return false;
+#endif
 }
 
 void Thread::set_state(RtInternalThread* thread, RtThreadState state)

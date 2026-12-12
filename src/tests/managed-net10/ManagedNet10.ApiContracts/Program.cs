@@ -144,7 +144,34 @@ internal static class Program
 
     public static void FullWorkerLifecycle()
     {
-        int mainId = Thread.CurrentThread.ManagedThreadId;
+        var sleeper = new Thread(() =>
+        {
+            try { Thread.Sleep(Timeout.Infinite); }
+            catch (ThreadInterruptedException) { Thread.Sleep(1); return; }
+            throw new Exception("infinite sleep returned");
+        });
+        sleeper.Start();
+        while ((sleeper.ThreadState & ThreadState.WaitSleepJoin) == 0) Thread.Yield();
+        sleeper.Interrupt();
+        Check(sleeper.Join(5000), "interrupted sleep and subsequent timed sleep");
+
+        var mainThread = Thread.CurrentThread;
+        int interruptions = 0;
+        var joiner = new Thread(() =>
+        {
+            try { mainThread.Join(5000); }
+            catch (ThreadInterruptedException) { ++interruptions; }
+            Thread.CurrentThread.Interrupt();
+            try { Thread.Sleep(0); }
+            catch (ThreadInterruptedException) { ++interruptions; }
+            Thread.Sleep(0);
+        });
+        joiner.Start();
+        while ((joiner.ThreadState & ThreadState.WaitSleepJoin) == 0) Thread.Yield();
+        joiner.Interrupt();
+        Check(joiner.Join(5000) && interruptions == 2, "interrupt join and consume pending interrupt once");
+
+        int mainId = mainThread.ManagedThreadId;
         int workerId = 0, ready = 0, release = 0, workerResult = 0;
         WorkerSlot<int>.Value = 17;
         var slot = typeof(WorkerSlot<int>).GetField("Value")!;
