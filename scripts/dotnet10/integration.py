@@ -88,6 +88,9 @@ def main():
             results.append(dict(assembly=assembly, entry=entry, passed=True))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             version = ['--fx-version', args.reference_version] if args.reference_version else []
+            run([sys.executable, ROOT / 'scripts/dotnet10/resource-trend.py', '--output', output / 'resource-trend.json',
+                 '--', runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::MeasureResourceTrend',
+                 assembly], 'resource-trend', 120)
             for entry in full_entries:
                 run(['dotnet', *version, directory / (assembly + '.dll'), entry], 'stock-runtime-' + entry, 30)
         if assembly == 'ManagedNet10.GcContracts':

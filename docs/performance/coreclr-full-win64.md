@@ -40,3 +40,7 @@ The worker test at db5196a7 partitions 12,800,000 array updates equally across i
 Medians cover seven independently launched processes in shuffled order on Windows x64. The F0 interpreter was rebuilt from 06dde129 and ran the same managed DLL. F0 only supports serial execution. All Full 2- and 4-worker samples recorded overlapping execution claims. AOT with two workers took 5.44–12.10 ms and its median was slower than the single-worker median. Four-worker AOT times ranged from 2.98 to 11.83 ms. These ranges matter when interpreting scaling for this short workload.
 
 [Worker samples](data/coreclr-full-workers-win64.json) · [Reproduction script](../../scripts/dotnet10/worker-scaling.py)
+
+### Short process resource trend
+
+After three warm-up rounds, nine rounds of TCP, UDP, thread pool work and forced collection used 7 threads and 99 handles throughout. Managed heap after collection rose from 67,992 to 69,104 bytes and RSS from 52,162,560 to 54,562,816 bytes. This short run cannot establish long-term memory stability. [Raw samples](data/coreclr-full-trend-win64.json).

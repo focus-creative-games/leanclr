@@ -199,6 +199,30 @@ internal static class Program
         return sum;
     }
 
+    public static void MeasureResourceTrend()
+    {
+        string directory = Environment.GetEnvironmentVariable("LEANCLR_TREND_DIR")!;
+        for (int round = 0; round < 12; ++round)
+        {
+            FullLoopback();
+            FullDatagrams();
+            FullPoolDispatch();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            long bytes = GC.GetTotalMemory(true);
+            string marker = Path.Combine(directory, "round-" + round);
+            File.WriteAllText(marker + ".tmp", bytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            File.Move(marker + ".tmp", marker);
+            string ack = Path.Combine(directory, "ack-" + round);
+            var timeout = System.Diagnostics.Stopwatch.StartNew();
+            while (!File.Exists(ack))
+            {
+                if (timeout.ElapsedMilliseconds > 15000) throw new TimeoutException("resource sampler acknowledgement");
+                Thread.Sleep(5);
+            }
+        }
+    }
+
     public static void MeasureWorkers()
     {
         int workers = int.Parse(Environment.GetEnvironmentVariable("LEANCLR_BENCH_WORKERS")!);

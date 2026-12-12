@@ -1,0 +1,115 @@
+{
+  "warmup_rounds": 3,
+  "samples": [
+    {
+      "round": 0,
+      "heap_bytes": 66136,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 51322880
+    },
+    {
+      "round": 1,
+      "heap_bytes": 67816,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 51597312
+    },
+    {
+      "round": 2,
+      "heap_bytes": 67904,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 51884032
+    },
+    {
+      "round": 3,
+      "heap_bytes": 67992,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 52162560
+    },
+    {
+      "round": 4,
+      "heap_bytes": 68472,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 52576256
+    },
+    {
+      "round": 5,
+      "heap_bytes": 68560,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 52842496
+    },
+    {
+      "round": 6,
+      "heap_bytes": 68648,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 53121024
+    },
+    {
+      "round": 7,
+      "heap_bytes": 68736,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 53387264
+    },
+    {
+      "round": 8,
+      "heap_bytes": 68824,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 53678080
+    },
+    {
+      "round": 9,
+      "heap_bytes": 68912,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 54001664
+    },
+    {
+      "round": 10,
+      "heap_bytes": 69000,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 54280192
+    },
+    {
+      "round": 11,
+      "heap_bytes": 69104,
+      "threads": 7,
+      "handles": 99,
+      "rss_bytes": 54562816
+    }
+  ],
+  "summary": {
+    "threads": {
+      "first": 7,
+      "last": 7,
+      "maximum": 7,
+      "minimum": 7
+    },
+    "handles": {
+      "first": 99,
+      "last": 99,
+      "maximum": 99,
+      "minimum": 99
+    },
+    "heap_bytes": {
+      "first": 67992,
+      "last": 69104,
+      "maximum": 69104,
+      "minimum": 67992
+    },
+    "rss_bytes": {
+      "first": 52162560,
+      "last": 54562816,
+      "maximum": 54562816,
+      "minimum": 52162560
+    }
+  }
+}
