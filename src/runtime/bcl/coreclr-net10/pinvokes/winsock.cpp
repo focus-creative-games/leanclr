@@ -190,14 +190,12 @@ int shutdown_socket(intptr_t fd, int how)
     return socket_operation([&] { return ::shutdown(fd, how); });
 }
 
-template <bool Connect>
-int address_operation(intptr_t fd, const uint8_t* address, int length)
+bool decode_address(const uint8_t* address, int length, sockaddr_storage& storage)
 {
-    sockaddr_storage storage{};
     if (!address || length < 2 || static_cast<size_t>(length) > sizeof(storage))
     {
         platform::RtSys::set_last_win32_error(10014);
-        return -1;
+        return false;
     }
     std::memcpy(&storage, address, length);
 #ifndef LEANCLR_PLATFORM_WIN
@@ -206,9 +204,18 @@ int address_operation(intptr_t fd, const uint8_t* address, int length)
     else if (storage.ss_family != 2)
     {
         platform::RtSys::set_last_win32_error(10047);
-        return -1;
+        return false;
     }
 #endif
+    return true;
+}
+
+template <bool Connect>
+int address_operation(intptr_t fd, const uint8_t* address, int length)
+{
+    sockaddr_storage storage{};
+    if (!decode_address(address, length, storage))
+        return -1;
     auto* addr = reinterpret_cast<sockaddr*>(&storage);
     return socket_operation([&] { return Connect ? ::connect(fd, addr, length) : ::bind(fd, addr, length); });
 }
@@ -221,6 +228,22 @@ int connect_socket(intptr_t fd, const uint8_t* address, int size, intptr_t input
         return -1;
     }
     return address_operation<true>(fd, address, size);
+}
+
+bool encode_address(sockaddr_storage& storage, int size, uint8_t* address, int* length)
+{
+    if (size > *length)
+    {
+        platform::RtSys::set_last_win32_error(10014);
+        return false;
+    }
+#ifndef LEANCLR_PLATFORM_WIN
+    if (storage.ss_family == AF_INET6)
+        storage.ss_family = 23;
+#endif
+    std::memcpy(address, &storage, size);
+    *length = size;
+    return true;
 }
 
 template <int Kind>
@@ -253,21 +276,14 @@ intptr_t name_operation(intptr_t fd, uint8_t* address, int* length)
                 return ::getsockname(fd, addr, &size);
             return ::getpeername(fd, addr, &size);
         });
-    if (result != -1)
+    if (result != -1 && !encode_address(storage, size, address, length))
     {
-        if (size > static_cast<unsigned>(*length))
+        if constexpr (Kind == 0)
         {
-            if constexpr (Kind == 0)
-                close_socket(result);
+            close_socket(result);
             platform::RtSys::set_last_win32_error(10014);
-            return -1;
         }
-#ifndef LEANCLR_PLATFORM_WIN
-        if (storage.ss_family == AF_INET6)
-            storage.ss_family = 23;
-#endif
-        std::memcpy(address, &storage, size);
-        *length = static_cast<int>(size);
+        return -1;
     }
     return result;
 }
@@ -304,10 +320,58 @@ int transfer(intptr_t fd, char* data, int length, int flags)
         }));
 }
 
+int send_to(intptr_t fd, const char* data, int length, int flags, const uint8_t* address, int address_length)
+{
+    sockaddr_storage storage{};
+    if (length < 0 || (flags & ~7))
+    {
+        platform::RtSys::set_last_win32_error(10022);
+        return -1;
+    }
+    if (!decode_address(address, address_length, storage))
+        return -1;
+#ifndef LEANCLR_PLATFORM_WIN
+    flags |= MSG_NOSIGNAL;
+#endif
+    return static_cast<int>(socket_operation([&] { return ::sendto(fd, data, length, flags, reinterpret_cast<sockaddr*>(&storage), address_length); }));
+}
+
+int receive_from(intptr_t fd, char* data, int length, int flags, uint8_t* address, int* address_length)
+{
+    if (length < 0 || (flags & ~7))
+    {
+        platform::RtSys::set_last_win32_error(10022);
+        return -1;
+    }
+    if (!address || !address_length || *address_length < 2)
+    {
+        platform::RtSys::set_last_win32_error(10014);
+        return -1;
+    }
+    sockaddr_storage storage{};
+#ifdef LEANCLR_PLATFORM_WIN
+    int size = sizeof(storage);
+#else
+    socklen_t size = sizeof(storage);
+    flags |= MSG_TRUNC;
+#endif
+    auto count = socket_operation([&] { return ::recvfrom(fd, data, length, flags, reinterpret_cast<sockaddr*>(&storage), &size); });
+    if (count < 0 || !encode_address(storage, size, address, address_length))
+        return -1;
+    if (count > length)
+    {
+        platform::RtSys::set_last_win32_error(10040);
+        return -1;
+    }
+    return static_cast<int>(count);
+}
+
 } // namespace
 
 void register_winsock()
 {
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<sendto>g____PInvoke|18_0", nullptr, NativeCall<send_to>::run);
+    vm::PInvokes::register_pinvoke("Interop/Winsock::<recvfrom>g____PInvoke|14_0", nullptr, NativeCall<receive_from>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<ioctlsocket>g____PInvoke|10_0", nullptr, NativeCall<ioctl_socket>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<ioctlsocket>g____PInvoke|11_0", nullptr, NativeCall<ioctl_socket>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<closesocket>g____PInvoke|3_0", nullptr, NativeCall<close_socket>::run);

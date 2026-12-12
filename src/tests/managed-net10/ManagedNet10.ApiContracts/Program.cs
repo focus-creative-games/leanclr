@@ -5,6 +5,11 @@ internal static class Program
     public static void Main()
     {
         string[] args = Environment.GetCommandLineArgs();
+        if (args.Length == 2 && args[1] == nameof(FullDatagrams))
+        {
+            FullDatagrams();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullCulture))
         {
             FullCulture();
@@ -326,6 +331,20 @@ internal static class Program
     {
         await Task.Delay(30).ConfigureAwait(false);
         return local.Value;
+    }
+
+    public static void FullDatagrams()
+    {
+        using var receiver = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        using var sender = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        var endpoint = (System.Net.IPEndPoint)receiver.Client.LocalEndPoint!;
+        byte[] bytes = { 97, 0, 255 };
+        Check(sender.Send(bytes, bytes.Length, endpoint) == bytes.Length, "UDP send");
+        System.Net.IPEndPoint? source = null;
+        byte[] reply = receiver.Receive(ref source);
+        Check(reply.AsSpan().SequenceEqual(bytes) && source!.Equals(sender.Client.LocalEndPoint), "UDP payload and source endpoint");
+        Check(sender.Send(Array.Empty<byte>(), 0, endpoint) == 0, "empty UDP send");
+        Check(receiver.Receive(ref source).Length == 0, "empty UDP receive");
     }
 
     public static void FullCulture()
