@@ -95,3 +95,16 @@ Linux Full uses the .NET 10.0.8 native globalization library and system ICU for 
 Linux Full uses the 10.0.8 Linux builds of `System.Net.Security.dll` and `System.Security.Cryptography.dll` with the pinned CoreLib. Run `python scripts/dotnet10/prepare-full-runtime.py --corelib-dir <verified-win-x64-runtime>` to assemble the directory for both LeanAOT and the runtime loader. For cross-builds, pass the target runtime directory with `--platform-dir`. The build resolves `libSystem.Security.Cryptography.Native.OpenSsl.so` alongside `libSystem.Globalization.Native.so`. Deploy both shims and matching system OpenSSL libraries.
 
 The Linux adapter negotiates fresh TLS sessions. Managed TLS session-cache callbacks require a reverse-call bridge, so cross-connection session resumption is disabled. HTTP connection reuse remains available. Linux local time uses the host's current-year offset and transition rules. Windows registry time-zone history is outside this adapter's coverage.
+
+## Full 原生平台能力与边界
+
+| 能力 | Windows x64 | Linux x64 / ARM64 | 测试入口 |
+| --- | --- | --- | --- |
+| 托管线程、等待与异步 | 原生线程、等待与完成端口 | 原生线程、等待与完成队列 | WorkerLifecycle、Monitor、WaitHandles、PoolDispatch、RegisteredWait、Timers、BackgroundShutdown |
+| 共享堆与 GC | 解释器、LeanAOT，全量与增量收集 | 同一执行和 GC 协议 | ParallelArrays、ParallelGraphs、GcContracts 和原生 GC 契约 |
+| 文件与本地时间 | Win32 文件与时区接口 | POSIX 文件接口，按主机当前年份转换时区和夏令时 | FileRoundTrip；Linux 逐月对照四个时区 |
+| DNS、TCP、UDP、异步 Socket | Winsock 与完成端口 | POSIX Socket 与事件循环 | Dns、Loopback、Datagrams、AsyncConnect、AsyncSocket |
+| HTTP/1.1 与 HTTPS 客户端 | SocketsHttpHandler、SChannel、系统证书库 | SocketsHttpHandler、OpenSSL、Linux 证书库 | Http、Tls；独立 CA、主机名、信任链、取消、超时和连接释放 |
+| 密码学与区域设置 | BCrypt、Windows 区域设置 | .NET OpenSSL 与 globalization 原生库、ICU | Hash、Entropy、Culture |
+
+Full 首版的目标平台为表中的三个原生目标。Wasm 运行单线程 Minimal 回归。HTTP/2、HTTP/3、TLS 服务端和客户端证书认证均在上述契约的覆盖范围之外。Linux TLS 当前采用完整握手，跨连接的会话恢复仍有差异。Linux 时间契约覆盖当前年份，未覆盖历史时区规则。各平台的实测结果以对应提交的 CI 为准。[Full 工作流](../.github/workflows/coreclr-full-f0.yml) · [性能数据](performance/coreclr-full-win64.md)
