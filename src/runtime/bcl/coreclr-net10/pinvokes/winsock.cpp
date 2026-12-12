@@ -3,6 +3,7 @@
 #include <cstring>
 #include "native_call.h"
 #include "winsock.h"
+#include "platform/socket_async.h"
 #include "utils/string_builder.h"
 #include <cstdlib>
 #include "vm/execution.h"
@@ -159,6 +160,9 @@ int close_socket(intptr_t fd)
 #ifdef LEANCLR_PLATFORM_WIN
     return socket_operation([&] { return ::closesocket(fd); });
 #else
+#if defined(__linux__)
+    platform::socket_async::closing(static_cast<int>(fd));
+#endif
     return socket_operation([&] { return ::close(fd); });
 #endif
 }
@@ -577,6 +581,18 @@ void register_winsock()
                                    NativeCall<overlapped_result>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<CancelIoEx>g____PInvoke|0_0", nullptr, NativeCall<cancel_io>::run);
     vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<CancelIoEx>g____PInvoke|1_0", nullptr, NativeCall<cancel_io>::run);
+#elif defined(__linux__)
+    vm::PInvokes::register_pinvoke("Interop/NtDll::RtlNtStatusToDosError", nullptr, NativeCall<platform::socket_async::dos_error>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<SetFileCompletionNotificationModes>g____PInvoke|3_0", nullptr,
+                                   NativeCall<platform::socket_async::modes>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Winsock::<WSARecv>g____PInvoke|44_0", nullptr, NativeCall<platform::socket_async::read>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Winsock::<WSASend>g____PInvoke|49_0", nullptr, NativeCall<platform::socket_async::write>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Winsock::<WSAGetOverlappedResult>g____PInvoke|41_0", nullptr,
+                                   NativeCall<platform::socket_async::result>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<CancelIoEx>g____PInvoke|0_0", nullptr,
+                                   NativeCall<platform::socket_async::cancel>::run);
+    vm::PInvokes::register_pinvoke("[System.Net.Sockets]Interop/Kernel32::<CancelIoEx>g____PInvoke|1_0", nullptr,
+                                   NativeCall<platform::socket_async::cancel>::run);
 #endif
     vm::PInvokes::register_pinvoke("Interop/Winsock::<GetNameInfoW>g____PInvoke|3_0", nullptr, NativeCall<reverse_lookup>::run);
     vm::PInvokes::register_pinvoke("Interop/Winsock::<WSASocketW>g____PInvoke|12_0", nullptr, NativeCall<create_socket>::run);

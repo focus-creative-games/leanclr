@@ -1,6 +1,7 @@
 #include "build_config.h"
 #if defined(LEANCLR_EXECUTION_FULL) && !defined(LEANCLR_PLATFORM_WIN)
 #include "completion_port.h"
+#include "socket_async.h"
 #include "kernel32.h"
 #include "platform/rt_sys.h"
 #include "vm/execution.h"
@@ -91,8 +92,22 @@ int receive(intptr_t id, void* entries, int capacity, int timeout)
 }
 } // namespace
 
-intptr_t Kernel32::create_io_completion_port(intptr_t file, intptr_t existing, uintptr_t, int32_t)
+intptr_t Kernel32::create_io_completion_port(intptr_t file, intptr_t existing, uintptr_t key, int32_t)
 {
+#if defined(__linux__)
+    if (file != -1 && existing)
+    {
+        {
+            std::lock_guard<std::mutex> lock(port_mutex);
+            if (ports.find(existing) == ports.end())
+            {
+                fail(6);
+                return 0;
+            }
+        }
+        return socket_async::bind(static_cast<int>(file), existing, key) ? existing : 0;
+    }
+#endif
     if (file != -1 || existing)
     {
         fail(50); // File-backed asynchronous I/O requires a native I/O provider.
@@ -152,6 +167,9 @@ bool close(intptr_t id)
 
 void wake_stopping_workers()
 {
+#if defined(__linux__)
+    socket_async::shutdown();
+#endif
     std::lock_guard<std::mutex> lock(port_mutex);
     for (const auto& item : ports)
         item.second->ready.notify_all();
