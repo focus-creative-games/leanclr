@@ -346,6 +346,12 @@ internal static class Program
         };
         policy.CustomTrustStore.Add(root);
         handler.SslOptions.CertificateChainPolicy = policy;
+        var trustedErrors = System.Net.Security.SslPolicyErrors.None;
+        handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, errors) =>
+        {
+            trustedErrors = errors;
+            return errors == System.Net.Security.SslPolicyErrors.None;
+        };
         using var trusted = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
         Check(trusted.GetStringAsync(valid).GetAwaiter().GetResult() == "ok", "private CA handshake");
 
@@ -355,9 +361,17 @@ internal static class Program
             catch (System.Net.Http.HttpRequestException ex) when (ex.HttpRequestError == System.Net.Http.HttpRequestError.SecureConnectionError) { }
         }
         Rejected(trusted, wrong);
-        using var untrusted = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(3) })
-            { Timeout = TimeSpan.FromSeconds(5) };
+        Check(trustedErrors == System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch, "wrong-host certificate reason");
+        using var defaultHandler = new System.Net.Http.SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(3) };
+        var defaultErrors = System.Net.Security.SslPolicyErrors.None;
+        defaultHandler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, errors) =>
+        {
+            defaultErrors = errors;
+            return errors == System.Net.Security.SslPolicyErrors.None;
+        };
+        using var untrusted = new System.Net.Http.HttpClient(defaultHandler) { Timeout = TimeSpan.FromSeconds(5) };
         Rejected(untrusted, valid);
+        Check(defaultErrors == System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors, "untrusted issuer reason");
 
         string markers = Fixture("MARKERS");
         void Marker(string name)
