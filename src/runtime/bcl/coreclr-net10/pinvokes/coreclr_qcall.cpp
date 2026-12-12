@@ -2707,15 +2707,9 @@ static void LEANCLR_PINVOKE_CALL_WINAPI kernel32_set_last_error_native(uint32_t 
 RtResultVoid kernel32_query_performance_frequency_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                           interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
-    int64_t* frequency = interp::EvalStackOp::get_param<int64_t*>(params, 0);
-#if LEANCLR_PLATFORM_WIN
-    int32_t result = platform::Kernel32::query_performance_frequency(frequency) ? 1 : 0;
-#else
-    (void)frequency;
-    int32_t result = 0;
-#endif
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
+    auto* output = interp::EvalStackOp::get_param<int64_t*>(params, 0);
+    int32_t result = platform::Kernel32::query_performance_frequency(output) ? 1 : 0;
     interp::EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
 
@@ -2724,18 +2718,22 @@ RtResultVoid kernel32_query_performance_frequency_invoker(metadata::RtManagedMet
 #endif
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+RtResultVoid kernel32_query_unbiased_interrupt_time_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*,
+                                                            const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
+{
+    auto* ticks = interp::EvalStackOp::get_param<uint64_t*>(params, 0);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(platform::Kernel32::query_unbiased_interrupt_time(ticks)));
+    RET_VOID_OK();
+}
+#endif
+
 RtResultVoid kernel32_query_performance_counter_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                         interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
-    int64_t* counter = interp::EvalStackOp::get_param<int64_t*>(params, 0);
-#if LEANCLR_PLATFORM_WIN
-    int32_t result = platform::Kernel32::query_performance_counter(counter) ? 1 : 0;
-#else
-    (void)counter;
-    int32_t result = 0;
-#endif
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
+    auto* output = interp::EvalStackOp::get_param<int64_t*>(params, 0);
+    int32_t result = platform::Kernel32::query_performance_counter(output) ? 1 : 0;
     interp::EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
 
@@ -6383,6 +6381,9 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("Kernel32::QueryPerformanceFrequency", nullptr, kernel32_query_performance_frequency_invoker);
     vm::PInvokes::register_pinvoke(".Kernel32::QueryPerformanceFrequency(System.Int64*)", nullptr, kernel32_query_performance_frequency_invoker);
     vm::PInvokes::register_pinvoke(".Kernel32::QueryPerformanceFrequency", nullptr, kernel32_query_performance_frequency_invoker);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::<QueryUnbiasedInterruptTime>g____PInvoke|197_0", nullptr, kernel32_query_unbiased_interrupt_time_invoker);
+#endif
     vm::PInvokes::register_pinvoke("Interop/Kernel32::QueryPerformanceCounter(System.Int64*)", nullptr, kernel32_query_performance_counter_invoker);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::QueryPerformanceCounter", nullptr, kernel32_query_performance_counter_invoker);
     vm::PInvokes::register_pinvoke("Kernel32::QueryPerformanceCounter(System.Int64*)", nullptr, kernel32_query_performance_counter_invoker);

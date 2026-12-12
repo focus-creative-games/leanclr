@@ -13,6 +13,13 @@ class Kernel32
     /// Wraps GetConsoleCP / GetConsoleOutputCP.
     static int32_t get_console_cp();
     static int32_t get_console_output_cp();
+#if defined(LEANCLR_EXECUTION_FULL)
+    static bool query_unbiased_interrupt_time(uint64_t* ticks);
+#endif
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
+    static bool query_performance_frequency(int64_t* frequency);
+    static bool query_performance_counter(int64_t* counter);
+#endif
     static uint64_t get_tick_count64();
     static bool get_system_times(int64_t* idle_time, int64_t* kernel_time, int64_t* user_time);
     static intptr_t get_current_thread();
@@ -86,8 +93,6 @@ class Kernel32
     static intptr_t load_library_ex(const Utf16Char* lib_filename, intptr_t reserved, int32_t flags);
     static intptr_t get_proc_address(intptr_t h_module, const char* proc_name);
 
-    static bool query_performance_frequency(int64_t* frequency);
-    static bool query_performance_counter(int64_t* counter);
     static void initialize_critical_section(void* critical_section);
     static void delete_critical_section(void* critical_section);
     static void enter_critical_section(void* critical_section);

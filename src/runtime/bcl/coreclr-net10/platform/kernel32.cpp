@@ -585,6 +585,41 @@ int32_t Kernel32::get_console_output_cp()
 #endif
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
+bool Kernel32::query_unbiased_interrupt_time(uint64_t* ticks)
+{
+    if (!ticks)
+        return false;
+#ifdef LEANCLR_PLATFORM_WIN
+    return ::QueryUnbiasedInterruptTime(ticks) != 0;
+#else
+    timespec now{};
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+        return false;
+    *ticks = static_cast<uint64_t>(now.tv_sec) * 10000000 + now.tv_nsec / 100;
+    return true;
+#endif
+}
+#endif
+
+#if defined(LEANCLR_EXECUTION_FULL) && !defined(LEANCLR_PLATFORM_WIN)
+bool Kernel32::query_performance_frequency(int64_t* frequency)
+{
+    if (!frequency)
+        return false;
+    *frequency = 1000000000;
+    return true;
+}
+
+bool Kernel32::query_performance_counter(int64_t* counter)
+{
+    if (!counter)
+        return false;
+    *counter = os::Time::get_current_time_nanos();
+    return true;
+}
+#endif
+
 uint64_t Kernel32::get_tick_count64()
 {
 #ifdef LEANCLR_PLATFORM_WIN

@@ -4,6 +4,10 @@
 #include "core/rt_err.h"
 #include "interp/eval_stack_op.h"
 #include "vm/object.h"
+#include <atomic>
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
 
 namespace leanclr
 {
@@ -41,63 +45,39 @@ static RtResultVoid exchange_object_invoker(RtManagedMethodPointer _method_point
     RET_VOID_OK();
 }
 
-// ============================================
-// Exchange Generic Implementation
-// ============================================
-
-RtResult<void*> SystemThreadingInterlocked::exchange(void** location, void* value) noexcept
+// The byte and ushort overloads in CoreLib call themselves and require runtime intrinsics.
+template <class T, bool Compare>
+static RtResultVoid exchange_narrow(RtManagedMethodPointer, const RtMethodInfo*, const RtStackObject* params, RtStackObject* ret) noexcept
 {
-    if (location == nullptr)
-    {
+    T* location = EvalStackOp::get_param<T*>(params, 0);
+    if (!location)
         RET_ERR(RtErr::NullReference);
-    }
-
-    void* old = *location;
-    *location = value;
-    RET_OK(old);
-}
-
-/// @intrinsic: System.Threading.Interlocked::Exchange<>
-static RtResultVoid exchange_invoker(RtManagedMethodPointer _method_pointer, const RtMethodInfo* _method, const RtStackObject* params,
-                                     RtStackObject* ret) noexcept
-{
-    void** location = EvalStackOp::get_param<void**>(params, 0);
-    void* value = EvalStackOp::get_param<void*>(params, 1);
-
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(void*, old, SystemThreadingInterlocked::exchange(location, value));
-    EvalStackOp::set_return(ret, old);
-    RET_VOID_OK();
-}
-
-// ============================================
-// CompareExchange Implementation
-// ============================================
-
-RtResult<void*> SystemThreadingInterlocked::compare_exchange(void** location, void* value, void* comparand) noexcept
-{
-    if (location == nullptr)
+    T value = EvalStackOp::get_param<T>(params, 1);
+    T old;
+    if constexpr (Compare)
     {
-        RET_ERR(RtErr::NullReference);
+        old = EvalStackOp::get_param<T>(params, 2);
+#ifdef _MSC_VER
+        if constexpr (sizeof(T) == 1)
+            old = _InterlockedCompareExchange8(reinterpret_cast<volatile char*>(location), value, old);
+        else
+            old = _InterlockedCompareExchange16(reinterpret_cast<volatile short*>(location), value, old);
+#else
+        __atomic_compare_exchange_n(location, &old, value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+#endif
     }
-
-    void* old = *location;
-    if (old == comparand)
+    else
     {
-        *location = value;
+#ifdef _MSC_VER
+        if constexpr (sizeof(T) == 1)
+            old = _InterlockedExchange8(reinterpret_cast<volatile char*>(location), value);
+        else
+            old = _InterlockedExchange16(reinterpret_cast<volatile short*>(location), value);
+#else
+        old = __atomic_exchange_n(location, value, __ATOMIC_SEQ_CST);
+#endif
     }
-    RET_OK(old);
-}
-
-/// @intrinsic: System.Threading.Interlocked::CompareExchange<>
-static RtResultVoid compare_exchange_invoker(RtManagedMethodPointer _method_pointer, const RtMethodInfo* _method, const RtStackObject* params,
-                                             RtStackObject* ret) noexcept
-{
-    void** location = EvalStackOp::get_param<void**>(params, 0);
-    void* value = EvalStackOp::get_param<void*>(params, 1);
-    void* comparand = EvalStackOp::get_param<void*>(params, 2);
-
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(void*, old, SystemThreadingInterlocked::compare_exchange(location, value, comparand));
-    EvalStackOp::set_return(ret, old);
+    EvalStackOp::set_return(ret, static_cast<int32_t>(old));
     RET_VOID_OK();
 }
 
@@ -107,8 +87,7 @@ static RtResultVoid compare_exchange_invoker(RtManagedMethodPointer _method_poin
 
 RtResultVoid SystemThreadingInterlocked::memory_barrier() noexcept
 {
-    // Memory barrier implementation - typically a no-op or compiler fence
-    // The actual memory ordering is handled by the compiler/runtime
+    std::atomic_thread_fence(std::memory_order_seq_cst);
     RET_VOID_OK();
 }
 
@@ -124,10 +103,12 @@ static RtResultVoid memory_barrier_invoker(RtManagedMethodPointer _method_pointe
 // ============================================
 
 static vm::IntrinsicEntry s_intrinsic_entries_system_threading_interlocked[] = {
+    {"System.Threading.Interlocked::Exchange(System.Byte&,System.Byte)", nullptr, exchange_narrow<uint8_t, false>},
+    {"System.Threading.Interlocked::CompareExchange(System.Byte&,System.Byte,System.Byte)", nullptr, exchange_narrow<uint8_t, true>},
+    {"System.Threading.Interlocked::Exchange(System.UInt16&,System.UInt16)", nullptr, exchange_narrow<uint16_t, false>},
+    {"System.Threading.Interlocked::CompareExchange(System.UInt16&,System.UInt16,System.UInt16)", nullptr, exchange_narrow<uint16_t, true>},
     {"System.Threading.Interlocked::Exchange(System.Object&,System.Object)", (vm::IntrinsicFunction)&SystemThreadingInterlocked::exchange_object,
      exchange_object_invoker},
-    {"System.Threading.Interlocked::Exchange<>", (vm::IntrinsicFunction)&SystemThreadingInterlocked::exchange, exchange_invoker},
-    {"System.Threading.Interlocked::CompareExchange<>", (vm::IntrinsicFunction)&SystemThreadingInterlocked::compare_exchange, compare_exchange_invoker},
     {"System.Threading.Interlocked::MemoryBarrier()", (vm::IntrinsicFunction)&SystemThreadingInterlocked::memory_barrier, memory_barrier_invoker},
     {"System.Threading.Interlocked::MemoryBarrier", (vm::IntrinsicFunction)&SystemThreadingInterlocked::memory_barrier, memory_barrier_invoker},
 };

@@ -75,18 +75,8 @@
     "header": "bcl/coreclr-net10/intrinsics/system_runtimetypehandle.h"
   },
   {
-    "name": "System.Threading.Interlocked::CompareExchange<>",
-    "func": "SystemThreadingInterlocked::compare_exchange",
-    "header": "bcl/coreclr-net10/intrinsics/system_threading_interlocked.h"
-  },
-  {
     "name": "System.Threading.Interlocked::Exchange(System.Object&,System.Object)",
     "func": "SystemThreadingInterlocked::exchange_object",
-    "header": "bcl/coreclr-net10/intrinsics/system_threading_interlocked.h"
-  },
-  {
-    "name": "System.Threading.Interlocked::Exchange<>",
-    "func": "SystemThreadingInterlocked::exchange",
     "header": "bcl/coreclr-net10/intrinsics/system_threading_interlocked.h"
   },
   {

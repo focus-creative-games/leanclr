@@ -15,6 +15,11 @@ internal static class Program
             FullTypeInitialization();
             return;
         }
+        if (args.Length == 2 && args[1] == nameof(FullTimers))
+        {
+            FullTimers();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullPoolDispatch))
         {
             FullPoolDispatch();
@@ -48,6 +53,7 @@ internal static class Program
         TestArrayLayout();
         TestArrayInterfaces();
         TestSpanAndCollections();
+        TestGenericInterlocked();
         TestWorkerThreadRejected();
         TestStructReturn();
         TestVarargsRejected();
@@ -76,6 +82,22 @@ internal static class Program
         try { values.Add(4); throw new Exception("fixed-size array grew"); }
         catch (NotSupportedException) { }
     }
+    public static void TestGenericInterlocked()
+    {
+        byte[] bytes = { 31, 11, 78, 53, 92, 44, 14, 38, 71 };
+        Check(Interlocked.Exchange<byte>(ref bytes[1], 19) == 11, "byte exchange result");
+        Check(Interlocked.CompareExchange<byte>(ref bytes[1], 27, 19) == 19, "byte compare exchange");
+        Check(Interlocked.CompareExchange<byte>(ref bytes[1], 31, 19) == 27, "failed byte compare exchange");
+        Check(bytes[0] == 31 && bytes[1] == 27 && bytes[2] == 78 && bytes[8] == 71, "byte exchange bounds");
+        ushort[] words = { 5, 4444, 5555, 6666, 7777 };
+        Check(Interlocked.Exchange<ushort>(ref words[1], 1234) == 4444 && words[2] == 5555, "word exchange bounds");
+        object first = new object();
+        object second = new object();
+        object current = first;
+        Check(ReferenceEquals(Interlocked.CompareExchange<object>(ref current, second, first), first)
+              && ReferenceEquals(current, second), "reference exchange");
+    }
+
     public static void TestSpanAndCollections()
     {
         Span<int> values = stackalloc int[4];
@@ -273,6 +295,28 @@ internal static class Program
         a[1].Child = null;
         try { MarkChildren(a, 2, 1); throw new Exception("missing null graph edge exception"); }
         catch (NullReferenceException) { }
+    }
+
+    private static async Task<int> ReadAfterDelay(AsyncLocal<int> local)
+    {
+        await Task.Delay(30).ConfigureAwait(false);
+        return local.Value;
+    }
+
+    public static void FullTimers()
+    {
+        var local = new AsyncLocal<int> { Value = 37 };
+        var delayed = ReadAfterDelay(local);
+        Check(delayed.Wait(5000) && delayed.Result == 37, "delay continuation lost its execution context");
+        using var source = new CancellationTokenSource();
+        var canceled = Task.Delay(Timeout.Infinite, source.Token);
+        source.CancelAfter(30);
+        try
+        {
+            canceled.Wait(5000);
+            throw new Exception("timer cancellation was lost");
+        }
+        catch (AggregateException ex) when (ex.InnerException is TaskCanceledException) { }
     }
 
     public static void FullPoolDispatch()
