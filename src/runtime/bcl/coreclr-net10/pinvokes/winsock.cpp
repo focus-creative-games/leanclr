@@ -178,6 +178,9 @@ int ioctl_socket(intptr_t fd, int32_t cmd, uint32_t* value)
     switch (static_cast<uint32_t>(cmd))
     {
     case 0x8004667e:
+#if defined(__linux__)
+        return socket_operation([&] { return platform::socket_async::set_nonblocking(fd, value); });
+#endif
         request = FIONBIO;
         break;
     case 0x4004667f:
@@ -334,7 +337,7 @@ intptr_t name_operation(intptr_t fd, uint8_t* address, int* length)
             if constexpr (Kind == 0)
             {
 #if defined(__linux__)
-                return ::accept4(fd, addr, &size, SOCK_CLOEXEC);
+                return platform::socket_async::accept_sync(fd, addr, &size);
 #else
                 return static_cast<intptr_t>(::accept(fd, addr, &size));
 #endif
@@ -508,6 +511,73 @@ struct ExtensionBridge
     }
 };
 
+#if defined(__linux__)
+int accept_extension(void* listener, void* target, void* buffer, int data_size, int local_size, int peer_size, void* bytes, void* overlapped)
+{
+    if (data_size)
+    {
+        platform::RtSys::set_last_win32_error(10045);
+        return 0;
+    }
+    return platform::socket_async::accept(reinterpret_cast<intptr_t>(listener), reinterpret_cast<intptr_t>(target), buffer, local_size, peer_size,
+                                          static_cast<unsigned*>(bytes), static_cast<uintptr_t*>(overlapped)) == 0;
+}
+
+void accept_addresses(void* buffer, int data_size, int local_size, int, void* local, void* local_length, void* peer, void* peer_length)
+{
+    auto* first = static_cast<uint8_t*>(buffer) + data_size;
+    auto* second = first + local_size;
+    *static_cast<void**>(local) = first + 16;
+    *static_cast<void**>(peer) = second + 16;
+    std::memcpy(local_length, first, sizeof(int));
+    std::memcpy(peer_length, second, sizeof(int));
+}
+
+int connect_extension(void* socket, void* address, int size, void*, int data_size, void* bytes, void* overlapped)
+{
+    if (data_size)
+    {
+        platform::RtSys::set_last_win32_error(10045);
+        return 0;
+    }
+    sockaddr_storage native{};
+    if (!decode_address(static_cast<const uint8_t*>(address), size, native))
+        return 0;
+    return platform::socket_async::connect(reinterpret_cast<intptr_t>(socket), &native, size, static_cast<unsigned*>(bytes),
+                                           static_cast<uintptr_t*>(overlapped)) == 0;
+}
+
+int find_extension(const interp::RtStackObject* args)
+{
+    using Op = interp::EvalStackOp;
+    static constexpr uint8_t accept_id[] = {0xf1, 0x7d, 0x36, 0xb5, 0xac, 0xcb, 0xcf, 0x11, 0x95, 0xca, 0, 0x80, 0x5f, 0x48, 0xa1, 0x92};
+    static constexpr uint8_t addresses_id[] = {0xf2, 0x7d, 0x36, 0xb5, 0xac, 0xcb, 0xcf, 0x11, 0x95, 0xca, 0, 0x80, 0x5f, 0x48, 0xa1, 0x92};
+    static constexpr uint8_t connect_id[] = {0xb9, 0x07, 0xa2, 0x25, 0xf3, 0xdd, 0x60, 0x46, 0x8e, 0xe9, 0x76, 0xe5, 0x8c, 0x74, 0x06, 0x3e};
+    auto id = Op::get_param<const void*>(args, 2);
+    auto output = Op::get_param<void**>(args, 4);
+    auto written = Op::get_param<unsigned*>(args, 6);
+    if (Op::get_param<uint32_t>(args, 1) != 0xc8000006u || !id || Op::get_param<unsigned>(args, 3) != 16 || !output ||
+        Op::get_param<unsigned>(args, 5) != sizeof(void*) || !written || Op::get_param<void*>(args, 7) || Op::get_param<void*>(args, 8))
+    {
+        platform::RtSys::set_last_win32_error(10022);
+        return -1;
+    }
+    if (!std::memcmp(id, accept_id, 16))
+        *output = reinterpret_cast<void*>(accept_extension);
+    else if (!std::memcmp(id, addresses_id, 16))
+        *output = reinterpret_cast<void*>(accept_addresses);
+    else if (!std::memcmp(id, connect_id, 16))
+        *output = reinterpret_cast<void*>(connect_extension);
+    else
+    {
+        platform::RtSys::set_last_win32_error(10045);
+        return -1;
+    }
+    *written = sizeof(void*);
+    return 0;
+}
+#endif
+
 RtResultVoid extension_ioctl(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
                              interp::RtStackObject* ret) noexcept
 {
@@ -521,6 +591,8 @@ RtResultVoid extension_ioctl(metadata::RtManagedMethodPointer, const metadata::R
     int result = ::WSAIoctl(Op::get_param<intptr_t>(args, 0), Op::get_param<uint32_t>(args, 1), Op::get_param<void*>(args, 2), Op::get_param<uint32_t>(args, 3),
                             Op::get_param<void*>(args, 4), Op::get_param<uint32_t>(args, 5), Op::get_param<DWORD*>(args, 6),
                             Op::get_param<OVERLAPPED*>(args, 7), Op::get_param<LPWSAOVERLAPPED_COMPLETION_ROUTINE>(args, 8));
+#elif defined(__linux__)
+    int result = find_extension(args);
 #else
     int result = -1;
     platform::RtSys::set_last_win32_error(10045);

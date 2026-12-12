@@ -4,6 +4,9 @@
 #include "kernel32.h"
 #include "rt_sys.h"
 #include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <sys/ioctl.h>
 #include <climits>
 #include <vector>
 #include <list>
@@ -29,15 +32,27 @@ struct Binding
     bool skip_success;
 };
 
+enum class Kind
+{
+    Read,
+    Write,
+    Accept,
+    Connect
+};
+
 struct Operation
 {
     uint64_t id;
     int fd;
-    bool send;
+    Kind kind;
     int flags;
     uintptr_t* overlapped;
     Binding binding;
     std::vector<iovec> buffers;
+    int target = -1;
+    uint8_t* addresses = nullptr;
+    int local_size = 0;
+    int peer_size = 0;
 };
 
 int failed(int error)
@@ -50,6 +65,12 @@ uint32_t socket_status(int error)
 {
     switch (error)
     {
+    case ECONNREFUSED:
+        return 0xc0000236;
+    case ENETUNREACH:
+        return 0xc000023c;
+    case EHOSTUNREACH:
+        return 0xc000023d;
     case ECONNRESET:
     case EPIPE:
         return 0xc000020d;
@@ -64,6 +85,59 @@ uint32_t socket_status(int error)
     default:
         return 0xc0000001;
     }
+}
+
+// accept4 flags affect the accepted descriptor, not the blocking mode of the
+// listener. Serialize the temporary flag change with sync accept and FIONBIO.
+std::mutex mode_mutex;
+
+template <class F>
+int nonblocking_call(int fd, bool& blocking, F call)
+{
+    std::lock_guard<std::mutex> lock(mode_mutex);
+    int flags = ::fcntl(fd, F_GETFL);
+    if (flags < 0)
+        return -1;
+    blocking = !(flags & O_NONBLOCK);
+    if (blocking && ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) != 0)
+        return -1;
+    int value = call();
+    int error = errno;
+    if (blocking)
+        ::fcntl(fd, F_SETFL, flags);
+    errno = error;
+    return value;
+}
+
+bool store_address(uint8_t* buffer, int capacity, sockaddr_storage& addr, socklen_t size)
+{
+    if (capacity < 16 || size > static_cast<unsigned>(capacity - 16))
+        return false;
+    if (addr.ss_family == AF_INET6)
+        addr.ss_family = 23;
+    uint32_t length = size;
+    std::memcpy(buffer, &length, sizeof(length));
+    std::memcpy(buffer + 16, &addr, size);
+    return true;
+}
+
+uint32_t accept_ready(Operation& op)
+{
+    sockaddr_storage peer{}, local{};
+    socklen_t peer_size = sizeof(peer), local_size = sizeof(local);
+    bool blocking;
+    int accepted = nonblocking_call(op.fd, blocking, [&] { return ::accept4(op.fd, reinterpret_cast<sockaddr*>(&peer), &peer_size, SOCK_CLOEXEC); });
+    if (accepted < 0)
+        return errno == EAGAIN || errno == EINTR ? pending_status : socket_status(errno);
+    uint32_t status = 0;
+    if (::getsockname(accepted, reinterpret_cast<sockaddr*>(&local), &local_size) != 0)
+        status = socket_status(errno);
+    else if (!store_address(op.addresses, op.local_size, local, local_size) || !store_address(op.addresses + op.local_size, op.peer_size, peer, peer_size))
+        status = 0x80000005;
+    else if (::dup3(accepted, op.target, O_CLOEXEC) < 0)
+        status = socket_status(errno);
+    ::close(accepted);
+    return status;
 }
 
 class Reactor
@@ -96,13 +170,23 @@ class Reactor
 
     static uint32_t attempt(Operation& op, uint32_t& bytes)
     {
+        if (op.kind == Kind::Accept)
+            return accept_ready(op);
+        if (op.kind == Kind::Connect)
+        {
+            int error = 0;
+            socklen_t size = sizeof(error);
+            if (::getsockopt(op.fd, SOL_SOCKET, SO_ERROR, &error, &size) < 0)
+                error = errno;
+            return error ? socket_status(error) : 0;
+        }
         msghdr msg{};
         msg.msg_iov = op.buffers.data();
         msg.msg_iovlen = op.buffers.size();
         ssize_t n;
         do
         {
-            n = op.send ? ::sendmsg(op.fd, &msg, op.flags | MSG_DONTWAIT | MSG_NOSIGNAL) : ::recvmsg(op.fd, &msg, op.flags | MSG_DONTWAIT);
+            n = op.kind == Kind::Write ? ::sendmsg(op.fd, &msg, op.flags | MSG_DONTWAIT | MSG_NOSIGNAL) : ::recvmsg(op.fd, &msg, op.flags | MSG_DONTWAIT);
         } while (n < 0 && errno == EINTR);
         if (n < 0)
             return errno == EAGAIN ? pending_status : socket_status(errno);
@@ -122,7 +206,7 @@ class Reactor
             descriptors.push_back({wake_fd, POLLIN, 0});
             for (const auto& op : pending)
             {
-                descriptors.push_back({op.fd, static_cast<short>(op.send ? POLLOUT : POLLIN), 0});
+                descriptors.push_back({op.fd, static_cast<short>(op.kind == Kind::Write || op.kind == Kind::Connect ? POLLOUT : POLLIN), 0});
                 ids.push_back(op.id);
             }
             lock.unlock();
@@ -188,7 +272,7 @@ class Reactor
         bool found = false;
         for (auto it = pending.begin(); it != pending.end();)
         {
-            if ((fd == -1 || it->fd == fd) && (!overlapped || it->overlapped == overlapped))
+            if ((fd == -1 || it->fd == fd || it->target == fd) && (!overlapped || it->overlapped == overlapped))
             {
                 complete(*it, canceled_status, 0, true);
                 it = pending.erase(it);
@@ -249,12 +333,43 @@ class Reactor
         auto b = bindings.find(fd);
         if (b == bindings.end() || stopped)
             return failed(10038);
-        Operation op{++sequence, fd, send, static_cast<int>(flags), ov, b->second, {}};
+        Operation op{++sequence, fd, send ? Kind::Write : Kind::Read, static_cast<int>(flags), ov, b->second, {}};
         op.buffers.reserve(count);
         for (unsigned i = 0; i < count; ++i)
             op.buffers.push_back({buffers[i].data, buffers[i].length});
         uint32_t bytes = 0;
         uint32_t status = attempt(op, bytes);
+        return finish_or_queue(op, status, bytes, transferred);
+    }
+
+    int submit_connection(Kind kind, int fd, int target, uint8_t* addresses, int local_size, int peer_size, unsigned* transferred, uintptr_t* ov)
+    {
+        if (!addresses || !ov || !transferred)
+            return failed(10014);
+        std::lock_guard<std::mutex> lock(mutex);
+        auto binding = bindings.find(fd);
+        if (binding == bindings.end() || stopped)
+            return failed(10038);
+        Operation op{++sequence, fd, kind, 0, ov, binding->second, {}, target, addresses, local_size, peer_size};
+        uint32_t bytes = 0, status = 0;
+        if (kind == Kind::Accept)
+        {
+            if (target == fd || target < 0 || local_size < 16 || peer_size < 16)
+                return failed(10022);
+            status = attempt(op, bytes);
+        }
+        else
+        {
+            bool blocking;
+            if (nonblocking_call(fd, blocking, [&] { return ::connect(fd, reinterpret_cast<const sockaddr*>(addresses), local_size); }) < 0)
+                status = errno == EINPROGRESS || errno == EINTR ? pending_status : socket_status(errno);
+            op.addresses = nullptr; // connect consumed the supplied stack address
+        }
+        return finish_or_queue(op, status, bytes, transferred);
+    }
+
+    int finish_or_queue(Operation& op, uint32_t status, uint32_t bytes, unsigned* transferred)
+    {
         *transferred = bytes;
         if (status != pending_status)
         {
@@ -263,8 +378,8 @@ class Reactor
         }
         if (!start())
             return failed(10055);
-        ov[0] = pending_status;
-        ov[1] = 0;
+        op.overlapped[0] = pending_status;
+        op.overlapped[1] = 0;
         pending.push_back(std::move(op));
         wake();
         return failed(997); // ERROR_IO_PENDING
@@ -300,8 +415,8 @@ class Reactor
     void close(int fd)
     {
         std::lock_guard<std::mutex> lock(mutex);
-        if (bindings.erase(fd))
-            remove(fd, nullptr);
+        bindings.erase(fd);
+        remove(fd, nullptr);
     }
 
     void stop()
@@ -339,6 +454,12 @@ uint32_t dos_error(int status)
         return 0;
     case pending_status:
         return 996;
+    case 0xc0000236:
+        return 10061;
+    case 0xc000023c:
+        return 10051;
+    case 0xc000023d:
+        return 10065;
     case canceled_status:
         return 995;
     case 0xc000020d:
@@ -354,6 +475,36 @@ uint32_t dos_error(int status)
     default:
         return 10022;
     }
+}
+
+int accept_sync(int fd, void* address, unsigned* length)
+{
+    for (;;)
+    {
+        bool blocking = false;
+        int value = nonblocking_call(fd, blocking, [&] { return ::accept4(fd, static_cast<sockaddr*>(address), length, SOCK_CLOEXEC); });
+        if (value >= 0 || !blocking || errno != EAGAIN)
+            return value;
+        pollfd desc{fd, POLLIN, 0};
+        if (::poll(&desc, 1, -1) < 0)
+            return -1;
+    }
+}
+
+int set_nonblocking(int fd, unsigned* setting)
+{
+    std::lock_guard<std::mutex> lock(mode_mutex);
+    return ::ioctl(fd, FIONBIO, setting);
+}
+
+int connect(int fd, const void* addr, int size, unsigned* transferred, uintptr_t* ov)
+{
+    return reactor().submit_connection(Kind::Connect, fd, -1, static_cast<uint8_t*>(const_cast<void*>(addr)), size, 0, transferred, ov);
+}
+
+int accept(int fd, int target, void* buffer, int local_size, int peer_size, unsigned* transferred, uintptr_t* ov)
+{
+    return reactor().submit_connection(Kind::Accept, fd, target, static_cast<uint8_t*>(buffer), local_size, peer_size, transferred, ov);
 }
 
 bool bind(int fd, intptr_t port, uintptr_t key)
