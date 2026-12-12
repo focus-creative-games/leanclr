@@ -40,6 +40,7 @@ enum class RtErr : uint8_t
     ThreadState,
     SynchronizationLock,
     ThreadInterrupted,
+    RuntimeShutdown,
 };
 } // namespace core
 } // namespace leanclr

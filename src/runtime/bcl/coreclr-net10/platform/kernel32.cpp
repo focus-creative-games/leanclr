@@ -2,7 +2,10 @@
 #include "kernel32.h"
 #if defined(LEANCLR_EXECUTION_FULL)
 #include "event_wait.h"
+#include "completion_port.h"
 #include "vm/execution.h"
+#include "vm/rt_thread.h"
+#include <algorithm>
 #endif
 
 #ifdef LEANCLR_PLATFORM_WIN
@@ -1004,6 +1007,30 @@ bool Kernel32::reset_event(intptr_t handle)
 
 #if defined(LEANCLR_EXECUTION_FULL)
 #ifdef LEANCLR_PLATFORM_WIN
+// Preserve the caller's deadline and allow terminal shutdown to wake background
+// workers blocked on a Win32 object that is owned by the managed application.
+template <class Wait>
+static DWORD worker_wait(DWORD timeout, Wait wait)
+{
+    if (!vm::Thread::is_runtime_worker() || timeout <= 250)
+        return wait(timeout);
+    const ULONGLONG start = ::GetTickCount64();
+    DWORD remaining = timeout;
+    for (;;)
+    {
+        DWORD result = wait(std::min<DWORD>(remaining, 250));
+        if (result != WAIT_TIMEOUT || vm::Thread::stopping_worker())
+            return result;
+        if (timeout != INFINITE)
+        {
+            auto elapsed = ::GetTickCount64() - start;
+            if (elapsed >= timeout)
+                return WAIT_TIMEOUT;
+            remaining = timeout - static_cast<DWORD>(elapsed);
+        }
+    }
+}
+
 template <class Wait>
 static DWORD native_wait(int32_t milliseconds, Wait wait)
 {
@@ -1036,7 +1063,13 @@ int32_t Kernel32::wait_for_single_object_ex(intptr_t handle, int32_t millisecond
 #ifdef LEANCLR_PLATFORM_WIN
     DWORD timeout = milliseconds < 0 ? INFINITE : static_cast<DWORD>(milliseconds);
 #if defined(LEANCLR_EXECUTION_FULL)
-    DWORD result = native_wait(milliseconds, [&] { return ::WaitForSingleObjectEx(reinterpret_cast<HANDLE>(handle), timeout, alertable != 0 ? TRUE : FALSE); });
+    DWORD result =
+        native_wait(milliseconds,
+                    [&]
+                    {
+                        return worker_wait(timeout, [&](DWORD slice)
+                                           { return ::WaitForSingleObjectEx(reinterpret_cast<HANDLE>(handle), slice, alertable != 0 ? TRUE : FALSE); });
+                    });
 #else
     DWORD result = ::WaitForSingleObjectEx(reinterpret_cast<HANDLE>(handle), timeout, alertable != 0 ? TRUE : FALSE);
 #endif
@@ -1071,7 +1104,12 @@ int32_t Kernel32::wait_for_multiple_objects_ex(intptr_t* handles, int32_t count,
     }
 #if defined(LEANCLR_EXECUTION_FULL)
     DWORD result =
-        native_wait(milliseconds, [&] { return ::WaitForMultipleObjectsEx(handle_count, native_handles, wait_all != 0 ? TRUE : FALSE, timeout, FALSE); });
+        native_wait(milliseconds,
+                    [&]
+                    {
+                        return worker_wait(timeout, [&](DWORD slice)
+                                           { return ::WaitForMultipleObjectsEx(handle_count, native_handles, wait_all != 0 ? TRUE : FALSE, slice, FALSE); });
+                    });
 #else
     DWORD result = ::WaitForMultipleObjectsEx(handle_count, native_handles, wait_all != 0 ? TRUE : FALSE, timeout, FALSE);
 #endif
@@ -1282,7 +1320,27 @@ bool Kernel32::get_queued_completion_status(intptr_t completion_port, uint32_t* 
     ULONG_PTR native_completion_key = 0;
     LPOVERLAPPED native_overlapped = nullptr;
     DWORD timeout = milliseconds < 0 ? INFINITE : static_cast<DWORD>(milliseconds);
+#if defined(LEANCLR_EXECUTION_FULL)
+    DWORD error = ERROR_SUCCESS;
+    BOOL ok;
+    {
+        vm::NativeWaitScope native(milliseconds != 0);
+        auto status = worker_wait(
+            timeout,
+            [&](DWORD slice) -> DWORD
+            {
+                if (::GetQueuedCompletionStatus(reinterpret_cast<HANDLE>(completion_port), &native_bytes, &native_completion_key, &native_overlapped, slice))
+                    return WAIT_OBJECT_0;
+                error = ::GetLastError();
+                return error == WAIT_TIMEOUT ? WAIT_TIMEOUT : WAIT_FAILED;
+            });
+        ok = status == WAIT_OBJECT_0;
+    }
+    if (!ok)
+        ::SetLastError(error);
+#else
     BOOL ok = ::GetQueuedCompletionStatus(reinterpret_cast<HANDLE>(completion_port), &native_bytes, &native_completion_key, &native_overlapped, timeout);
+#endif
     if (number_of_bytes_transferred != nullptr)
         *number_of_bytes_transferred = static_cast<uint32_t>(native_bytes);
     if (completion_key != nullptr)
@@ -1304,8 +1362,32 @@ bool Kernel32::get_queued_completion_status_ex(intptr_t completion_port, void* c
 
     ULONG native_entries_removed = 0;
     DWORD timeout = milliseconds < 0 ? INFINITE : static_cast<DWORD>(milliseconds);
+#if defined(LEANCLR_EXECUTION_FULL)
+    OVERLAPPED_ENTRY batch[32];
+    DWORD error = ERROR_SUCCESS;
+    BOOL ok;
+    {
+        vm::NativeWaitScope native(milliseconds != 0);
+        auto status =
+            worker_wait(timeout,
+                        [&](DWORD slice) -> DWORD
+                        {
+                            if (::GetQueuedCompletionStatusEx(reinterpret_cast<HANDLE>(completion_port), batch, static_cast<ULONG>(std::min(count, 32)),
+                                                              &native_entries_removed, slice, alertable != 0 ? TRUE : FALSE))
+                                return WAIT_OBJECT_0;
+                            error = ::GetLastError();
+                            return error == WAIT_TIMEOUT ? WAIT_TIMEOUT : WAIT_FAILED;
+                        });
+        ok = status == WAIT_OBJECT_0;
+    }
+    if (ok)
+        std::memcpy(completion_port_entries, batch, native_entries_removed * sizeof(OVERLAPPED_ENTRY));
+    else
+        ::SetLastError(error);
+#else
     BOOL ok = ::GetQueuedCompletionStatusEx(reinterpret_cast<HANDLE>(completion_port), static_cast<LPOVERLAPPED_ENTRY>(completion_port_entries),
                                             static_cast<ULONG>(count), &native_entries_removed, timeout, alertable != 0 ? TRUE : FALSE);
+#endif
     if (number_of_entries_removed != nullptr)
         *number_of_entries_removed = static_cast<int32_t>(native_entries_removed);
     return ok != 0;
@@ -1669,7 +1751,7 @@ bool Kernel32::close_handle(intptr_t handle)
         return false;
     }
 #if defined(LEANCLR_EXECUTION_FULL)
-    if (event_wait::close(handle))
+    if (event_wait::close(handle) || completion_port::close(handle))
 #else
     if (close_registered_kernel32_event_handle(handle))
 #endif

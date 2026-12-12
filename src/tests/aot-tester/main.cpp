@@ -370,6 +370,9 @@ int main(int argc, char* argv[])
 
     // Run
     int result = run(dll_name, dll_args, entry_spec.empty() ? nullptr : &entry_spec);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::Runtime::shutdown();
+#endif
     if (result == 0)
     {
         std::cout << "ok!" << std::endl;

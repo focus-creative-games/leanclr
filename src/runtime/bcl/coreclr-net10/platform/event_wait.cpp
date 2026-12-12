@@ -3,6 +3,7 @@
 #include "event_wait.h"
 #include "platform/rt_sys.h"
 #include "vm/execution.h"
+#include "vm/rt_thread.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -41,6 +42,8 @@ struct Wait
     bool all;
     int32_t result = timeout_result;
     std::condition_variable changed;
+    Wait* next = nullptr;
+    Wait** previous = nullptr;
 
     bool acquire()
     {
@@ -64,6 +67,8 @@ struct Wait
         return true;
     }
 };
+
+Wait* parked_workers = nullptr;
 
 bool set_locked(intptr_t handle, bool signaled)
 {
@@ -126,11 +131,25 @@ int32_t wait_for(const intptr_t* handles, int32_t count, bool all, int32_t milli
             first->previous = &nodes[i];
         first = &nodes[i];
     }
-    auto granted = [&] { return waiter.result != timeout_result; };
+    if (vm::Thread::is_runtime_worker())
+    {
+        waiter.next = parked_workers;
+        waiter.previous = &parked_workers;
+        if (waiter.next)
+            waiter.next->previous = &waiter.next;
+        parked_workers = &waiter;
+    }
+    auto granted = [&] { return waiter.result != timeout_result || vm::Thread::stopping_worker(); };
     if (milliseconds < 0)
         waiter.changed.wait(lock, granted);
     else
         waiter.changed.wait_for(lock, std::chrono::milliseconds(milliseconds), granted);
+    if (waiter.previous)
+    {
+        *waiter.previous = waiter.next;
+        if (waiter.next)
+            waiter.next->previous = waiter.previous;
+    }
     for (int32_t i = 0; i < count; ++i)
     {
         const auto& node = nodes[i];
@@ -144,6 +163,13 @@ int32_t wait_for(const intptr_t* handles, int32_t count, bool all, int32_t milli
     return waiter.result;
 }
 } // namespace
+
+void wake_stopping_workers()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    for (auto* w = parked_workers; w; w = w->next)
+        w->changed.notify_one();
+}
 
 intptr_t create(bool manual_reset, bool signaled)
 {

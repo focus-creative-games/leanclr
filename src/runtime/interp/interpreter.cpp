@@ -5,6 +5,7 @@
 #include "interpreter.h"
 #include "il_opcodes.h"
 #include "vm/execution.h"
+#include "vm/rt_thread.h"
 #include "host/services.h"
 #include "vm/class.h"
 #include "metadata/module_def.h"
@@ -454,6 +455,8 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
 
 #define RAISE_RUNTIME_ERROR(err)                                                       \
     END_PARALLEL_REGION();                                                             \
+    if ((err) == RtErr::RuntimeShutdown)                                               \
+        return RtErr::RuntimeShutdown;                                                 \
     if (is_in_filter_check_flow(frame))                                                \
     {                                                                                  \
         goto unwind_exception_handler;                                                 \
@@ -534,11 +537,16 @@ struct StaticConstructorRootScope
 #define STATIC_CONSTRUCTOR_ROOT_SCOPE() ((void)0)
 #endif
 
-static inline int32_t branch_offset(InterpFrame* frame, int32_t offset)
+static inline bool branch_to(InterpFrame* frame, const uint8_t*& ip, int32_t offset)
 {
 #if defined(LEANCLR_EXECUTION_FULL)
     if (offset <= 0 && vm::execution.requested())
     {
+        if (vm::Thread::stopping_worker())
+        {
+            vm::execution.end_shared();
+            return false;
+        }
         // A backedge may carry references above the last call's live extent.
         StaticConstructorRootScope roots(frame);
         if (vm::Execution::shared)
@@ -558,8 +566,16 @@ static inline int32_t branch_offset(InterpFrame* frame, int32_t offset)
         }
     }
 #endif
-    return offset;
+    ip += offset;
+    return true;
 }
+
+#define BRANCH_TO(offset)                  \
+    do                                     \
+    {                                      \
+        if (!branch_to(frame, ip, offset)) \
+            return RtErr::RuntimeShutdown; \
+    } while (0)
 
 #define TRY_RUN_CLASS_STATIC_CCTOR(klass)                                                      \
     {                                                                                          \
@@ -699,6 +715,10 @@ RtResult<const RtStackObject*> Interpreter::execute_impl(const metadata::RtMetho
 
 method_start:
 {
+#if defined(LEANCLR_EXECUTION_FULL)
+    if (vm::execution.requested() && vm::Thread::stopping_worker())
+        return RtErr::RuntimeShutdown;
+#endif
     RtStackObject* const eval_stack_base = frame->eval_stack_base;
     const RtInterpMethodInfo* const imi = frame->method->interp_data;
     // loop_start:

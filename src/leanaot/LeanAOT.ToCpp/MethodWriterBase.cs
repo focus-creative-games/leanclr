@@ -379,6 +379,12 @@ namespace LeanAOT.ToCpp
                 if (ExceptionHandoff) WriteFinallyDispatchers();
                 _tailWriter.AddLine($"{GetHandleReturnErrorLabelName()}:");
                 _tailWriter.AddLine($"assert({GetRetErrorVariableName()} != {ConstStrings.RtErrTypeName}::None);");
+                if (IsNet10Profile)
+                {
+                    _tailWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
+                    _tailWriter.AddLine($"if ({GetRetErrorVariableName()} == leanclr::RtErr::RuntimeShutdown) return leanclr::RtErr::RuntimeShutdown;");
+                    _tailWriter.AddLine("#endif");
+                }
                 if (ExceptionHandoff) WriteExceptionSnapshot();
                 else _tailWriter.AddLine($"LEANCLR_CODEGEN_THROW_RUNTIME_ERROR({GetRetErrorVariableName()}, {CurrentMethodReference}, 0);");
             }

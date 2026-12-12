@@ -2454,6 +2454,9 @@ RtResultVoid thread_set_is_background_invoker(metadata::RtManagedMethodPointer, 
         state &= ~static_cast<int32_t>(vm::RtThreadState::Background);
     }
     thread->state = static_cast<vm::RtThreadState>(state);
+#if defined(LEANCLR_EXECUTION_FULL)
+    vm::Thread::notify_worker_state_change();
+#endif
     RET_VOID_OK();
 }
 
@@ -3410,7 +3413,7 @@ RtResultVoid kernel32_wake_condition_variable_invoker(metadata::RtManagedMethodP
 RtResultVoid kernel32_create_io_completion_port_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                         interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
+#if LEANCLR_PLATFORM_WIN || defined(LEANCLR_EXECUTION_FULL)
 
     intptr_t file_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
     intptr_t existing_completion_port = interp::EvalStackOp::get_param<intptr_t>(params, 1);
@@ -3428,7 +3431,7 @@ RtResultVoid kernel32_create_io_completion_port_invoker(metadata::RtManagedMetho
 RtResultVoid kernel32_post_queued_completion_status_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*,
                                                             const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
+#if LEANCLR_PLATFORM_WIN || defined(LEANCLR_EXECUTION_FULL)
 
     intptr_t completion_port = interp::EvalStackOp::get_param<intptr_t>(params, 0);
     uint32_t number_of_bytes_transferred = interp::EvalStackOp::get_param<uint32_t>(params, 1);
@@ -3446,7 +3449,7 @@ RtResultVoid kernel32_post_queued_completion_status_invoker(metadata::RtManagedM
 RtResultVoid kernel32_get_queued_completion_status_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                            interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
+#if LEANCLR_PLATFORM_WIN || defined(LEANCLR_EXECUTION_FULL)
 
     intptr_t completion_port = interp::EvalStackOp::get_param<intptr_t>(params, 0);
     uint32_t* number_of_bytes_transferred = interp::EvalStackOp::get_param<uint32_t*>(params, 1);
@@ -3466,7 +3469,7 @@ RtResultVoid kernel32_get_queued_completion_status_invoker(metadata::RtManagedMe
 RtResultVoid kernel32_get_queued_completion_status_ex_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*,
                                                               const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
+#if LEANCLR_PLATFORM_WIN || defined(LEANCLR_EXECUTION_FULL)
 
     intptr_t completion_port = interp::EvalStackOp::get_param<intptr_t>(params, 0);
     void* completion_port_entries = interp::EvalStackOp::get_param<void*>(params, 1);

@@ -33,6 +33,9 @@ class Thread
 #if defined(LEANCLR_EXECUTION_FULL)
     static void attach_managed_thread(RtThread* thread);
     static bool drain_workers();
+    static bool is_runtime_worker();
+    static bool stopping_worker();
+    static void notify_worker_state_change();
     static bool has_current_thread();
     static bool attach_host();
     static bool detach_host();

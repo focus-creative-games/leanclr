@@ -147,7 +147,7 @@ LEANCLR_CASE_END()
 LEANCLR_CASE_BEGIN_LITE(Br)
 {
     const auto* ir = (ll::Br*)ip;
-    ip = ip + branch_offset(frame, ir->target_offset);
+    BRANCH_TO(ir->target_offset);
 }
 LEANCLR_CASE_END_LITE()
 
@@ -157,7 +157,7 @@ LEANCLR_CASE_BEGIN_LITE(BrTrueI4)
     RtStackObject* cond = eval_stack_base + ir->condition;
     if (cond->i32 != 0)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -172,7 +172,7 @@ LEANCLR_CASE_BEGIN_LITE(BrTrueI8)
     RtStackObject* cond = eval_stack_base + ir->condition;
     if (cond->i64 != 0)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -187,7 +187,7 @@ LEANCLR_CASE_BEGIN_LITE(BrFalseI4)
     RtStackObject* cond = eval_stack_base + ir->condition;
     if (cond->i32 == 0)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -202,7 +202,7 @@ LEANCLR_CASE_BEGIN_LITE(BrFalseI8)
     RtStackObject* cond = eval_stack_base + ir->condition;
     if (cond->i64 == 0)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -218,7 +218,7 @@ LEANCLR_CASE_BEGIN_LITE(BeqI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i32 == op2->i32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -234,7 +234,7 @@ LEANCLR_CASE_BEGIN_LITE(BltI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i32 < op2->i32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -250,7 +250,7 @@ LEANCLR_CASE_BEGIN_LITE(BneUnI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u32 != op2->u32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -502,7 +502,7 @@ LEANCLR_CASE_BEGIN_LITE(BeqI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i64 == op2->i64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -518,7 +518,7 @@ LEANCLR_CASE_BEGIN_LITE(BgeI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i32 >= op2->i32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -534,7 +534,7 @@ LEANCLR_CASE_BEGIN_LITE(BgtI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i32 > op2->i32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -550,7 +550,7 @@ LEANCLR_CASE_BEGIN_LITE(BleI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i32 <= op2->i32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -566,7 +566,7 @@ LEANCLR_CASE_BEGIN_LITE(BleI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i64 <= op2->i64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -582,7 +582,7 @@ LEANCLR_CASE_BEGIN_LITE(BneUnI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u64 != op2->u64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -598,7 +598,7 @@ LEANCLR_CASE_BEGIN_LITE(BgeUnI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u32 >= op2->u32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -614,7 +614,7 @@ LEANCLR_CASE_BEGIN_LITE(BgtUnI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u32 > op2->u32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -632,7 +632,7 @@ LEANCLR_CASE_BEGIN_LITE(Switch)
     {
         const int32_t* target_offsets = reinterpret_cast<const int32_t*>(ir + 1);
         int32_t target_offset = target_offsets[idx];
-        ip = ip + branch_offset(frame, target_offset);
+        BRANCH_TO(target_offset);
     }
     else
     {
@@ -1350,7 +1350,7 @@ LEANCLR_CASE_BEGIN_LITE(LeaveCatchWithoutFinally)
     const auto* ir = reinterpret_cast<const ll::LeaveCatchWithoutFinally*>(ip);
     vm::RtException* ex = get_exception_in_last_throw_flow(frame, static_cast<uint32_t>(ip - imi->codes));
     pop_throw_flow(ex, frame);
-    ip += branch_offset(frame, ir->target_offset);
+    BRANCH_TO(ir->target_offset);
 }
 LEANCLR_CASE_END_LITE()
 
@@ -1427,7 +1427,7 @@ LEANCLR_CASE_BEGIN_LITE(BeqR4)
     float right = op2->f32;
     if (left == right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1445,7 +1445,7 @@ LEANCLR_CASE_BEGIN_LITE(BeqR8)
     double right = op2->f64;
     if (left == right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1461,7 +1461,7 @@ LEANCLR_CASE_BEGIN_LITE(BgeI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i64 >= op2->i64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1479,7 +1479,7 @@ LEANCLR_CASE_BEGIN_LITE(BgeR4)
     float right = op2->f32;
     if (left >= right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1497,7 +1497,7 @@ LEANCLR_CASE_BEGIN_LITE(BgeR8)
     double right = op2->f64;
     if (left >= right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1513,7 +1513,7 @@ LEANCLR_CASE_BEGIN_LITE(BgtI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i64 > op2->i64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1531,7 +1531,7 @@ LEANCLR_CASE_BEGIN_LITE(BgtR4)
     float right = op2->f32;
     if (left > right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1549,7 +1549,7 @@ LEANCLR_CASE_BEGIN_LITE(BgtR8)
     double right = op2->f64;
     if (left > right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1567,7 +1567,7 @@ LEANCLR_CASE_BEGIN_LITE(BleR4)
     float right = op2->f32;
     if (left <= right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1585,7 +1585,7 @@ LEANCLR_CASE_BEGIN_LITE(BleR8)
     double right = op2->f64;
     if (left <= right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1601,7 +1601,7 @@ LEANCLR_CASE_BEGIN_LITE(BltI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->i64 < op2->i64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1619,7 +1619,7 @@ LEANCLR_CASE_BEGIN_LITE(BltR4)
     float right = op2->f32;
     if (left < right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1637,7 +1637,7 @@ LEANCLR_CASE_BEGIN_LITE(BltR8)
     double right = op2->f64;
     if (left < right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1655,7 +1655,7 @@ LEANCLR_CASE_BEGIN_LITE(BneUnR4)
     float right = op2->f32;
     if (left != right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1673,7 +1673,7 @@ LEANCLR_CASE_BEGIN_LITE(BneUnR8)
     double right = op2->f64;
     if (left != right)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1689,7 +1689,7 @@ LEANCLR_CASE_BEGIN_LITE(BgeUnI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u64 >= op2->u64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1708,7 +1708,7 @@ LEANCLR_CASE_BEGIN_LITE(BgeUnR4)
     float right = op2->f32;
     if (!(left < right))
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1726,7 +1726,7 @@ LEANCLR_CASE_BEGIN_LITE(BgeUnR8)
     double right = op2->f64;
     if (!(left < right))
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1742,7 +1742,7 @@ LEANCLR_CASE_BEGIN_LITE(BgtUnI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u64 > op2->u64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1760,7 +1760,7 @@ LEANCLR_CASE_BEGIN_LITE(BgtUnR4)
     float right = op2->f32;
     if (!(left <= right))
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1778,7 +1778,7 @@ LEANCLR_CASE_BEGIN_LITE(BgtUnR8)
     double right = op2->f64;
     if (!(left <= right))
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1794,7 +1794,7 @@ LEANCLR_CASE_BEGIN_LITE(BleUnI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u32 <= op2->u32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1810,7 +1810,7 @@ LEANCLR_CASE_BEGIN_LITE(BleUnI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u64 <= op2->u64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1828,7 +1828,7 @@ LEANCLR_CASE_BEGIN_LITE(BleUnR4)
     float right = op2->f32;
     if (!(left > right))
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1846,7 +1846,7 @@ LEANCLR_CASE_BEGIN_LITE(BleUnR8)
     double right = op2->f64;
     if (!(left > right))
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1862,7 +1862,7 @@ LEANCLR_CASE_BEGIN_LITE(BltUnI4)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u32 < op2->u32)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1878,7 +1878,7 @@ LEANCLR_CASE_BEGIN_LITE(BltUnI8)
     RtStackObject* op2 = eval_stack_base + ir->arg2;
     if (op1->u64 < op2->u64)
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1896,7 +1896,7 @@ LEANCLR_CASE_BEGIN_LITE(BltUnR4)
     float right = op2->f32;
     if (!(left >= right))
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {
@@ -1914,7 +1914,7 @@ LEANCLR_CASE_BEGIN_LITE(BltUnR8)
     double right = op2->f64;
     if (!(left >= right))
     {
-        ip = ip + branch_offset(frame, ir->target_offset);
+        BRANCH_TO(ir->target_offset);
     }
     else
     {

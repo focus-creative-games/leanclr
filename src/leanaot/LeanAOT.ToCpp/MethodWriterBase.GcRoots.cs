@@ -105,6 +105,7 @@ namespace LeanAOT.ToCpp
                 _loopSnapshotSeen = true;
                 _bodyWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
                 _bodyWriter.AddLine("if (leanclr::vm::execution.requested()) {");
+                _bodyWriter.AddLine("if (leanclr::vm::Thread::stopping_worker()) return leanclr::RtErr::RuntimeShutdown;");
             }
             else
                 _rootSnapshotSeen = true;

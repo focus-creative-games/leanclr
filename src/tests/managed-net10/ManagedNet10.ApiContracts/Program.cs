@@ -15,6 +15,16 @@ internal static class Program
             FullTypeInitialization();
             return;
         }
+        if (args.Length == 2 && args[1] == nameof(FullPoolDispatch))
+        {
+            FullPoolDispatch();
+            return;
+        }
+        if (args.Length == 2 && args[1] == nameof(FullBackgroundShutdown))
+        {
+            FullBackgroundShutdown();
+            return;
+        }
         if (args.Length == 2 && args[1] == nameof(FullParallelGraphs))
         {
             FullParallelGraphs();
@@ -263,6 +273,50 @@ internal static class Program
         a[1].Child = null;
         try { MarkChildren(a, 2, 1); throw new Exception("missing null graph edge exception"); }
         catch (NullReferenceException) { }
+    }
+
+    public static void FullPoolDispatch()
+    {
+        int caller = Thread.CurrentThread.ManagedThreadId;
+        var local = new AsyncLocal<int>();
+        local.Value = 41;
+        var task = Task.Run(() =>
+        {
+            Check(Thread.CurrentThread.IsThreadPoolThread && Thread.CurrentThread.ManagedThreadId != caller, "pool worker identity");
+            int result = local.Value + 1;
+            local.Value = 99;
+            return result;
+        });
+        Check(task.Wait(5000) && task.Result == 42 && local.Value == 41, "task completion and execution context");
+        using var completed = new ManualResetEvent(false);
+        int unsafeValue = -1;
+        Check(ThreadPool.UnsafeQueueUserWorkItem(_ => { unsafeValue = local.Value; completed.Set(); }, null), "queue unsafe callback");
+        Check(completed.WaitOne(5000) && unsafeValue == 0, "unsafe queue and worker context reset");
+    }
+
+    public static void FullBackgroundShutdown()
+    {
+        int started = 0;
+        var sleeping = new Thread(() =>
+        {
+            Interlocked.Increment(ref started);
+            Thread.Sleep(Timeout.Infinite);
+        }) { IsBackground = true };
+        var spinning = new Thread(() =>
+        {
+            Interlocked.Increment(ref started);
+            while (true) { }
+        }) { IsBackground = true };
+        var gate = new ManualResetEvent(false);
+        var waiting = new Thread(() =>
+        {
+            Interlocked.Increment(ref started);
+            gate.WaitOne();
+        }) { IsBackground = true };
+        sleeping.Start();
+        spinning.Start();
+        waiting.Start();
+        while (Volatile.Read(ref started) != 3) Thread.Yield();
     }
 
     public static void FullMonitor()

@@ -1,6 +1,9 @@
 #include "thread_workers.h"
 #if defined(LEANCLR_EXECUTION_FULL)
 #include "managed_layouts.h"
+#include "platform/event_wait.h"
+#include "platform/completion_port.h"
+#include "vm/monitor.h"
 #include "vm/class.h"
 #include "vm/execution.h"
 #include "vm/rt_exception.h"
@@ -9,6 +12,7 @@
 #include "interp/machine_state.h"
 #include "gc/gc_roots.h"
 #include <chrono>
+#include <vector>
 #include <algorithm>
 #include <condition_variable>
 #if defined(_WIN32)
@@ -22,7 +26,8 @@ namespace leanclr::vm
 namespace
 {
 std::condition_variable_any worker_changed;
-size_t workers = 0;
+std::vector<RtInternalThread*> workers;
+std::atomic<bool> stopping_workers{false};
 bool draining = false;
 thread_local bool is_worker = false;
 thread_local bool host_attached = false;
@@ -40,7 +45,7 @@ RtResult<bool> wait_interruptibly(int32_t timeout, Predicate ready)
     auto* current = Thread::get_current_thread();
     auto native = [&] { return reinterpret_cast<RtInternalThread*>(current->native_thread); };
     auto interrupted = [&] { return native() && native()->thread_interrupt_requested; };
-    auto complete = [&] { return interrupted() || ready(); };
+    auto complete = [&] { return Thread::stopping_worker() || interrupted() || ready(); };
     if (auto* thread = native())
         thread->state = static_cast<RtThreadState>(static_cast<int>(thread->state) | static_cast<int>(RtThreadState::WaitSleepJoin));
     if (timeout == -1)
@@ -49,6 +54,8 @@ RtResult<bool> wait_interruptibly(int32_t timeout, Predicate ready)
         worker_changed.wait_for(execution, std::chrono::milliseconds(timeout), complete);
     if (auto* thread = native())
         Thread::clear_state(thread, RtThreadState::WaitSleepJoin);
+    if (Thread::stopping_worker())
+        return RtErr::RuntimeShutdown;
     if (interrupted())
     {
         native()->thread_interrupt_requested = false;
@@ -67,7 +74,7 @@ void run_worker(void* arg)
     Thread::attach_managed_thread(thread);
     auto* callback = internal->handle->start_callback;
     auto result = Runtime::invoke_object_arguments_without_run_cctor(callback, thread, nullptr, 0);
-    if (result.is_err())
+    if (result.is_err() && !Thread::stopping_worker())
     {
         auto* ex = Exception::get_current_exception();
         if (!ex)
@@ -78,7 +85,8 @@ void run_worker(void* arg)
     Thread::set_state(internal, RtThreadState::Stopped);
     Thread::detach(thread);
     gc::GcRoots::unregister_slot(&internal->coreclr_managed_thread);
-    --workers;
+    interp::MachineState::get_global_machine_state().release_thread();
+    workers.erase(std::find(workers.begin(), workers.end(), internal));
     worker_changed.notify_all();
 }
 
@@ -113,7 +121,7 @@ RtResultVoid start_coreclr_worker(RtInternalThread* internal, int32_t stack_size
         return RtErr::ArgumentNull;
     if (stack_size < 0)
         return RtErr::ArgumentOutOfRange;
-    if (draining || !has_state(internal, RtThreadState::Unstarted))
+    if (stopping_workers.load(std::memory_order_relaxed) || !has_state(internal, RtThreadState::Unstarted))
         return RtErr::ThreadState;
     internal->handle->start_callback = Class::get_method_for_name(internal->coreclr_managed_thread->klass, "StartCallback", 0, false);
     if (!internal->handle->start_callback)
@@ -124,7 +132,7 @@ RtResultVoid start_coreclr_worker(RtInternalThread* internal, int32_t stack_size
         gc::GcRoots::unregister_slot(&internal->coreclr_managed_thread);
         return RtErr::OutOfMemory;
     }
-    ++workers;
+    workers.push_back(internal);
     Thread::clear_state(internal, RtThreadState::Unstarted);
     RET_VOID_OK();
 }
@@ -227,12 +235,39 @@ bool Thread::detach_host()
     return true;
 }
 
+bool Thread::is_runtime_worker()
+{
+    return is_worker;
+}
+
+bool Thread::stopping_worker()
+{
+    return stopping_workers.load(std::memory_order_relaxed) && is_worker;
+}
+
+void Thread::notify_worker_state_change()
+{
+    if (draining)
+        worker_changed.notify_all();
+}
+
 bool Thread::drain_workers()
 {
     if (is_worker || host_attached)
         return false;
     draining = true;
-    worker_changed.wait(execution, [] { return workers == 0 && attached_hosts == 0; });
+    worker_changed.wait(
+        execution,
+        [] { return !attached_hosts && std::all_of(workers.begin(), workers.end(), [](auto* t) { return has_state(t, RtThreadState::Background); }); });
+    stopping_workers.store(true, std::memory_order_relaxed);
+    execution.request_terminal_poll();
+    Monitor::wake_stopping_workers();
+#if !defined(LEANCLR_PLATFORM_WIN)
+    platform::event_wait::wake_stopping_workers();
+    platform::completion_port::wake_stopping_workers();
+#endif
+    worker_changed.notify_all();
+    worker_changed.wait(execution, [] { return workers.empty(); });
     return true;
 }
 } // namespace leanclr::vm

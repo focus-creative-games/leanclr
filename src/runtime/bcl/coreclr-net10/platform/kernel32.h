@@ -59,6 +59,15 @@ class Kernel32
     static bool set_file_attributes_private(vm::RtString* name, int32_t attributes);
     static bool set_file_information_by_handle(intptr_t h_file, int32_t file_information_class, void* file_information, uint32_t buffer_size);
 
+#if LEANCLR_PLATFORM_WIN || defined(LEANCLR_EXECUTION_FULL)
+    static intptr_t create_io_completion_port(intptr_t file_handle, intptr_t existing_completion_port, uintptr_t completion_key,
+                                              int32_t number_of_concurrent_threads);
+    static bool post_queued_completion_status(intptr_t completion_port, uint32_t number_of_bytes_transferred, uintptr_t completion_key, intptr_t overlapped);
+    static bool get_queued_completion_status(intptr_t completion_port, uint32_t* number_of_bytes_transferred, uintptr_t* completion_key, intptr_t* overlapped,
+                                             int32_t milliseconds);
+    static bool get_queued_completion_status_ex(intptr_t completion_port, void* completion_port_entries, int32_t count, int32_t* number_of_entries_removed,
+                                                int32_t milliseconds, int32_t alertable);
+#endif
 #if LEANCLR_PLATFORM_WIN
     static bool set_thread_error_mode(uint32_t mode, uint32_t& old_mode);
 
@@ -86,13 +95,6 @@ class Kernel32
     static void initialize_condition_variable(void* condition_variable);
     static bool sleep_condition_variable_cs(void* condition_variable, void* critical_section, int32_t milliseconds);
     static void wake_condition_variable(void* condition_variable);
-    static intptr_t create_io_completion_port(intptr_t file_handle, intptr_t existing_completion_port, uintptr_t completion_key,
-                                              int32_t number_of_concurrent_threads);
-    static bool post_queued_completion_status(intptr_t completion_port, uint32_t number_of_bytes_transferred, uintptr_t completion_key, intptr_t overlapped);
-    static bool get_queued_completion_status(intptr_t completion_port, uint32_t* number_of_bytes_transferred, uintptr_t* completion_key, intptr_t* overlapped,
-                                             int32_t milliseconds);
-    static bool get_queued_completion_status_ex(intptr_t completion_port, void* completion_port_entries, int32_t count, int32_t* number_of_entries_removed,
-                                                int32_t milliseconds, int32_t alertable);
     static bool find_next_file(intptr_t find_handle, void* find_file_data);
 #endif
 };

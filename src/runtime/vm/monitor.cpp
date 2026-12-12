@@ -1,6 +1,7 @@
 #include "monitor.h"
 #if defined(LEANCLR_EXECUTION_FULL)
 #include "execution.h"
+#include "rt_thread.h"
 #include "gc/gc_roots.h"
 #include <chrono>
 #include <list>
@@ -52,12 +53,12 @@ uint64_t contention_count = 0;
 template <class Predicate>
 bool wait_until(std::condition_variable_any& event, int32_t timeout, Predicate ready)
 {
+    auto completed = [&] { return ready() || Thread::stopping_worker(); };
     if (timeout < 0)
-    {
-        event.wait(execution, ready);
-        return true;
-    }
-    return event.wait_for(execution, std::chrono::milliseconds(timeout), ready);
+        event.wait(execution, completed);
+    else
+        event.wait_for(execution, std::chrono::milliseconds(timeout), completed);
+    return ready();
 }
 } // namespace
 
@@ -69,6 +70,17 @@ void register_monitor_roots()
             for (const auto& entry : monitors)
                 visit(entry.first, data);
         });
+}
+
+void Monitor::wake_stopping_workers()
+{
+    for (auto& entry : monitors)
+        if (auto& q = entry.second.contention)
+        {
+            q->available.notify_all();
+            for (auto* sleeper : q->sleepers)
+                sleeper->changed.notify_one();
+        }
 }
 
 uint64_t Monitor::get_contention_count()
@@ -141,7 +153,11 @@ bool Monitor::monitor_wait(RtObject* obj, int32_t timeout)
     bool signaled = wait_until(waiter.changed, timeout, [&] { return waiter.signaled; });
     if (!signaled)
         queue.sleepers.erase(pos);
-    queue.available.wait(execution, [&] { return !record.depth; });
+    if (!wait_until(queue.available, -1, [&] { return !record.depth; }))
+    {
+        --queue.waiting;
+        return false;
+    }
     --queue.waiting;
     record.owner = std::this_thread::get_id();
     record.depth = depth;

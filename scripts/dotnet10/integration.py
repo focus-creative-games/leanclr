@@ -73,7 +73,7 @@ def main():
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', project.with_name('Program.cs').read_text(encoding='utf-8-sig'))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             entries[entries.index('TestWorkerThreadRejected')] = 'FullWorkerLifecycle'
-            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs'))
+            entries.extend(('FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs', 'FullPoolDispatch', 'FullBackgroundShutdown'))
         for entry in entries:
             stats = ['--execution-stats'] if entry in ('FullParallelArrays', 'FullParallelGraphs') else []
             run([runner, *stats, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly], assembly + '-' + entry, 30)
@@ -82,7 +82,7 @@ def main():
             results.append(dict(assembly=assembly, entry=entry, passed=True))
         if assembly == 'ManagedNet10.ApiContracts' and args.execution_profile == 'FULL':
             version = ['--fx-version', args.reference_version] if args.reference_version else []
-            for entry in ('FullWorkerLifecycle', 'FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs'):
+            for entry in ('FullWorkerLifecycle', 'FullMonitor', 'FullWaitHandles', 'FullTypeInitialization', 'FullParallelArrays', 'FullParallelGraphs', 'FullPoolDispatch', 'FullBackgroundShutdown'):
                 run(['dotnet', *version, directory / (assembly + '.dll'), entry], 'stock-runtime-' + entry, 30)
         if assembly == 'ManagedNet10.GcContracts':
             version = ['--fx-version', args.reference_version] if args.reference_version else []

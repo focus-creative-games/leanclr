@@ -3,6 +3,7 @@
 
 namespace leanclr::platform::event_wait
 {
+void wake_stopping_workers();
 intptr_t create(bool manual_reset, bool signaled);
 bool close(intptr_t handle);
 bool set(intptr_t handle, bool signaled);

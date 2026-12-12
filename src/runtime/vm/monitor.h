@@ -10,6 +10,9 @@ class Monitor
 {
   public:
 #if defined(LEANCLR_EXECUTION_FULL)
+#if defined(LEANCLR_EXECUTION_FULL)
+    static void wake_stopping_workers();
+#endif
     static uint64_t get_contention_count();
 #endif
     static void enter(RtObject* obj);

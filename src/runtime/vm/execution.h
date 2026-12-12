@@ -167,6 +167,11 @@ class Execution
         return overlapping_array_claims;
     }
 
+    void request_terminal_poll()
+    {
+        waiters.fetch_add(1, std::memory_order_relaxed);
+    }
+
     bool requested() const
     {
         return waiters.load(std::memory_order_relaxed) != 0;

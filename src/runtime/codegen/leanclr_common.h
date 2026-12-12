@@ -1,6 +1,7 @@
 #pragma once
 #include "vm/calli.h"
 #include "vm/execution.h"
+#include "vm/rt_thread.h"
 #include "aot_result.h"
 #include "interface_dispatch.h"
 
