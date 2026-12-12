@@ -1,0 +1,801 @@
+{
+  "commit": "e16ad32c5ba920ac9517c7934062b87e2fd34e9d",
+  "host": "Windows x64, Intel Core i5-13600KF",
+  "affinity_mask": 4,
+  "shuffle_seed": 20261212,
+  "managed_fixture_sha256": "26934c43c96153f0883e25c7872188ebfd6b0e4a46dc0fa068aa066432b2fdc8",
+  "corelib_sha256": "5b6700e2802afdb2cc4863b096760a66442e89fd6ee5edb718c697ae5cf33ddc",
+  "managed_median_ms": {
+    "IntegerArithmetic": {
+      "full/interpreter": 42.379,
+      "full/aot": 2.172,
+      "stock/jit": 1.905
+    },
+    "ArrayTraversal": {
+      "full/interpreter": 46.222,
+      "full/aot": 1.092,
+      "stock/jit": 0.65
+    },
+    "DelegateInvoke": {
+      "full/interpreter": 640.548,
+      "full/aot": 3.64,
+      "stock/jit": 0.234
+    },
+    "ObjectAllocation": {
+      "full/interpreter": 10.548,
+      "full/aot": 4.674,
+      "stock/jit": 1.212
+    }
+  },
+  "managed_samples": [
+    {
+      "sample": 1,
+      "backend": "full/interpreter",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 42.141
+    },
+    {
+      "sample": 1,
+      "backend": "full/interpreter",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 45.887
+    },
+    {
+      "sample": 1,
+      "backend": "full/interpreter",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 632.356
+    },
+    {
+      "sample": 1,
+      "backend": "full/interpreter",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 11.808
+    },
+    {
+      "sample": 1,
+      "backend": "stock/jit",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 1.903
+    },
+    {
+      "sample": 1,
+      "backend": "stock/jit",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 0.65
+    },
+    {
+      "sample": 1,
+      "backend": "stock/jit",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 0.234
+    },
+    {
+      "sample": 1,
+      "backend": "stock/jit",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 1.212
+    },
+    {
+      "sample": 1,
+      "backend": "full/aot",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.136
+    },
+    {
+      "sample": 1,
+      "backend": "full/aot",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 1.092
+    },
+    {
+      "sample": 1,
+      "backend": "full/aot",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 3.648
+    },
+    {
+      "sample": 1,
+      "backend": "full/aot",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 4.578
+    },
+    {
+      "sample": 2,
+      "backend": "stock/jit",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.02
+    },
+    {
+      "sample": 2,
+      "backend": "stock/jit",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 0.67
+    },
+    {
+      "sample": 2,
+      "backend": "stock/jit",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 0.312
+    },
+    {
+      "sample": 2,
+      "backend": "stock/jit",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 1.38
+    },
+    {
+      "sample": 2,
+      "backend": "full/interpreter",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 42.981
+    },
+    {
+      "sample": 2,
+      "backend": "full/interpreter",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 46.222
+    },
+    {
+      "sample": 2,
+      "backend": "full/interpreter",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 619.884
+    },
+    {
+      "sample": 2,
+      "backend": "full/interpreter",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 10.315
+    },
+    {
+      "sample": 2,
+      "backend": "full/aot",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.431
+    },
+    {
+      "sample": 2,
+      "backend": "full/aot",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 1.028
+    },
+    {
+      "sample": 2,
+      "backend": "full/aot",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 3.576
+    },
+    {
+      "sample": 2,
+      "backend": "full/aot",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 4.784
+    },
+    {
+      "sample": 3,
+      "backend": "stock/jit",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 1.903
+    },
+    {
+      "sample": 3,
+      "backend": "stock/jit",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 0.655
+    },
+    {
+      "sample": 3,
+      "backend": "stock/jit",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 0.234
+    },
+    {
+      "sample": 3,
+      "backend": "stock/jit",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 1.208
+    },
+    {
+      "sample": 3,
+      "backend": "full/aot",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.133
+    },
+    {
+      "sample": 3,
+      "backend": "full/aot",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 1.137
+    },
+    {
+      "sample": 3,
+      "backend": "full/aot",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 3.959
+    },
+    {
+      "sample": 3,
+      "backend": "full/aot",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 4.674
+    },
+    {
+      "sample": 3,
+      "backend": "full/interpreter",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 42.374
+    },
+    {
+      "sample": 3,
+      "backend": "full/interpreter",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 46.003
+    },
+    {
+      "sample": 3,
+      "backend": "full/interpreter",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 615.815
+    },
+    {
+      "sample": 3,
+      "backend": "full/interpreter",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 9.821
+    },
+    {
+      "sample": 4,
+      "backend": "full/aot",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.192
+    },
+    {
+      "sample": 4,
+      "backend": "full/aot",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 1.17
+    },
+    {
+      "sample": 4,
+      "backend": "full/aot",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 3.429
+    },
+    {
+      "sample": 4,
+      "backend": "full/aot",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 4.64
+    },
+    {
+      "sample": 4,
+      "backend": "full/interpreter",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 42.313
+    },
+    {
+      "sample": 4,
+      "backend": "full/interpreter",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 46.568
+    },
+    {
+      "sample": 4,
+      "backend": "full/interpreter",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 640.548
+    },
+    {
+      "sample": 4,
+      "backend": "full/interpreter",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 10.972
+    },
+    {
+      "sample": 4,
+      "backend": "stock/jit",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 1.904
+    },
+    {
+      "sample": 4,
+      "backend": "stock/jit",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 0.65
+    },
+    {
+      "sample": 4,
+      "backend": "stock/jit",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 0.234
+    },
+    {
+      "sample": 4,
+      "backend": "stock/jit",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 2.459
+    },
+    {
+      "sample": 5,
+      "backend": "full/aot",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.339
+    },
+    {
+      "sample": 5,
+      "backend": "full/aot",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 1.068
+    },
+    {
+      "sample": 5,
+      "backend": "full/aot",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 3.64
+    },
+    {
+      "sample": 5,
+      "backend": "full/aot",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 4.814
+    },
+    {
+      "sample": 5,
+      "backend": "stock/jit",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 1.997
+    },
+    {
+      "sample": 5,
+      "backend": "stock/jit",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 0.665
+    },
+    {
+      "sample": 5,
+      "backend": "stock/jit",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 0.234
+    },
+    {
+      "sample": 5,
+      "backend": "stock/jit",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 1.364
+    },
+    {
+      "sample": 5,
+      "backend": "full/interpreter",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 43.962
+    },
+    {
+      "sample": 5,
+      "backend": "full/interpreter",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 52.473
+    },
+    {
+      "sample": 5,
+      "backend": "full/interpreter",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 659.349
+    },
+    {
+      "sample": 5,
+      "backend": "full/interpreter",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 10.548
+    },
+    {
+      "sample": 6,
+      "backend": "full/interpreter",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 45.449
+    },
+    {
+      "sample": 6,
+      "backend": "full/interpreter",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 52.544
+    },
+    {
+      "sample": 6,
+      "backend": "full/interpreter",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 677.689
+    },
+    {
+      "sample": 6,
+      "backend": "full/interpreter",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 10.841
+    },
+    {
+      "sample": 6,
+      "backend": "stock/jit",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 1.905
+    },
+    {
+      "sample": 6,
+      "backend": "stock/jit",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 0.65
+    },
+    {
+      "sample": 6,
+      "backend": "stock/jit",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 0.234
+    },
+    {
+      "sample": 6,
+      "backend": "stock/jit",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 1.146
+    },
+    {
+      "sample": 6,
+      "backend": "full/aot",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.141
+    },
+    {
+      "sample": 6,
+      "backend": "full/aot",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 1.342
+    },
+    {
+      "sample": 6,
+      "backend": "full/aot",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 3.452
+    },
+    {
+      "sample": 6,
+      "backend": "full/aot",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 4.541
+    },
+    {
+      "sample": 7,
+      "backend": "stock/jit",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.073
+    },
+    {
+      "sample": 7,
+      "backend": "stock/jit",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 0.647
+    },
+    {
+      "sample": 7,
+      "backend": "stock/jit",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 0.241
+    },
+    {
+      "sample": 7,
+      "backend": "stock/jit",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 1.154
+    },
+    {
+      "sample": 7,
+      "backend": "full/aot",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 2.172
+    },
+    {
+      "sample": 7,
+      "backend": "full/aot",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 1.032
+    },
+    {
+      "sample": 7,
+      "backend": "full/aot",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 3.648
+    },
+    {
+      "sample": 7,
+      "backend": "full/aot",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 4.701
+    },
+    {
+      "sample": 7,
+      "backend": "full/interpreter",
+      "name": "IntegerArithmetic",
+      "iterations": 1200000,
+      "checksum": 1456828369,
+      "ms": 42.379
+    },
+    {
+      "sample": 7,
+      "backend": "full/interpreter",
+      "name": "ArrayTraversal",
+      "iterations": 5000,
+      "checksum": 20809201152,
+      "ms": 45.858
+    },
+    {
+      "sample": 7,
+      "backend": "full/interpreter",
+      "name": "DelegateInvoke",
+      "iterations": 500000,
+      "checksum": 1625315017520,
+      "ms": 670.307
+    },
+    {
+      "sample": 7,
+      "backend": "full/interpreter",
+      "name": "ObjectAllocation",
+      "iterations": 120000,
+      "checksum": 14400000000,
+      "ms": 9.829
+    }
+  ],
+  "resource_samples": [
+    {
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.503,
+      "membership_pair_ns": 34.8,
+      "vm_startup_ms": 26.5157,
+      "full_gc_ms": 1.0504,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29360128,
+      "checksum": 14207576
+    },
+    {
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.937,
+      "membership_pair_ns": 33.915,
+      "vm_startup_ms": 28.7206,
+      "full_gc_ms": 1.1799,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29401088,
+      "checksum": 4297032
+    },
+    {
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.18,
+      "membership_pair_ns": 85.195,
+      "vm_startup_ms": 30.7428,
+      "full_gc_ms": 1.1091,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29360128,
+      "checksum": 12952328
+    },
+    {
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.248,
+      "membership_pair_ns": 33.625,
+      "vm_startup_ms": 32.4123,
+      "full_gc_ms": 1.0847,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29405184,
+      "checksum": 33137144
+    },
+    {
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.418,
+      "membership_pair_ns": 33.736,
+      "vm_startup_ms": 27.6081,
+      "full_gc_ms": 1.0947,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29401088,
+      "checksum": 15119896
+    },
+    {
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 5.967,
+      "membership_pair_ns": 32.655,
+      "vm_startup_ms": 27.6677,
+      "full_gc_ms": 1.0727,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29401088,
+      "checksum": 2600088
+    },
+    {
+      "handles": 16384,
+      "objects": 8192,
+      "iterations": 100000,
+      "slot_ns": 6.05,
+      "membership_pair_ns": 32.039,
+      "vm_startup_ms": 26.3647,
+      "full_gc_ms": 1.0312,
+      "managed_heap_bytes": 2416280,
+      "wasm_heap_bytes": 0,
+      "peak_rss_bytes": 29401088,
+      "checksum": 12990088
+    }
+  ],
+  "binary_bytes": {
+    "full/interpreter": 1242112,
+    "full/aot": 1695744
+  }
+}
