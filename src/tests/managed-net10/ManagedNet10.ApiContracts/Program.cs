@@ -332,6 +332,19 @@ internal static class Program
             Check(files.Length == 1 && Path.GetFileName(files[0]) == "renamed.txt", "directory enumeration");
             File.Delete(renamed);
             Check(!File.Exists(renamed), "file deletion");
+            var expected = new HashSet<string>();
+            for (int i = 0; i < 96; ++i)
+            {
+                var name = "entry-\u03bb-" + i + ".txt";
+                expected.Add(name);
+                using var empty = File.Create(Path.Combine(directory.FullName, name));
+            }
+            foreach (var path in Directory.EnumerateFiles(directory.FullName))
+            {
+                Check(expected.Remove(Path.GetFileName(path)), "duplicate or unexpected directory entry");
+                File.Delete(path);
+            }
+            Check(expected.Count == 0, "directory batch omitted entries");
         }
         finally { directory.Delete(true); }
     }

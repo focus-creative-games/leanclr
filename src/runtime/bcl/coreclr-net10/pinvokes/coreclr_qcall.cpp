@@ -3232,7 +3232,6 @@ RtResultVoid kernel32_create_file_private_ptr_invoker(metadata::RtManagedMethodP
 }
 
 #if defined(LEANCLR_EXECUTION_FULL)
-#ifdef LEANCLR_PLATFORM_WIN
 RtResultVoid ntdll_query_directory_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
                                            interp::RtStackObject* ret) noexcept
 {
@@ -3244,7 +3243,6 @@ RtResultVoid ntdll_query_directory_invoker(metadata::RtManagedMethodPointer, con
     Op::set_return(ret, result);
     RET_VOID_OK();
 }
-#endif
 
 template <bool (*operation)(intptr_t)>
 RtResultVoid kernel32_handle_operation(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
@@ -6642,8 +6640,8 @@ void register_coreclr_qcall_pinvokes() noexcept
 #if defined(LEANCLR_EXECUTION_FULL)
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<FlushFileBuffers>g____PInvoke|119_0", nullptr,
                                    kernel32_handle_operation<platform::Kernel32::flush_file_buffers>);
-#ifdef LEANCLR_PLATFORM_WIN
     vm::PInvokes::register_pinvoke("Interop/NtDll::NtQueryDirectoryFile", nullptr, ntdll_query_directory_invoker);
+#ifdef LEANCLR_PLATFORM_WIN
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<FindClose>g____PInvoke|114_0", nullptr, kernel32_handle_operation<platform::Kernel32::find_close>);
 #endif
     vm::PInvokes::register_pinvoke("Interop/Kernel32::<CreateDirectoryPrivate>g____PInvoke|61_0", nullptr, kernel32_create_directory_private_ptr_invoker);

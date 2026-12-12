@@ -36,6 +36,9 @@
 #ifndef LEANCLR_PLATFORM_WIN
 #include <errno.h>
 #include <fcntl.h>
+#if defined(LEANCLR_EXECUTION_FULL)
+#include <dirent.h>
+#endif
 #include <cstdlib>
 #include <sys/stat.h>
 #if defined(LEANCLR_EXECUTION_FULL) && defined(__linux__)
@@ -189,6 +192,10 @@ bool utf16_path_to_utf8(const Utf16Char* path, utils::Utf8StringBuilder& utf8)
         return false;
     }
     utf8.append_utf16_str(path, static_cast<size_t>(utils::StringUtil::get_utf16chars_length(path)));
+#if defined(LEANCLR_EXECUTION_FULL)
+    // The Windows-flavor CoreLib joins paths with backslashes even on POSIX.
+    std::replace(utf8.get_mut_chars(), utf8.get_mut_chars() + utf8.length(), '\\', '/');
+#endif
     utf8.sure_null_terminator_but_not_append();
     return true;
 }
@@ -742,6 +749,111 @@ bool Kernel32::find_close(intptr_t handle)
 {
     return ::FindClose(reinterpret_cast<HANDLE>(handle)) != 0;
 }
+#else
+int32_t Kernel32::query_directory(intptr_t file, intptr_t event, intptr_t apc, void* context, void* status, void* buffer, uint32_t length, int32_t info_class,
+                                  uint8_t single, void* pattern, uint8_t restart)
+{
+    constexpr int32_t no_more = static_cast<int32_t>(0x80000006);
+    constexpr int32_t invalid = static_cast<int32_t>(0xc000000d);
+    constexpr int32_t unsupported = static_cast<int32_t>(0xc00000bb);
+    if (!status || !buffer)
+        return invalid;
+    auto finish = [&](int32_t code, size_t bytes)
+    {
+        const uintptr_t result[] = {static_cast<uint32_t>(code), bytes};
+        std::memcpy(status, result, sizeof(result));
+        return code;
+    };
+    if (info_class != 2 || event || apc || context || pattern)
+        return finish(unsupported, 0);
+    if (length < 68)
+        return finish(invalid, 0);
+    // dup shares the directory cursor with the file handle. Restore the precise
+    // readdir cookie before closing the buffered stream so the next batch resumes.
+    int fd = ::dup(static_cast<int>(file));
+    if (fd < 0)
+        return finish(static_cast<int32_t>(0xc0000008), 0);
+    DIR* stream = ::fdopendir(fd);
+    if (!stream)
+    {
+        ::close(fd);
+        return finish(static_cast<int32_t>(0xc0000103), 0);
+    }
+    if (restart)
+        ::rewinddir(stream);
+    size_t used = 0, previous = 0;
+    int32_t code = no_more;
+    long resume;
+    auto* out = static_cast<uint8_t*>(buffer);
+    for (;;)
+    {
+        resume = ::telldir(stream);
+        errno = 0;
+        auto* entry = ::readdir(stream);
+        if (!entry)
+        {
+            if (errno)
+                code = static_cast<int32_t>(0xc0000185);
+            break;
+        }
+        struct stat st;
+        if (::fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) < 0)
+        {
+            if (errno == ENOENT)
+                continue;
+            code = static_cast<int32_t>(errno == EACCES ? 0xc0000022 : 0xc0000185);
+            break;
+        }
+        utils::Utf16StringBuilder name;
+        name.append_utf8_str(entry->d_name);
+        uint32_t bytes = static_cast<uint32_t>(name.length() * sizeof(Utf16Char));
+        size_t record = (68 + bytes + 7) & ~size_t(7);
+        if (record > length - used)
+        {
+            if (!used)
+                code = static_cast<int32_t>(0x80000005);
+            break;
+        }
+        if (used)
+        {
+            uint32_t distance = static_cast<uint32_t>(used - previous);
+            std::memcpy(out + previous, &distance, sizeof(distance));
+        }
+        auto* start = out + used;
+        std::memset(start, 0, 68);
+        const int64_t values[6] = {stat_birth_time(st),
+                                   stat_access_time(st),
+                                   stat_write_time(st),
+                                   stat_change_time(st),
+                                   static_cast<int64_t>(st.st_size),
+                                   static_cast<int64_t>(st.st_blocks) * 512};
+        std::memcpy(start + 8, values, sizeof(values));
+        uint32_t attributes = attributes_from_stat(st, entry->d_name);
+        if (S_ISLNK(st.st_mode))
+        {
+            attributes |= 0x400; // FILE_ATTRIBUTE_REPARSE_POINT
+            struct stat target;
+            if (::fstatat(fd, entry->d_name, &target, 0) == 0 && S_ISDIR(target.st_mode))
+                attributes |= kFileAttributeDirectory;
+        }
+        std::memcpy(start + 56, &attributes, sizeof(attributes));
+        std::memcpy(start + 60, &bytes, sizeof(bytes));
+        std::memcpy(start + 68, name.get_const_chars(), bytes);
+        previous = used;
+        used += record;
+        code = 0;
+        if (single)
+        {
+            resume = ::telldir(stream);
+            break;
+        }
+    }
+    if (resume < 0 || ::lseek(fd, resume, SEEK_SET) < 0)
+        code = static_cast<int32_t>(0xc0000185);
+    ::closedir(stream);
+    return finish(code, used);
+}
+
 #endif
 #endif
 
@@ -1970,6 +2082,24 @@ intptr_t Kernel32::create_file_private(const Utf16Char* name, int32_t desired_ac
     (void)security_attributes;
     (void)template_file;
     int32_t error = 0;
+#if defined(LEANCLR_EXECUTION_FULL)
+    utils::Utf16StringBuilder normalized;
+    if (name)
+    {
+        for (const auto* cursor = name; *cursor; ++cursor)
+        {
+            if (*cursor == '\\')
+            {
+                auto length = static_cast<size_t>(utils::StringUtil::get_utf16chars_length(name));
+                normalized.resize(length);
+                std::replace_copy(name, name + length, normalized.get_mut_chars(), static_cast<Utf16Char>('\\'), static_cast<Utf16Char>('/'));
+                normalized.sure_null_terminator_but_not_append();
+                name = normalized.get_const_chars();
+                break;
+            }
+        }
+    }
+#endif
     intptr_t handle = os::File::open(name, creation_disposition, file_access_from_desired_access(desired_access), share_mode, flags_and_attributes, &error);
     if (handle == os::File::kInvalidHandle)
     {

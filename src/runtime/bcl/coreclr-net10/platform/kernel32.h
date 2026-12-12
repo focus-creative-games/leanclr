@@ -55,9 +55,9 @@ class Kernel32
     static bool read_file(intptr_t handle, void* buffer, uint32_t size, uint32_t* transferred, void* overlapped);
     static bool write_file(intptr_t handle, void* buffer, uint32_t size, uint32_t* transferred, void* overlapped);
     static bool flush_file_buffers(intptr_t handle);
-#ifdef LEANCLR_PLATFORM_WIN
     static int32_t query_directory(intptr_t file, intptr_t event, intptr_t apc, void* context, void* status, void* buffer, uint32_t length, int32_t info_class,
                                    uint8_t single, void* pattern, uint8_t restart);
+#ifdef LEANCLR_PLATFORM_WIN
     static bool find_close(intptr_t handle);
 #endif
 #endif
