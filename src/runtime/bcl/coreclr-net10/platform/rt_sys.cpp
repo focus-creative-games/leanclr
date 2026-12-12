@@ -195,7 +195,9 @@ static intptr_t extract_safe_handle_raw_handle(vm::RtObject* safe_handle_obj)
 #endif
 } // namespace
 
-#ifndef LEANCLR_PLATFORM_WIN
+#if !defined(LEANCLR_PLATFORM_WIN) && defined(LEANCLR_EXECUTION_FULL)
+static thread_local int32_t s_last_win32_error = 0;
+#elif !defined(LEANCLR_PLATFORM_WIN)
 static int32_t s_last_win32_error = 0;
 #endif
 
