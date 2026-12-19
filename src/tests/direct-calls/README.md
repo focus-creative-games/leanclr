@@ -1,0 +1,18 @@
+# LeanAOT direct calls
+
+Run `python scripts/test/direct-calls.py --inventory-only` to compare literal
+registration names in C++ tables and registration calls with the active
+profile's icall and intrinsic bindings. Computed names are outside this scan.
+Use exact signatures for overloads. Keep only intentional exceptions in
+`non-direct.json`, grouped by reason. Stale exceptions fail the check.
+
+For a direct API, expose a typed native implementation in a header, reuse it
+in the interpreter adapter and add its binding to the profile. Add the BCL
+signature to `direct-tests.txt` to exercise the generated call site.
+
+Run `python scripts/test/direct-calls.py` for Mono. For CoreCLR append
+`--runtime <directory containing System.Private.CoreLib.dll>` and add
+`--full` on coreclr-full. The fixture emits IL using the actual BCL signatures,
+including private methods. The check verifies each generated C++ call target
+and links against the runtime. Synthetic calls are never executed because
+they can have host side effects. Use runtime tests for behavior.

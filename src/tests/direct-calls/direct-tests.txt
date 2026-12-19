@@ -1,0 +1,7 @@
+System.Math::Sqrt(System.Double)
+System.String::get_Length
+System.Threading.Interlocked::Add(System.Int32&,System.Int32)
+System.Threading.Interlocked::Add(System.Int64&,System.Int64)
+System.Threading.Interlocked::MemoryBarrier
+System.Threading.Interlocked::MemoryBarrierProcessWide()
+System.Threading.WaitHandle::Wait_internal(System.IntPtr*,System.Int32,System.Boolean,System.Int32)
