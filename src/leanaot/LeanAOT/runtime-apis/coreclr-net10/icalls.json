@@ -728,5 +728,355 @@
     "name": "System.MathF::SinCos(System.Single,System.Single*,System.Single*)",
     "func": "sin_cos<float>",
     "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Array::GetValue(System.Int32[])",
+    "func": "SystemArray::get_value",
+    "header": "bcl/coreclr-net10/icalls/system_array.h"
+  },
+  {
+    "name": "System.Array::SetValue(System.Object,System.Int32[])",
+    "func": "SystemArray::set_value",
+    "header": "bcl/coreclr-net10/icalls/system_array.h"
+  },
+  {
+    "name": "System.Buffer::BulkMoveWithWriteBarrierInternal(System.Byte&,System.Byte&,System.UIntPtr)",
+    "func": "SystemBuffer::bulk_move_with_write_barrier_internal",
+    "header": "bcl/coreclr-net10/icalls/system_buffer.h"
+  },
+  {
+    "name": "System.Enum::InternalGetUnderlyingType(System.RuntimeType)",
+    "func": "SystemEnum::internal_get_underlying_type",
+    "header": "bcl/coreclr-net10/icalls/system_enum.h"
+  },
+  {
+    "name": "System.Enum::InternalBoxEnum(System.RuntimeTypeHandle,System.Int64)",
+    "func": "SystemEnum::internal_box_enum",
+    "header": "bcl/coreclr-net10/icalls/system_enum.h"
+  },
+  {
+    "name": "System.Environment::get_HasShutdownStarted()",
+    "func": "SystemEnvironment::get_has_shutdown_started",
+    "header": "bcl/coreclr-net10/icalls/system_environment.h"
+  },
+  {
+    "name": "System.Environment::get_MachineName()",
+    "func": "SystemEnvironment::get_machine_name",
+    "header": "bcl/coreclr-net10/icalls/system_environment.h"
+  },
+  {
+    "name": "System.Environment::get_TickCount()",
+    "func": "SystemEnvironment::get_tick_count",
+    "header": "bcl/coreclr-net10/icalls/system_environment.h"
+  },
+  {
+    "name": "System.Environment::get_UserName()",
+    "func": "SystemEnvironment::get_user_name",
+    "header": "bcl/coreclr-net10/icalls/system_environment.h"
+  },
+  {
+    "name": "System.Environment::Exit(System.Int32)",
+    "func": "SystemEnvironment::exit",
+    "header": "bcl/coreclr-net10/icalls/system_environment.h"
+  },
+  {
+    "name": "System.Environment::GetCommandLineArgs()",
+    "func": "SystemEnvironment::get_command_line_args",
+    "header": "bcl/coreclr-net10/icalls/system_environment.h"
+  },
+  {
+    "name": "System.Environment::get_ProcessorCount()",
+    "func": "SystemEnvironment::get_processor_count",
+    "header": "bcl/coreclr-net10/icalls/system_environment.h"
+  },
+  {
+    "name": "System.GC::GetGeneration(System.Object)",
+    "func": "SystemGC::get_generation",
+    "header": "bcl/coreclr-net10/icalls/system_gc.h"
+  },
+  {
+    "name": "System.GC::WaitForPendingFinalizers()",
+    "func": "SystemGC::wait_for_pending_finalizers",
+    "header": "bcl/coreclr-net10/icalls/system_gc.h"
+  },
+  {
+    "name": "System.GC::SuppressFinalize(System.Object)",
+    "func": "SystemGC::suppress_finalize",
+    "header": "bcl/coreclr-net10/icalls/system_gc.h"
+  },
+  {
+    "name": "System.GC::ReRegisterForFinalize(System.Object)",
+    "func": "SystemGC::reregister_for_finalize",
+    "header": "bcl/coreclr-net10/icalls/system_gc.h"
+  },
+  {
+    "name": "System.GC::GetMemoryInfo(System.GCMemoryInfoData,System.Int32)",
+    "func": "SystemGC::get_memory_info",
+    "header": "bcl/coreclr-net10/icalls/system_gc.h"
+  },
+  {
+    "name": "System.Reflection.FieldInfo::GetRawConstantValue()",
+    "func": "SystemReflectionRuntimeFieldInfo::get_raw_const_value",
+    "header": "bcl/coreclr-net10/icalls/system_reflection_runtimefieldinfo.h"
+  },
+  {
+    "name": "System.Reflection.RtFieldInfo::GetRawConstantValue()",
+    "func": "SystemReflectionRuntimeFieldInfo::get_raw_const_value",
+    "header": "bcl/coreclr-net10/icalls/system_reflection_runtimefieldinfo.h"
+  },
+  {
+    "name": "System.RuntimeType::MakePointerType()",
+    "func": "SystemRuntimeType::make_pointer_type",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::MakeGenericType(System.Type[])",
+    "func": "SystemRuntimeType::make_generic_type",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_DeclaringMethod()",
+    "func": "SystemRuntimeType::get_declaring_method",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_DeclaringType()",
+    "func": "SystemRuntimeType::get_declaring_type",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_Name()",
+    "func": "SystemRuntimeType::get_name",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_Namespace()",
+    "func": "SystemRuntimeType::get_namespace",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::GetInterfaces()",
+    "func": "SystemRuntimeType::get_interfaces",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::GetToken(System.RuntimeType)",
+    "func": "SystemRuntimeTypeHandle::get_metadata_token",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::GetAssemblyIfExists(System.RuntimeType)",
+    "func": "SystemRuntimeTypeHandle::get_assembly",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::GetNumVirtuals(System.RuntimeType)",
+    "func": "SystemRuntimeTypeHandle::get_num_virtuals",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::InternalAllocNoChecks_FastPath(System.Runtime.CompilerServices.MethodTable*)",
+    "func": "SystemRuntimeTypeHandle::internal_alloc_no_checks_fast_path",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.RuntimeHelpers::get_OffsetToStringData()",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::get_offset_to_string_data",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.RuntimeHelpers::GetObjectValue(System.Object)",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::get_object_value",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.RuntimeHelpers::GetHashCode(System.Object)",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::get_hash_code",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.RuntimeHelpers::TryGetHashCode(System.Object)",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::get_hash_code",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.DependentHandle::InternalAlloc(System.Object,System.Object)",
+    "func": "SystemRuntimeDependentHandle::internal_alloc",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_dependenthandle.h"
+  },
+  {
+    "name": "System.Runtime.DependentHandle::InternalGetDependent(System.IntPtr)",
+    "func": "SystemRuntimeDependentHandle::internal_get_dependent",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_dependenthandle.h"
+  },
+  {
+    "name": "System.Runtime.DependentHandle::InternalGetTargetAndDependent(System.IntPtr,System.Object&)",
+    "func": "SystemRuntimeDependentHandle::internal_get_target_and_dependent",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_dependenthandle.h"
+  },
+  {
+    "name": "System.Runtime.DependentHandle::InternalSetTargetToNull(System.IntPtr)",
+    "func": "SystemRuntimeDependentHandle::internal_set_target_to_null",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_dependenthandle.h"
+  },
+  {
+    "name": "System.Runtime.DependentHandle::InternalSetDependent(System.IntPtr,System.Object)",
+    "func": "SystemRuntimeDependentHandle::internal_set_dependent",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_dependenthandle.h"
+  },
+  {
+    "name": "System.Runtime.DependentHandle::InternalFree(System.IntPtr)",
+    "func": "SystemRuntimeDependentHandle::internal_free",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_dependenthandle.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.GCHandle::_InternalAlloc(System.Object,System.Runtime.InteropServices.GCHandleType)",
+    "func": "SystemRuntimeInteropServicesGCHandle::internal_alloc",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_gchandle.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.GCHandle::_InternalFree(System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesGCHandle::internal_free",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_gchandle.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.GCHandle::InternalSet(System.IntPtr,System.Object)",
+    "func": "SystemRuntimeInteropServicesGCHandle::internal_set",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_gchandle.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.GCHandle::InternalCompareExchange(System.IntPtr,System.Object,System.Object)",
+    "func": "SystemRuntimeInteropServicesGCHandle::internal_compare_exchange",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_gchandle.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::AllocHGlobal(System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesMarshal::alloc_hglobal",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::ReAllocHGlobal(System.IntPtr,System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesMarshal::re_alloc_hglobal",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::FreeHGlobal(System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesMarshal::free_hglobal",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::AllocCoTaskMem(System.Int32)",
+    "func": "SystemRuntimeInteropServicesMarshal::alloc_co_task_mem",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::ReAllocCoTaskMem(System.IntPtr,System.Int32)",
+    "func": "SystemRuntimeInteropServicesMarshal::re_alloc_co_task_mem",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::FreeCoTaskMem(System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesMarshal::free_co_task_mem",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::PtrToStringAnsi(System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesMarshal::ptr_to_string_ansi",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::PtrToStringAnsi(System.IntPtr,System.Int32)",
+    "func": "SystemRuntimeInteropServicesMarshal::ptr_to_string_ansi_len",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::PtrToStringUni(System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesMarshal::ptr_to_string_uni",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::PtrToStringUni(System.IntPtr,System.Int32)",
+    "func": "SystemRuntimeInteropServicesMarshal::ptr_to_string_uni_len",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::PtrToStringBSTR(System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesMarshal::ptr_to_string_bstr",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::FreeBSTR(System.IntPtr)",
+    "func": "SystemRuntimeInteropServicesMarshal::free_bstr",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::PtrToStructure(System.IntPtr,System.Object)",
+    "func": "SystemRuntimeInteropServicesMarshal::ptr_to_structure",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::StructureToPtr(System.Object,System.IntPtr,System.Boolean)",
+    "func": "SystemRuntimeInteropServicesMarshal::structure_to_ptr",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::DestroyStructure(System.IntPtr,System.Type)",
+    "func": "SystemRuntimeInteropServicesMarshal::destroy_structure",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::SizeOf(System.Type)",
+    "func": "SystemRuntimeInteropServicesMarshal::sizeof_type",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::UnsafeAddrOfPinnedArrayElement(System.Array,System.Int32)",
+    "func": "SystemRuntimeInteropServicesMarshal::unsafe_addr_of_pinned_array_element",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::GetLastWin32Error()",
+    "func": "SystemRuntimeInteropServicesMarshal::get_last_win32_error",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::PrelinkAll(System.Type)",
+    "func": "SystemRuntimeInteropServicesMarshal::prelink_all",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::Prelink(System.Reflection.MethodInfo)",
+    "func": "SystemRuntimeInteropServicesMarshal::prelink",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Threading.Monitor::Enter(System.Object)",
+    "func": "SystemThreadingMonitor::enter",
+    "header": "bcl/coreclr-net10/icalls/system_threading_monitor.h"
+  },
+  {
+    "name": "System.Threading.Monitor::Exit(System.Object)",
+    "func": "SystemThreadingMonitor::exit",
+    "header": "bcl/coreclr-net10/icalls/system_threading_monitor.h"
+  },
+  {
+    "name": "System.Threading.Monitor::TryEnter_FastPath(System.Object)",
+    "func": "SystemThreadingMonitor::try_enter_fast_path",
+    "header": "bcl/coreclr-net10/icalls/system_threading_monitor.h"
+  },
+  {
+    "name": "System.Threading.Monitor::TryEnter_FastPath_WithTimeout(System.Object,System.Int32)",
+    "func": "SystemThreadingMonitor::try_enter_fast_path_with_timeout",
+    "header": "bcl/coreclr-net10/icalls/system_threading_monitor.h"
+  },
+  {
+    "name": "System.Threading.Monitor::Exit_FastPath(System.Object)",
+    "func": "SystemThreadingMonitor::exit_fast_path",
+    "header": "bcl/coreclr-net10/icalls/system_threading_monitor.h"
+  },
+  {
+    "name": "System.Threading.Monitor::IsEnteredNative(System.Object)",
+    "func": "SystemThreadingMonitor::is_entered_native",
+    "header": "bcl/coreclr-net10/icalls/system_threading_monitor.h"
   }
 ]
