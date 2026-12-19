@@ -1,0 +1,2 @@
+System.Net.NetworkInformation.CommonUnixIPGlobalProperties::getdomainname(System.Byte[],System.Int32)
+System.Net.NetworkInformation.CommonUnixIPGlobalProperties::gethostname(System.Byte[],System.Int32)

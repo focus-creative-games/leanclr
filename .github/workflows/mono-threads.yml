@@ -43,6 +43,11 @@ jobs:
           chmod +x "$RUNNER_TEMP/mono-reference"
           echo "LEANCLR_MONO_BCL=$PWD/out/reference" >> "$GITHUB_ENV"
           echo "LEANCLR_MONO_REFERENCE=$RUNNER_TEMP/mono-reference" >> "$GITHUB_ENV"
+      - if: matrix.os == 'ubuntu-24.04' && matrix.args == '--sanitizers address,undefined'
+        run: python scripts/test/direct-calls.py --mono-unix "$LEANCLR_MONO_BCL"
+        env:
+          CC: clang
+          CXX: clang++
       - run: python scripts/test/aot-hotspots.py ${{ matrix.args }} ${{ runner.os == 'Linux' && '--btls' || '' }}
         env:
           DOTNET_ROLL_FORWARD: LatestPatch

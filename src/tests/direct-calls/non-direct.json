@@ -1,0 +1,11 @@
+{
+  "Windows NT PInvoke overrides": [
+    "Interop/NtDll::NtCreateFile(System.IntPtr&,Interop/NtDll/DesiredAccess,Interop/NtDll/OBJECT_ATTRIBUTES&,Interop/NtDll/IO_STATUS_BLOCK&,System.Int64*,System.IO.FileAttributes,System.IO.FileShare,Interop/NtDll/CreateDisposition,Interop/NtDll/CreateOptions,System.Void*,System.UInt32)",
+    "Interop/NtDll::NtQueryDirectoryFile(System.IntPtr,System.IntPtr,System.IntPtr,System.IntPtr,Interop/NtDll/IO_STATUS_BLOCK&,System.IntPtr,System.UInt32,Interop/NtDll/FILE_INFORMATION_CLASS,Interop/BOOLEAN,Interop/UNICODE_STRING*,Interop/BOOLEAN)",
+    "Interop/NtDll::RtlNtStatusToDosError(System.Int32)"
+  ],
+  "optional BTLS overrides are installed only after loading the host library": [
+    "Mono.Btls.MonoBtlsX509::GetSubjectNameHash()",
+    "Mono.Btls.MonoBtlsX509Store::AddCollection(System.Security.Cryptography.X509Certificates.X509CertificateCollection,Mono.Btls.MonoBtlsX509TrustKind)"
+  ]
+}
