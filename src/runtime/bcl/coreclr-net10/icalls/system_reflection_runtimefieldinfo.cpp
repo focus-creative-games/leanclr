@@ -23,6 +23,8 @@ RtResult<const metadata::RtFieldInfo*> get_field_handle_from_object(vm::RtObject
     return vm::Reflection::get_field_info_from_handle_arg(obj);
 }
 
+} // namespace
+
 RtResult<bool> rt_field_info_equals(vm::RtObject* self, vm::RtObject* other) noexcept
 {
     if (self == other)
@@ -38,7 +40,6 @@ RtResult<bool> rt_field_info_equals(vm::RtObject* self, vm::RtObject* other) noe
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtFieldInfo*, other_field, get_field_handle_from_object(other));
     RET_OK(self_field == other_field);
 }
-} // namespace
 
 // ========== Implementation Functions ==========
 

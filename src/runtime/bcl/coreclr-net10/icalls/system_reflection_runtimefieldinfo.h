@@ -6,6 +6,7 @@ namespace leanclr
 {
 namespace icalls
 {
+RtResult<bool> rt_field_info_equals(vm::RtObject* self, vm::RtObject* other) noexcept;
 
 class SystemReflectionRuntimeFieldInfo
 {

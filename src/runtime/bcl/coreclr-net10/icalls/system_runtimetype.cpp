@@ -1136,7 +1136,8 @@ static RtResultVoid get_generic_arguments_internal_invoker(metadata::RtManagedMe
                                                            interp::RtStackObject* ret) noexcept
 {
     auto runtime_type = EvalStackOp::get_param<vm::RtReflectionRuntimeType*>(params, 0);
-    bool runtime_array = EvalStackOp::get_param<bool>(params, 1);
+    // .NET 10 GetGenericArgumentsInternal() has no explicit arguments.
+    constexpr bool runtime_array = true;
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtArray*, result, SystemRuntimeType::get_generic_arguments_internal(runtime_type, runtime_array));
     EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
