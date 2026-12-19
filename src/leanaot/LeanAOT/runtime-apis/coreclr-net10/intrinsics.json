@@ -323,5 +323,295 @@
     "name": "System.Threading.Interlocked::CompareExchange(System.UInt16&,System.UInt16,System.UInt16)",
     "func": "compare_exchange_narrow<uint16_t>",
     "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
+  },
+  {
+    "name": "System.Array::GetFlattenedIndex(System.Int32)",
+    "func": "SystemArray::get_flattened_index_single",
+    "header": "bcl/coreclr-net10/intrinsics/system_array.h"
+  },
+  {
+    "name": "System.Array::get_Length()",
+    "func": "SystemArray::get_length",
+    "header": "bcl/coreclr-net10/intrinsics/system_array.h"
+  },
+  {
+    "name": "System.Array::get_LongLength()",
+    "func": "SystemArray::get_long_length",
+    "header": "bcl/coreclr-net10/intrinsics/system_array.h"
+  },
+  {
+    "name": "System.Buffer::ByteLength(System.Array)",
+    "func": "SystemBuffer::byte_length",
+    "header": "bcl/coreclr-net10/intrinsics/system_buffer.h"
+  },
+  {
+    "name": "System.Buffer::BlockCopy(System.Array,System.Int32,System.Array,System.Int32,System.Int32)",
+    "func": "SystemBuffer::block_copy",
+    "header": "bcl/coreclr-net10/intrinsics/system_buffer.h"
+  },
+  {
+    "name": "System.Buffer::MemoryCopy(System.Void*,System.Void*,System.UInt64,System.UInt64)",
+    "func": "SystemBuffer::memory_copy",
+    "header": "bcl/coreclr-net10/intrinsics/system_buffer.h"
+  },
+  {
+    "name": "System.Runtime.Intrinsics.Vector64::get_IsHardwareAccelerated()",
+    "func": "SystemNumericsVector::get_is_hardware_accelerated",
+    "header": "bcl/coreclr-net10/intrinsics/system_numerics_vector.h"
+  },
+  {
+    "name": "System.Runtime.Intrinsics.Vector128::get_IsHardwareAccelerated()",
+    "func": "SystemNumericsVector::get_is_hardware_accelerated",
+    "header": "bcl/coreclr-net10/intrinsics/system_numerics_vector.h"
+  },
+  {
+    "name": "System.Runtime.Intrinsics.Vector256::get_IsHardwareAccelerated()",
+    "func": "SystemNumericsVector::get_is_hardware_accelerated",
+    "header": "bcl/coreclr-net10/intrinsics/system_numerics_vector.h"
+  },
+  {
+    "name": "System.Runtime.Intrinsics.Vector512::get_IsHardwareAccelerated()",
+    "func": "SystemNumericsVector::get_is_hardware_accelerated",
+    "header": "bcl/coreclr-net10/intrinsics/system_numerics_vector.h"
+  },
+  {
+    "name": "System.Reflection.RtFieldInfo::GetValue(System.Object)",
+    "func": "SystemReflectionRtFieldInfo::get_value",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_rtfieldinfo.h"
+  },
+  {
+    "name": "System.RuntimeType::GetField(System.String,System.Reflection.BindingFlags)",
+    "func": "SystemRuntimeType::get_field",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::GetMethods(System.Reflection.BindingFlags)",
+    "func": "SystemRuntimeType::get_methods",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::GetProperties(System.Reflection.BindingFlags)",
+    "func": "SystemRuntimeType::get_properties",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::GetCustomAttributes(System.Type,System.Boolean)",
+    "func": "SystemRuntimeType::get_custom_attributes",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_BaseType()",
+    "func": "SystemRuntimeType::get_parent_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::GetBaseType()",
+    "func": "SystemRuntimeType::get_parent_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::GetParentType()",
+    "func": "SystemRuntimeType::get_parent_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::IsSubclassOf(System.Type)",
+    "func": "SystemRuntimeType::is_subclass_of",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_IsActualEnum()",
+    "func": "SystemRuntimeType::get_is_actual_enum",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_IsActualInterface()",
+    "func": "SystemRuntimeType::get_is_actual_interface",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::IsDelegate()",
+    "func": "SystemRuntimeType::is_delegate",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_IsGenericType()",
+    "func": "SystemRuntimeType::get_is_generic_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::get_IsGenericTypeDefinition()",
+    "func": "SystemRuntimeType::get_is_generic_type_definition",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::CreateInstanceOfT()",
+    "func": "SystemRuntimeType::create_instance",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeType::CallDefaultStructConstructor(System.Byte&)",
+    "func": "SystemRuntimeType::call_default_struct_constructor",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetype.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::GetRuntimeType(System.Runtime.CompilerServices.MethodTable*)",
+    "func": "SystemRuntimeTypeHandle::get_runtime_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::CanCastTo(System.RuntimeType,System.RuntimeType)",
+    "func": "SystemRuntimeTypeHandle::can_cast_to",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::IsInstanceOfAny(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::is_instance_of",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::IsInstanceOfClass(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::is_instance_of",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::IsInstanceOfInterface(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::is_instance_of",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::IsInstance_Helper(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::is_instance_of",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::ChkCastAny(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::chk_cast",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::ChkCastClass(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::chk_cast",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::ChkCastClassSpecial(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::chk_cast",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::ChkCastInterface(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::chk_cast",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.CastHelpers::ChkCast_Helper(System.Void*,System.Object)",
+    "func": "SystemRuntimeCompilerServicesCastHelpers::chk_cast",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_casthelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.RuntimeHelpers::GetMethodTable(System.Object)",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::get_method_table",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.RuntimeHelpers::GetRawData(System.Object)",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::get_raw_data",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.RuntimeHelpers::ObjectHasComponentSize(System.Object)",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::object_has_component_size",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.MethodTable::GetNumInstanceFieldBytes()",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::get_num_instance_field_bytes",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.MethodTable::GetPrimitiveCorElementType()",
+    "func": "SystemRuntimeCompilerServicesRuntimeHelpers::get_primitive_cor_element_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_runtimehelpers.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::IsPinnable(System.Object)",
+    "func": "SystemRuntimeInteropServicesMarshal::is_pinnable",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.MemoryMarshal::GetArrayDataReference(System.Array)",
+    "func": "SystemRuntimeInteropServicesMemoryMarshal::get_array_data_reference",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_interopservices_memorymarshal.h"
+  },
+  {
+    "name": "System.SpanHelpers::IndexOfNullByte(System.Byte*)",
+    "func": "SystemSpan::index_of_null_byte",
+    "header": "bcl/coreclr-net10/intrinsics/system_span.h"
+  },
+  {
+    "name": "System.SpanHelpers::SequenceEqual(System.Byte&,System.Byte&,System.UIntPtr)",
+    "func": "SystemSpan::sequence_equal",
+    "header": "bcl/coreclr-net10/intrinsics/system_span.h"
+  },
+  {
+    "name": "System.SR::GetResourceString(System.String)",
+    "func": "SystemSR::get_resource_string",
+    "header": "bcl/coreclr-net10/intrinsics/system_sr.h"
+  },
+  {
+    "name": "System.SR::InternalGetResourceString(System.String)",
+    "func": "SystemSR::get_resource_string",
+    "header": "bcl/coreclr-net10/intrinsics/system_sr.h"
+  },
+  {
+    "name": "System.SR::UsingResourceKeys()",
+    "func": "SystemSR::using_resource_keys",
+    "header": "bcl/coreclr-net10/intrinsics/system_sr.h"
+  },
+  {
+    "name": "System.String::GetHashCode()",
+    "func": "SystemString::get_hash_code",
+    "header": "bcl/coreclr-net10/intrinsics/system_string.h"
+  },
+  {
+    "name": "System.String::Equals(System.String,System.String)",
+    "func": "SystemString::equals",
+    "header": "bcl/coreclr-net10/intrinsics/system_string.h"
+  },
+  {
+    "name": "System.String::op_Equality(System.String,System.String)",
+    "func": "SystemString::equals",
+    "header": "bcl/coreclr-net10/intrinsics/system_string.h"
+  },
+  {
+    "name": "System.String::Contains(System.String,System.StringComparison)",
+    "func": "SystemString::contains",
+    "header": "bcl/coreclr-net10/intrinsics/system_string.h"
+  },
+  {
+    "name": "System.Threading.Thread::FastPollGC()",
+    "func": "SystemThreadingThreadIntrinsics::fast_poll_gc",
+    "header": "bcl/coreclr-net10/intrinsics/system_threading_thread_intrinsics.h"
+  },
+  {
+    "name": "System.Type::get_IsEnum()",
+    "func": "SystemType::get_is_enum",
+    "header": "bcl/coreclr-net10/intrinsics/system_type.h"
+  },
+  {
+    "name": "System.RuntimeType::get_IsEnum()",
+    "func": "SystemType::get_is_enum",
+    "header": "bcl/coreclr-net10/intrinsics/system_type.h"
+  },
+  {
+    "name": "System.RuntimeType::IsValueTypeImpl()",
+    "func": "SystemType::get_is_value_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_type.h"
+  },
+  {
+    "name": "System.ValueType::GetHashCode()",
+    "func": "SystemValueType::get_hash_code",
+    "header": "bcl/coreclr-net10/intrinsics/system_valuetype.h"
   }
 ]
