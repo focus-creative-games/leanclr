@@ -948,17 +948,17 @@ utils::Span<vm::InternalCallEntry> SystemThreadingThread::get_internal_call_entr
                                               sizeof(s_internal_call_entries_system_threading_thread) / sizeof(vm::InternalCallEntry));
 }
 
-#if defined(LEANCLR_EXECUTION_FULL)
-static RtResult<int32_t> optimal_spin_count() noexcept
+RtResult<int32_t> SystemThreadingThread::optimal_spin_count() noexcept
 {
     // One processor hint per managed iteration; the BCL handles exponential backoff.
     RET_OK(1);
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
 static RtResultVoid optimal_spin_count_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
                                                interp::RtStackObject* ret) noexcept
 {
-    EvalStackOp::set_return(ret, optimal_spin_count().unwrap());
+    EvalStackOp::set_return(ret, SystemThreadingThread::optimal_spin_count().unwrap());
     RET_VOID_OK();
 }
 #endif

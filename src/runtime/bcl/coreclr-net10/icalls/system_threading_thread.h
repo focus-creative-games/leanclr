@@ -9,6 +9,7 @@ namespace icalls
 class SystemThreadingThread
 {
   public:
+    static RtResult<int32_t> optimal_spin_count() noexcept;
     static utils::Span<vm::InternalCallEntry> get_internal_call_entries() noexcept;
     static utils::Span<vm::InternalCallEntry> get_net10_internal_call_entries() noexcept;
 

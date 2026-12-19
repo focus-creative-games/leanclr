@@ -35,10 +35,9 @@ static RtResultVoid utc_now_invoker(metadata::RtManagedMethodPointer methodPtr, 
     RET_VOID_OK();
 }
 
-#if defined(LEANCLR_EXECUTION_FULL)
-static RtResult<bool> supports_leap_seconds() noexcept
+RtResult<bool> supports_leap_seconds() noexcept
 {
-#ifdef LEANCLR_PLATFORM_WIN
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_PLATFORM_WIN
     static const bool supported = []
     {
         struct
@@ -54,6 +53,7 @@ static RtResult<bool> supports_leap_seconds() noexcept
 #endif
 }
 
+#if defined(LEANCLR_EXECUTION_FULL)
 static RtResultVoid leap_seconds_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
                                          interp::RtStackObject* ret) noexcept
 {

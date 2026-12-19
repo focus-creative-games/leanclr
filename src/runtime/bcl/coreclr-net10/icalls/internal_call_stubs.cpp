@@ -1,5 +1,6 @@
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "internal_call_stubs.h"
+#include "../scalar_api.h"
 
 #include "icall_base.h"
 #include "system_array.h"
@@ -95,7 +96,7 @@ RtResultVoid force_allow_dynamic_code_invoker(metadata::RtManagedMethodPointer, 
 RtResultVoid ensure_dynamic_code_supported_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
                                                    interp::RtStackObject*) noexcept
 {
-    RET_VOID_OK();
+    return ensure_dynamic_code_supported();
 }
 
 void bench_host_write_header() noexcept

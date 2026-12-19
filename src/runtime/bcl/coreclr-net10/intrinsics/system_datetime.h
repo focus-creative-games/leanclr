@@ -6,6 +6,8 @@ namespace leanclr
 {
 namespace intrinsics
 {
+RtResult<bool> supports_leap_seconds() noexcept;
+
 class SystemDateTime
 {
   public:

@@ -10,6 +10,7 @@ namespace icalls
 class SystemIOPath
 {
   public:
+    static RtResult<uint32_t> get_temp_path_buffer(int32_t capacity, Utf16Char* buffer) noexcept;
     static utils::Span<vm::InternalCallEntry> get_internal_call_entries() noexcept;
 
     // System.IO.Path icalls

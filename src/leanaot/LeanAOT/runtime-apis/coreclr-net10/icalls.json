@@ -1258,5 +1258,45 @@
     "name": "System.Reflection.RtFieldInfo::Equals(System.Object)",
     "func": "rt_field_info_equals",
     "header": "bcl/coreclr-net10/icalls/system_reflection_runtimefieldinfo.h"
+  },
+  {
+    "name": "System.Reflection.Emit.AssemblyBuilder::EnsureDynamicCodeSupported()",
+    "func": "ensure_dynamic_code_supported",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Environment::FailFast(System.String)",
+    "func": "environment_fail_fast<leanclr::vm::RtString*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Environment::FailFast(System.String,System.Exception)",
+    "func": "environment_fail_fast<leanclr::vm::RtString*,leanclr::vm::RtObject*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Environment::FailFast(System.String,System.Exception,System.String)",
+    "func": "environment_fail_fast<leanclr::vm::RtString*,leanclr::vm::RtObject*,leanclr::vm::RtString*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Environment::FailFast(System.Threading.StackCrawlMark&,System.String,System.Exception,System.String)",
+    "func": "environment_fail_fast<void*,leanclr::vm::RtString*,leanclr::vm::RtObject*,leanclr::vm::RtString*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Environment::FailFast(System.Runtime.CompilerServices.StackCrawlMarkHandle,System.String,System.Runtime.CompilerServices.ObjectHandleOnStack,System.String)",
+    "func": "environment_fail_fast<void*,leanclr::vm::RtString*,void*,leanclr::vm::RtString*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.IO.Path::<GetTempPath>g__GetTempPathW|62_0(System.Int32,System.Char&)",
+    "func": "SystemIOPath::get_temp_path_buffer",
+    "header": "bcl/coreclr-net10/icalls/system_io_path.h"
+  },
+  {
+    "name": "System.Threading.Thread::get_OptimalMaxSpinWaitsPerSpinIteration()",
+    "func": "SystemThreadingThread::optimal_spin_count",
+    "header": "bcl/coreclr-net10/icalls/system_threading_thread.h"
   }
 ]
