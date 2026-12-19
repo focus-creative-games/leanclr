@@ -1116,6 +1116,8 @@ static RtResultVoid current_process_id_invoker(metadata::RtManagedMethodPointer,
 
 RtResult<int64_t> process_data(int32_t process, int32_t query, int32_t* error) noexcept
 {
+    if (!error)
+        RET_ERR(RtErr::NullReference);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, id, Interop::current_process_id());
     if (id != process || (query != 4 && query != 5))
         RET_ERR(RtErr::NotSupported);
@@ -1126,16 +1128,16 @@ RtResult<int64_t> process_data(int32_t process, int32_t query, int32_t* error) n
     RET_OK(bytes);
 }
 
-#if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
 // The Win32 filesystem wrapper carries an absolute timestamp. Construct
 // a UTC DateTimeOffset so reading it does not require loading local zone data.
 RtResult<DateOffset> file_time_offset(const void* address) noexcept
 {
-    const auto* source = static_cast<const FILETIME*>(address);
-    if (!source)
+    if (!address)
         RET_ERR(RtErr::NullReference);
     interp::RtStackObject utc_arg{};
-    utc_arg.u64 = (uint64_t(source->dwHighDateTime) << 32) | source->dwLowDateTime;
+    uint32_t words[2];
+    std::memcpy(words, address, sizeof(words));
+    utc_arg.u64 = (uint64_t(words[1]) << 32) | words[0];
 
     auto* corlib = metadata::RtModuleDef::get_corlib_module();
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, date_time, corlib->get_class_by_name("System.DateTime", false, true));
@@ -1155,6 +1157,7 @@ RtResult<DateOffset> file_time_offset(const void* address) noexcept
     RET_OK(result);
 }
 
+#if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
 RtResult<intptr_t> crypt_oid_info(uint32_t type, intptr_t key, uint32_t group) noexcept
 {
     RET_OK(reinterpret_cast<intptr_t>(::CryptFindOIDInfo(type, reinterpret_cast<void*>(key), group)));
@@ -1174,10 +1177,6 @@ RtResult<int32_t> network_params(intptr_t address, int32_t* length) noexcept
     RET_OK(static_cast<int32_t>(status));
 }
 #else
-RtResult<DateOffset> file_time_offset(const void* address) noexcept
-{
-    RET_ERR(RtErr::NotSupported);
-}
 
 RtResult<intptr_t> crypt_oid_info(uint32_t type, intptr_t key, uint32_t group) noexcept
 {

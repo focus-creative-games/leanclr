@@ -226,6 +226,8 @@ RtResult<bool> socket_reuse(int32_t) noexcept
 
 RtResult<intptr_t> socket_open(int32_t af, int32_t type, int32_t protocol, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     auto family = native_family(af);
     Socket s = invalid;
@@ -250,6 +252,8 @@ RtResult<intptr_t> socket_open(int32_t af, int32_t type, int32_t protocol, int32
 
 RtResultVoid socket_close(intptr_t handle, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     const auto s = static_cast<Socket>(handle);
     *err = 0;
@@ -263,6 +267,8 @@ RtResultVoid socket_close(intptr_t handle, int32_t* err) noexcept
 
 RtResultVoid socket_listen(intptr_t handle, int32_t value, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     const auto s = static_cast<Socket>(handle);
     *err = 0;
@@ -276,6 +282,8 @@ RtResultVoid socket_listen(intptr_t handle, int32_t value, int32_t* err) noexcep
 
 RtResultVoid socket_shutdown(intptr_t handle, int32_t value, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     const auto s = static_cast<Socket>(handle);
     *err = 0;
@@ -289,6 +297,8 @@ RtResultVoid socket_shutdown(intptr_t handle, int32_t value, int32_t* err) noexc
 
 RtResult<int32_t> socket_available(intptr_t handle, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     const auto s = static_cast<Socket>(handle);
     *err = 0;
@@ -310,6 +320,8 @@ RtResult<int32_t> socket_available(intptr_t handle, int32_t* err) noexcept
 
 RtResultVoid socket_blocking(intptr_t handle, bool blocking, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     const auto s = static_cast<Socket>(handle);
     *err = 0;
@@ -331,6 +343,8 @@ RtResultVoid socket_blocking(intptr_t handle, bool blocking, int32_t* err) noexc
 
 RtResultVoid socket_bind(intptr_t handle, vm::RtObject* endpoint, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     const auto s = static_cast<Socket>(handle);
     *err = 0;
@@ -356,6 +370,8 @@ RtResultVoid socket_bind(intptr_t handle, vm::RtObject* endpoint, int32_t* err) 
 
 RtResultVoid socket_connect(intptr_t handle, vm::RtObject* endpoint, int32_t* err, bool) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     const auto s = static_cast<Socket>(handle);
     *err = 0;
@@ -382,6 +398,8 @@ RtResultVoid socket_connect(intptr_t handle, vm::RtObject* endpoint, int32_t* er
 
 RtResult<intptr_t> socket_accept(intptr_t handle, int32_t* err, bool) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     const auto s = static_cast<Socket>(handle);
     *err = 0;
@@ -426,11 +444,15 @@ static RtResult<vm::RtObject*> socket_endpoint(intptr_t handle, int32_t* err, bo
 
 RtResult<vm::RtObject*> socket_local(intptr_t handle, int32_t, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
     return socket_endpoint(handle, err, true);
 }
 
 RtResult<vm::RtObject*> socket_remote(intptr_t handle, int32_t, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
     return socket_endpoint(handle, err, false);
 }
 
@@ -468,11 +490,15 @@ static RtResult<int32_t> transfer(intptr_t handle, uint8_t* buffer, int32_t len,
 
 RtResult<int32_t> socket_send(intptr_t handle, uint8_t* bytes, int32_t count, int32_t flags, int32_t* err, bool) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
     return transfer<true>(handle, bytes, count, flags, err);
 }
 
 RtResult<int32_t> socket_receive(intptr_t handle, uint8_t* bytes, int32_t count, int32_t flags, int32_t* err, bool) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
     return transfer<false>(handle, bytes, count, flags, err);
 }
 
@@ -566,6 +592,8 @@ static bool map_integer_option(int& level, int& option)
 
 RtResultVoid socket_set_option(intptr_t handle, int32_t level, int32_t option, vm::RtObject* obj, vm::RtArray* bytes, int32_t value, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     *err = 10042;
     if (obj || bytes)
@@ -806,6 +834,8 @@ RtResultVoid io_remove(intptr_t socket_id) noexcept
 
 RtResult<bool> socket_poll(intptr_t handle, int32_t mode, int32_t timeout, int32_t* err) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     bool ready_result = false;
     if (mode < 0 || mode > 2 || timeout < -1)
@@ -851,6 +881,8 @@ RtResult<bool> socket_poll(intptr_t handle, int32_t mode, int32_t timeout, int32
 
 RtResultVoid socket_get_option(intptr_t handle, int32_t level, int32_t option, vm::RtObject** val, int32_t* err) noexcept
 {
+    if (!err || !val)
+        RET_ERR(RtErr::NullReference);
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     *val = nullptr;
     *err = 10042;
@@ -947,11 +979,15 @@ static RtResult<int32_t> datagram(intptr_t socket_id, uint8_t* bytes, int32_t co
 
 RtResult<int32_t> socket_receive_from(intptr_t socket_id, uint8_t* bytes, int32_t count, int32_t flags, vm::RtObject** endpoint, int32_t* err, bool) noexcept
 {
+    if (!err || !endpoint)
+        RET_ERR(RtErr::NullReference);
     return datagram<true>(socket_id, bytes, count, flags, *endpoint, endpoint, err);
 }
 
 RtResult<int32_t> socket_send_to(intptr_t socket_id, uint8_t* bytes, int32_t count, int32_t flags, vm::RtObject* endpoint, int32_t* err, bool) noexcept
 {
+    if (!err)
+        RET_ERR(RtErr::NullReference);
     return datagram<false>(socket_id, bytes, count, flags, endpoint, nullptr, err);
 }
 
