@@ -2853,5 +2853,70 @@
     "name": "Microsoft.Win32.NativeMethods::GetCurrentProcessId()",
     "func": "Interop::current_process_id",
     "header": "icalls/interop.h"
+  },
+  {
+    "name": "System.Configuration.DefaultConfig::get_machine_config_path()",
+    "func": "SystemEnvironment::get_machine_config_path",
+    "header": "icalls/system_environment.h"
+  },
+  {
+    "name": "System.Configuration.DefaultConfig::get_bundled_machine_config()",
+    "func": "SystemEnvironment::get_bundled_machine_config",
+    "header": "icalls/system_environment.h"
+  },
+  {
+    "name": "System.Configuration.InternalConfigurationHost::get_bundled_machine_config()",
+    "func": "SystemEnvironment::get_bundled_machine_config",
+    "header": "icalls/system_environment.h"
+  },
+  {
+    "name": "System.Configuration.InternalConfigurationHost::get_bundled_app_config()",
+    "func": "SystemEnvironment::get_bundled_machine_config",
+    "header": "icalls/system_environment.h"
+  },
+  {
+    "name": "System.Globalization.RegionInfo::construct_internal_region_from_name(System.String)",
+    "func": "construct_region",
+    "header": "icalls/region_api.h"
+  },
+  {
+    "name": "System.RuntimeType::GetCorrespondingInflatedConstructor(System.Reflection.ConstructorInfo)",
+    "func": "inflated_constructor",
+    "header": "icalls/inflated_member_api.h"
+  },
+  {
+    "name": "System.RuntimeType::GetCorrespondingInflatedMethod(System.Reflection.MethodInfo)",
+    "func": "inflated_method",
+    "header": "icalls/inflated_member_api.h"
+  },
+  {
+    "name": "System.IO.MonoIO::SetLength(System.IntPtr,System.Int64,System.IO.MonoIOError&)",
+    "func": "file_set_length",
+    "header": "icalls/file_update_api.h"
+  },
+  {
+    "name": "System.IO.MonoIO::Flush(System.IntPtr,System.IO.MonoIOError&)",
+    "func": "file_flush",
+    "header": "icalls/file_update_api.h"
+  },
+  {
+    "name": "System.Threading.Mutex::CreateMutex_icall",
+    "func": "create_mutex",
+    "header": "icalls/sync_api.h"
+  },
+  {
+    "name": "System.Threading.Semaphore::CreateSemaphore_icall",
+    "func": "create_semaphore",
+    "header": "icalls/sync_api.h"
+  },
+  {
+    "name": "System.Threading.Mutex::ReleaseMutex_internal",
+    "func": "release_mutex",
+    "header": "icalls/sync_api.h"
+  },
+  {
+    "name": "System.Threading.Semaphore::ReleaseSemaphore_internal",
+    "func": "release_semaphore",
+    "header": "icalls/sync_api.h"
   }
 ]

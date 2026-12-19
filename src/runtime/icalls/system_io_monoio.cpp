@@ -1,3 +1,5 @@
+#include "file_update_api.h"
+#include "typed_icall.h"
 #include <iterator>
 #include "bcl/mono/managed_layouts.h"
 #include "system_io_monoio.h"
@@ -332,35 +334,36 @@ static RtResultVoid write_invoker(metadata::RtManagedMethodPointer, const metada
     RET_VOID_OK();
 }
 
-template <bool Resize>
-static RtResultVoid update_file_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
-                                        interp::RtStackObject* ret) noexcept
+RtResult<bool> file_set_length(intptr_t handle, int64_t length, int32_t* error) noexcept
 {
-    const auto handle = EvalStackOp::get_param<intptr_t>(args, 0);
-    int32_t* error = EvalStackOp::get_param<int32_t*>(args, Resize ? 2 : 1);
-    const auto& files = host::Services::files();
-    int32_t result = 0;
-    if constexpr (Resize)
+    if (!error)
+        RET_ERR(RtErr::NullReference);
+    const auto operation = host::Services::files().set_length;
+    if (!operation)
     {
-        if (files.set_length)
-            result = files.set_length(handle, EvalStackOp::get_param<int64_t>(args, 1), error);
-        else
-            *error = host::NotSupported;
+        *error = host::NotSupported;
+        RET_OK(false);
     }
-    else
+    RET_OK(operation(handle, length, error) != 0);
+}
+
+RtResult<bool> file_flush(intptr_t handle, int32_t* error) noexcept
+{
+    if (!error)
+        RET_ERR(RtErr::NullReference);
+    const auto operation = host::Services::files().flush;
+    if (!operation)
     {
-        if (files.flush)
-            result = files.flush(handle, error);
-        else
-            *error = host::NotSupported;
+        *error = host::NotSupported;
+        RET_OK(false);
     }
-    EvalStackOp::set_return(ret, result);
-    RET_VOID_OK();
+    RET_OK(operation(handle, error) != 0);
 }
 
 static vm::InternalCallEntry s_internal_call_entries_system_io_monoio[] = {
-    {"System.IO.MonoIO::Flush(System.IntPtr,System.IO.MonoIOError&)", nullptr, update_file_invoker<false>},
-    {"System.IO.MonoIO::SetLength(System.IntPtr,System.Int64,System.IO.MonoIOError&)", nullptr, update_file_invoker<true>},
+    {"System.IO.MonoIO::Flush(System.IntPtr,System.IO.MonoIOError&)", (vm::InternalCallFunction)&file_flush, TypedICall<file_flush>::run},
+    {"System.IO.MonoIO::SetLength(System.IntPtr,System.Int64,System.IO.MonoIOError&)", (vm::InternalCallFunction)&file_set_length,
+     TypedICall<file_set_length>::run},
     {"System.IO.MonoIO::get_AltDirectorySeparatorChar", (vm::InternalCallFunction)&SystemIOMonoIO::get_alt_directory_separator_char,
      get_alt_directory_separator_char_invoker},
     {"System.IO.MonoIO::get_DirectorySeparatorChar", (vm::InternalCallFunction)&SystemIOMonoIO::get_directory_separator_char,

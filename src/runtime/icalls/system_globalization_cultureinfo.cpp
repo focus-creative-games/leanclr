@@ -1,3 +1,5 @@
+#include "region_api.h"
+#include "typed_icall.h"
 #include <iterator>
 #include "bcl/mono/managed_layouts.h"
 #include "system_globalization_cultureinfo.h"
@@ -260,11 +262,8 @@ static RtResultVoid internal_get_cultures_invoker(metadata::RtManagedMethodPoint
     RET_VOID_OK();
 }
 
-static RtResultVoid region_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
-                                   interp::RtStackObject* r) noexcept
+RtResult<bool> construct_region(vm::RtRegionInfo* region, vm::RtString* name) noexcept
 {
-    auto* region = EvalStackOp::get_param<vm::RtRegionInfo*>(p, 0);
-    auto* name = EvalStackOp::get_param<vm::RtString*>(p, 1);
     if (!region || !name)
         RET_ERR(RtErr::ArgumentNull);
     utils::Utf8StringBuilder text(vm::String::get_chars_ptr(name), static_cast<size_t>(vm::String::get_length(name)));
@@ -284,15 +283,14 @@ static RtResultVoid region_invoker(metadata::RtManagedMethodPointer, const metad
         region->currency_english_name = vm::String::create_string_from_utf8cstr(idx2string(e.currency_english_name));
         region->currency_native_name = vm::String::create_string_from_utf8cstr(idx2string(e.currency_native_name));
 
-        r->i32 = 1;
-        RET_VOID_OK();
+        RET_OK(true);
     }
-    r->i32 = 0;
-    RET_VOID_OK();
+    RET_OK(false);
 }
 
 static vm::InternalCallEntry s_internal_call_entries_system_globalization_cultureinfo[] = {
-    {"System.Globalization.RegionInfo::construct_internal_region_from_name(System.String)", nullptr, region_invoker},
+    {"System.Globalization.RegionInfo::construct_internal_region_from_name(System.String)", (vm::InternalCallFunction)&construct_region,
+     TypedICall<construct_region>::run},
     {"System.Globalization.CultureInfo::construct_internal_locale_from_lcid(System.Int32)",
      (vm::InternalCallFunction)&SystemGlobalizationCultureInfo::construct_internal_locale_from_lcid, construct_internal_locale_from_lcid_invoker},
     {"System.Globalization.CultureInfo::construct_internal_locale_from_name(System.String)",

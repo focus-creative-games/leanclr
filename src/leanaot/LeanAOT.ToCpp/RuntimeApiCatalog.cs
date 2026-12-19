@@ -85,7 +85,7 @@ namespace LeanAOT.ToCpp
             return $"{methodDef.DeclaringType.FullName}::{methodDef.Name}";
         }
 
-        private readonly static HashSet<string> _coreLibModules = new HashSet<string> { "mscorlib", "System", "System.Core", "LeanCLR" };
+        private readonly static HashSet<string> _coreLibModules = new HashSet<string> { "mscorlib", "System", "System.Core", "System.Configuration", "LeanCLR" };
 
         public bool TryGetIcallOrIntrinsic(MethodDef methodDef, out RuntimeApiEntry entry, out MethodKind methodKind)
         {

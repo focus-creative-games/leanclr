@@ -1,3 +1,5 @@
+#include "sync_api.h"
+#include "typed_icall.h"
 #include <iterator>
 #include "bcl/mono/managed_layouts.h"
 #include "system_threading_nativeeventcalls.h"
@@ -275,62 +277,72 @@ static RtResultVoid close_event_internal_invoker(metadata::RtManagedMethodPointe
     RET_VOID_OK();
 }
 
-template <bool Mutex>
-static RtResultVoid create_sync(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
-                                interp::RtStackObject* r) noexcept
+RtResult<intptr_t> create_mutex(bool owned, const Utf16Char*, int32_t length, bool* created) noexcept
 {
-    if (p[Mutex ? 2 : 3].i32 > 0)
+    if (!created)
+        RET_ERR(RtErr::NullReference);
+    if (length > 0)
         RET_ERR(RtErr::NotSupported);
     if (next_event == INTPTR_MAX)
         RET_ERR(RtErr::OutOfMemory);
-    if (!Mutex && (p[0].i32 < 0 || p[1].i32 <= 0 || p[0].i32 > p[1].i32))
+    auto id = next_event++;
+    auto& e = events.try_emplace(id, false, false).first->second;
+    e.kind = WaitObject::Mutex;
+    if (owned)
+        e.take();
+    *created = true;
+    RET_OK(id);
+}
+
+RtResult<intptr_t> create_semaphore(int32_t initial, int32_t maximum, const Utf16Char*, int32_t length, int32_t* error) noexcept
+{
+    if (!error)
+        RET_ERR(RtErr::NullReference);
+    if (length > 0)
+        RET_ERR(RtErr::NotSupported);
+    if (next_event == INTPTR_MAX)
+        RET_ERR(RtErr::OutOfMemory);
+    if (initial < 0 || maximum <= 0 || initial > maximum)
         RET_ERR(RtErr::Argument);
     auto id = next_event++;
     auto& e = events.try_emplace(id, false, false).first->second;
-    if (Mutex)
-    {
-        e.kind = WaitObject::Mutex;
-        if (p[0].i32)
-            e.take();
-        *EvalStackOp::get_param<bool*>(p, 3) = true;
-    }
-    else
-    {
-        e.kind = WaitObject::Semaphore;
-        e.count = p[0].i32;
-        e.maximum = p[1].i32;
-        *EvalStackOp::get_param<int32_t*>(p, 4) = 0;
-    }
-    EvalStackOp::set_return(r, id);
-    RET_VOID_OK();
+    e.kind = WaitObject::Semaphore;
+    e.count = initial;
+    e.maximum = maximum;
+    *error = 0;
+    RET_OK(id);
 }
 
-template <bool Mutex>
-static RtResultVoid release_sync(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
-                                 interp::RtStackObject* r) noexcept
+RtResult<bool> release_mutex(intptr_t handle) noexcept
 {
-    auto it = events.find(EvalStackOp::get_param<intptr_t>(p, 0));
-    r->i32 = 0;
-    if (it != events.end() && it->second.kind == (Mutex ? WaitObject::Mutex : WaitObject::Semaphore))
-    {
-        if (!Mutex)
-            *EvalStackOp::get_param<int32_t*>(p, 2) = it->second.count;
-        if (it->second.release(Mutex ? 1 : p[1].i32))
-        {
-            r->i32 = 1;
-            changed.notify_all();
-        }
-    }
-    RET_VOID_OK();
+    auto it = events.find(handle);
+    if (it == events.end() || it->second.kind != WaitObject::Mutex || !it->second.release(1))
+        RET_OK(false);
+    changed.notify_all();
+    RET_OK(true);
+}
+
+RtResult<bool> release_semaphore(intptr_t handle, int32_t count, int32_t* previous) noexcept
+{
+    if (!previous)
+        RET_ERR(RtErr::NullReference);
+    auto it = events.find(handle);
+    if (it == events.end() || it->second.kind != WaitObject::Semaphore)
+        RET_OK(false);
+    *previous = it->second.count;
+    if (!it->second.release(count))
+        RET_OK(false);
+    changed.notify_all();
+    RET_OK(true);
 }
 
 utils::Span<vm::InternalCallEntry> SystemThreadingNativeEventCalls::get_internal_call_entries() noexcept
 {
     static vm::InternalCallEntry s_entries[] = {
-        {"System.Threading.Mutex::CreateMutex_icall", nullptr, create_sync<true>},
-        {"System.Threading.Mutex::ReleaseMutex_internal", nullptr, release_sync<true>},
-        {"System.Threading.Semaphore::CreateSemaphore_icall", nullptr, create_sync<false>},
-        {"System.Threading.Semaphore::ReleaseSemaphore_internal", nullptr, release_sync<false>},
+        {"System.Threading.Mutex::CreateMutex_icall", (vm::InternalCallFunction)&create_mutex, TypedICall<create_mutex>::run},
+        {"System.Threading.Mutex::ReleaseMutex_internal", (vm::InternalCallFunction)&release_mutex, TypedICall<release_mutex>::run},
+        {"System.Threading.Semaphore::CreateSemaphore_icall", (vm::InternalCallFunction)&create_semaphore, TypedICall<create_semaphore>::run},
+        {"System.Threading.Semaphore::ReleaseSemaphore_internal", (vm::InternalCallFunction)&release_semaphore, TypedICall<release_semaphore>::run},
         {"System.Threading.WaitHandle::Wait_internal", (vm::InternalCallFunction)&wait_events, wait_invoker},
         {"System.Threading.WaitHandle::SignalAndWait_Internal", (vm::InternalCallFunction)&signal_wait, signal_invoker},
         {"System.Threading.NativeEventCalls::CreateEvent_icall(System.Boolean,System.Boolean,System.Char*,System.Int32,System.Int32&)",
