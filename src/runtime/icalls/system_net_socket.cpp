@@ -17,6 +17,8 @@
 #endif
 
 #include <list>
+#include "socket_api.h"
+#include "typed_icall.h"
 #include "gc/gc_roots.h"
 #include "vm/rt_exception.h"
 #include "vm/rt_thread.h"
@@ -36,24 +38,6 @@ namespace
 {
 using interp::EvalStackOp;
 using Stack = interp::RtStackObject;
-enum class Op
-{
-    Open,
-    Close,
-    Bind,
-    Listen,
-    Connect,
-    Accept,
-    Local,
-    Remote,
-    Send,
-    Receive,
-    Shutdown,
-    Blocking,
-    Available,
-    Reuse
-};
-
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
 
 #if LEANCLR_PLATFORM_WIN
@@ -230,164 +214,272 @@ static RtResult<vm::RtObject*> pack(const metadata::RtClass* klass, const sockad
 } // namespace
 
 bool socket_host_ready();
-static RtResultVoid io_remove(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack*, Stack*) noexcept;
 
-template <Op op>
-static RtResultVoid socket_call(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const Stack* args, Stack* ret) noexcept
+RtResult<bool> socket_reuse(int32_t) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    if constexpr (op == Op::Reuse)
-    {
-        ret->i32 = 0;
-        RET_VOID_OK();
-    }
-    else if constexpr (op == Op::Open)
-    {
-        auto* err = EvalStackOp::get_param<int*>(args, 3);
-        auto family = native_family(args[0].i32);
-        auto type = args[1].i32;
-        Socket s = invalid;
-        *err = 10047;
-        if (family != AF_UNSPEC && (type == 1 || type == 2) && socket_host_ready())
-        {
-            s = socket(family, type == 1 ? SOCK_STREAM : SOCK_DGRAM, args[2].i32);
-            *err = s == invalid ? error() : 0;
-#if defined(SO_NOSIGPIPE)
-            if (s != invalid)
-            {
-                int one = 1;
-                setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
-            }
-#endif
-        }
-        EvalStackOp::set_return(ret, static_cast<intptr_t>(s));
-        RET_VOID_OK();
-    }
-    else
-    {
-        const auto s = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
-        constexpr int err_idx = op == Op::Close || op == Op::Available || op == Op::Accept ? 1 : op == Op::Send || op == Op::Receive ? 4 : 2;
-        auto* err = EvalStackOp::get_param<int*>(args, err_idx);
-        *err = 0;
-        int status = 0;
-        if constexpr (op == Op::Close)
-        {
-            if (close_socket(s) < 0)
-                *err = error();
-            return io_remove(nullptr, nullptr, args, ret);
-        }
-        else if constexpr (op == Op::Listen)
-            status = listen(s, args[1].i32);
-        else if constexpr (op == Op::Shutdown)
-            status = shutdown(s, args[1].i32);
-        else if constexpr (op == Op::Available || op == Op::Blocking)
-        {
-#if LEANCLR_PLATFORM_WIN
-            u_long value = op == Op::Blocking && !args[1].i32;
-            status = ioctlsocket(s, op == Op::Blocking ? FIONBIO : FIONREAD, &value);
-#else
-            int value = op == Op::Blocking && !args[1].i32;
-            status = ioctl(s, op == Op::Blocking ? FIONBIO : FIONREAD, &value);
-#endif
-            if constexpr (op == Op::Available)
-                ret->i32 = status < 0 ? 0 : static_cast<int32_t>(value);
-        }
-        else if constexpr (op == Op::Bind || op == Op::Connect)
-        {
-            sockaddr_storage address{};
-            Length length{};
-            if (!unpack(args[1].obj, address, length))
-            {
-                *err = 10022;
-                RET_VOID_OK();
-            }
-            if constexpr (op == Op::Bind)
-                status = bind(s, reinterpret_cast<sockaddr*>(&address), length);
-            else
-            {
-                int failure = 0;
-                {
-                    vm::NativeScope unlocked;
-                    status = connect(s, reinterpret_cast<sockaddr*>(&address), length);
-                    if (status < 0)
-                        failure = error();
-                }
-                *err = failure;
-                RET_VOID_OK();
-            }
-        }
-        else if constexpr (op == Op::Accept)
-        {
-            Socket child;
-            int failure = 0;
-            {
-                vm::NativeScope unlocked;
-                child = accept(s, nullptr, nullptr);
-                if (child == invalid)
-                    failure = error();
-            }
-            *err = failure;
-            EvalStackOp::set_return(ret, static_cast<intptr_t>(child));
-            RET_VOID_OK();
-        }
-        else if constexpr (op == Op::Local || op == Op::Remote)
-        {
-            sockaddr_storage addr{};
-            Length n = sizeof(addr);
-            auto* p = reinterpret_cast<sockaddr*>(&addr);
-            status = op == Op::Local ? getsockname(s, p, &n) : getpeername(s, p, &n);
-            ret->obj = nullptr;
-            if (!status)
-            {
-                DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, vm::Class::get_class_from_typesig(method->return_type));
-                UNWRAP_OR_RET_ERR_ON_FAIL(ret->obj, pack(klass, addr));
-            }
-        }
-        else if constexpr (op == Op::Send || op == Op::Receive)
-        {
-            // Mono passes a pinned unmanaged buffer and holds the SafeSocketHandle.
-            // Keep execution held while touching managed argument slots and capture
-            // OS error before re-entering execution.
-            const auto len = args[2].i32;
-            auto* bytes = static_cast<char*>(args[1].ptr);
-            const auto managed_flags = args[3].i32;
-            if (len < 0 || (!bytes && len) || (managed_flags & ~7))
-            {
-                *err = 10022;
-                ret->i32 = 0;
-                RET_VOID_OK();
-            }
-            int flags = managed_flags;
-#ifdef MSG_NOSIGNAL
-            if constexpr (op == Op::Send)
-                flags |= MSG_NOSIGNAL;
-#endif
-            int failure = 0;
-            {
-                vm::NativeScope unlocked;
-                status = op == Op::Send ? static_cast<int>(send(s, bytes, len, flags)) : static_cast<int>(recv(s, bytes, len, flags));
-                if (status < 0)
-                    failure = error();
-            }
-            *err = failure;
-            ret->i32 = status < 0 ? 0 : status;
-            RET_VOID_OK();
-        }
-        if (status < 0)
-            *err = error();
-        RET_VOID_OK();
-    }
+    RET_OK(false);
 #else
     RET_ERR(RtErr::NotSupported);
 #endif
 }
 
+RtResult<intptr_t> socket_open(int32_t af, int32_t type, int32_t protocol, int32_t* err) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    auto family = native_family(af);
+    Socket s = invalid;
+    *err = 10047;
+    if (family != AF_UNSPEC && (type == 1 || type == 2) && socket_host_ready())
+    {
+        s = socket(family, type == 1 ? SOCK_STREAM : SOCK_DGRAM, protocol);
+        *err = s == invalid ? error() : 0;
+#if defined(SO_NOSIGPIPE)
+        if (s != invalid)
+        {
+            int one = 1;
+            setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
+        }
+#endif
+    }
+    RET_OK(static_cast<intptr_t>(s));
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResultVoid socket_close(intptr_t handle, int32_t* err) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+    if (close_socket(s) < 0)
+        *err = error();
+    return io_remove(handle);
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResultVoid socket_listen(intptr_t handle, int32_t value, int32_t* err) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+    if (::listen(s, value) < 0)
+        *err = error();
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResultVoid socket_shutdown(intptr_t handle, int32_t value, int32_t* err) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+    if (::shutdown(s, value) < 0)
+        *err = error();
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResult<int32_t> socket_available(intptr_t handle, int32_t* err) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+
+#if LEANCLR_PLATFORM_WIN
+    u_long value = 0;
+    auto status = ioctlsocket(s, FIONREAD, &value);
+#else
+    int value = 0;
+    auto status = ioctl(s, FIONREAD, &value);
+#endif
+    if (status < 0)
+        *err = error();
+    RET_OK(status < 0 ? 0 : static_cast<int32_t>(value));
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResultVoid socket_blocking(intptr_t handle, bool blocking, int32_t* err) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+
+#if LEANCLR_PLATFORM_WIN
+    u_long value = !blocking;
+    auto status = ioctlsocket(s, FIONBIO, &value);
+#else
+    int value = !blocking;
+    auto status = ioctl(s, FIONBIO, &value);
+#endif
+    if (status < 0)
+        *err = error();
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResultVoid socket_bind(intptr_t handle, vm::RtObject* endpoint, int32_t* err) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+
+    sockaddr_storage address{};
+    Length length{};
+    if (!unpack(endpoint, address, length))
+    {
+        *err = 10022;
+        RET_VOID_OK();
+    }
+    int failure = 0;
+    {
+        if (::bind(s, reinterpret_cast<sockaddr*>(&address), length) < 0)
+            failure = error();
+    }
+    *err = failure;
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResultVoid socket_connect(intptr_t handle, vm::RtObject* endpoint, int32_t* err, bool) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+
+    sockaddr_storage address{};
+    Length length{};
+    if (!unpack(endpoint, address, length))
+    {
+        *err = 10022;
+        RET_VOID_OK();
+    }
+    int failure = 0;
+    {
+        vm::NativeScope unlocked;
+        if (::connect(s, reinterpret_cast<sockaddr*>(&address), length) < 0)
+            failure = error();
+    }
+    *err = failure;
+    RET_VOID_OK();
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResult<intptr_t> socket_accept(intptr_t handle, int32_t* err, bool) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+    Socket child;
+    int failure = 0;
+    {
+        vm::NativeScope unlocked;
+        child = accept(s, nullptr, nullptr);
+        if (child == invalid)
+            failure = error();
+    }
+    *err = failure;
+    RET_OK(static_cast<intptr_t>(child));
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+static RtResult<vm::RtObject*> socket_endpoint(intptr_t handle, int32_t* err, bool local) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+
+    sockaddr_storage addr{};
+    Length n = sizeof(addr);
+    auto* p = reinterpret_cast<sockaddr*>(&addr);
+    if ((local ? getsockname(s, p, &n) : getpeername(s, p, &n)) < 0)
+    {
+        *err = error();
+        RET_OK(nullptr);
+    }
+    auto* mod = metadata::RtModuleDef::find_module("System");
+    if (!mod)
+        RET_ERR(RtErr::NotSupported);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, mod->get_class_by_name("System.Net.SocketAddress", false, true));
+    return pack(klass, addr);
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResult<vm::RtObject*> socket_local(intptr_t handle, int32_t, int32_t* err) noexcept
+{
+    return socket_endpoint(handle, err, true);
+}
+
+RtResult<vm::RtObject*> socket_remote(intptr_t handle, int32_t, int32_t* err) noexcept
+{
+    return socket_endpoint(handle, err, false);
+}
+
+template <bool Send>
+static RtResult<int32_t> transfer(intptr_t handle, uint8_t* buffer, int32_t len, int32_t managed_flags, int32_t* err) noexcept
+{
+#if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
+    const auto s = static_cast<Socket>(handle);
+    *err = 0;
+    auto* bytes = reinterpret_cast<char*>(buffer);
+    int status;
+    if (len < 0 || (!bytes && len) || (managed_flags & ~7))
+    {
+        *err = 10022;
+        RET_OK(0);
+    }
+    int flags = managed_flags;
+#ifdef MSG_NOSIGNAL
+    if constexpr (Send)
+        flags |= MSG_NOSIGNAL;
+#endif
+    int failure = 0;
+    {
+        vm::NativeScope unlocked;
+        status = Send ? static_cast<int>(send(s, bytes, len, flags)) : static_cast<int>(recv(s, bytes, len, flags));
+        if (status < 0)
+            failure = error();
+    }
+    *err = failure;
+    RET_OK(status < 0 ? 0 : status);
+#else
+    RET_ERR(RtErr::NotSupported);
+#endif
+}
+
+RtResult<int32_t> socket_send(intptr_t handle, uint8_t* bytes, int32_t count, int32_t flags, int32_t* err, bool) noexcept
+{
+    return transfer<true>(handle, bytes, count, flags, err);
+}
+
+RtResult<int32_t> socket_receive(intptr_t handle, uint8_t* bytes, int32_t count, int32_t flags, int32_t* err, bool) noexcept
+{
+    return transfer<false>(handle, bytes, count, flags, err);
+}
+
 // Socket only needs to know whether the address family is usable. Avoid
 // depending on the BCL's platform-specific interface enumeration for this.
-static RtResultVoid protocol_supported(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
+RtResult<bool> protocol_supported(int32_t component) noexcept
 {
-    const int32_t component = args[0].i32;
-    ret->i32 = 0;
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     int family = component == 0 ? AF_INET : component == 1 ? AF_INET6 : AF_UNSPEC;
     if (family != AF_UNSPEC && socket_host_ready())
@@ -396,11 +488,11 @@ static RtResultVoid protocol_supported(metadata::RtManagedMethodPointer, const m
         if (s != invalid)
         {
             close_socket(s);
-            ret->i32 = 1;
+            RET_OK(true);
         }
     }
 #endif
-    RET_VOID_OK();
+    RET_OK(false);
 }
 
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
@@ -472,21 +564,19 @@ static bool map_integer_option(int& level, int& option)
 }
 #endif
 
-static RtResultVoid set_option(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack*) noexcept
+RtResultVoid socket_set_option(intptr_t handle, int32_t level, int32_t option, vm::RtObject* obj, vm::RtArray* bytes, int32_t value, int32_t* err) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    auto* err = EvalStackOp::get_param<int32_t*>(args, 6);
     *err = 10042;
-    if (args[3].obj || args[4].obj)
+    if (obj || bytes)
         RET_VOID_OK();
-    int level = args[1].i32, option = args[2].i32, value = args[5].i32;
     if (!map_integer_option(level, option) || (level == SOL_SOCKET && option == SO_ERROR))
         RET_VOID_OK();
 #if defined(IP_MTU_DISCOVER)
     if (level == IPPROTO_IP && option == IP_MTU_DISCOVER)
         value = value ? IP_PMTUDISC_DO : IP_PMTUDISC_DONT;
 #endif
-    const auto s = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
+    const auto s = static_cast<Socket>(handle);
     const char* data = reinterpret_cast<const char*>(&value);
     Length len = sizeof(value);
 #if LEANCLR_PLATFORM_POSIX
@@ -650,12 +740,12 @@ unsigned io_selector_workers()
 #endif
 }
 
-static RtResultVoid io_add(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* p, Stack*) noexcept
+RtResultVoid io_add(intptr_t socket_id, vm::RtObject* obj) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
     if (io_stop || vm::services_stopping)
         RET_ERR(RtErr::InvalidOperation);
-    auto* obj = p[1].obj;
+
     if (!obj)
         RET_ERR(RtErr::ArgumentNull);
     const auto* field = vm::Class::get_field_for_name(obj->klass, "operation", false);
@@ -680,7 +770,7 @@ static RtResultVoid io_add(metadata::RtManagedMethodPointer, const metadata::RtM
             RET_ERR(RtErr::NotSupported);
         io_running = true;
     }
-    jobs.push_back({++next_job, static_cast<Socket>(EvalStackOp::get_param<intptr_t>(p, 0)), static_cast<short>(operation == 1 ? POLLIN : POLLOUT), obj});
+    jobs.push_back({++next_job, static_cast<Socket>(socket_id), static_cast<short>(operation == 1 ? POLLIN : POLLOUT), obj});
     gc::GcRoots::register_slot(&jobs.back().object);
     io_changed.notify_one();
     RET_VOID_OK();
@@ -689,10 +779,10 @@ static RtResultVoid io_add(metadata::RtManagedMethodPointer, const metadata::RtM
 #endif
 }
 
-static RtResultVoid io_remove(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* p, Stack*) noexcept
+RtResultVoid io_remove(intptr_t socket_id) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    const auto handle = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(p, 0));
+    const auto handle = static_cast<Socket>(socket_id);
     std::list<Job> removed;
     for (auto it = jobs.begin(); it != jobs.end();)
     {
@@ -714,18 +804,14 @@ static RtResultVoid io_remove(metadata::RtManagedMethodPointer, const metadata::
 #endif
 }
 
-static RtResultVoid poll_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
+RtResult<bool> socket_poll(intptr_t handle, int32_t mode, int32_t timeout, int32_t* err) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    const auto timeout = args[2].i32;
-    const auto mode = args[1].i32;
-    auto* err = EvalStackOp::get_param<int32_t*>(args, 3);
-    const auto handle = EvalStackOp::get_param<intptr_t>(args, 0);
-    ret->i32 = 0;
+    bool ready_result = false;
     if (mode < 0 || mode > 2 || timeout < -1)
     {
         *err = 10022;
-        RET_VOID_OK();
+        RET_OK(ready_result);
     }
     const auto s = static_cast<Socket>(handle);
 #if LEANCLR_PLATFORM_POSIX
@@ -752,25 +838,22 @@ static RtResultVoid poll_invoker(metadata::RtManagedMethodPointer, const metadat
     if (descriptor.revents & POLLNVAL)
         failure = 10038;
     if (!failure)
-        ret->i32 = (descriptor.revents & (events | (mode == 2 ? POLLERR : POLLERR | POLLHUP))) != 0;
+        ready_result = (descriptor.revents & (events | (mode == 2 ? POLLERR : POLLERR | POLLHUP))) != 0;
 #else
-    ret->i32 = count > 0;
+    ready_result = count > 0;
 #endif
     *err = failure;
-    RET_VOID_OK();
+    RET_OK(ready_result);
 #else
     RET_ERR(RtErr::NotSupported);
 #endif
 }
 
-static RtResultVoid get_option(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack*) noexcept
+RtResultVoid socket_get_option(intptr_t handle, int32_t level, int32_t option, vm::RtObject** val, int32_t* err) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    auto** val = EvalStackOp::get_param<vm::RtObject**>(args, 3);
-    auto* err = EvalStackOp::get_param<int32_t*>(args, 4);
     *val = nullptr;
     *err = 10042;
-    int level = args[1].i32, option = args[2].i32;
     if (!map_integer_option(level, option))
         RET_VOID_OK();
     int value = 0;
@@ -785,7 +868,7 @@ static RtResultVoid get_option(metadata::RtManagedMethodPointer, const metadata:
         length = sizeof(tv);
     }
 #endif
-    const auto s = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
+    const auto s = static_cast<Socket>(handle);
     *err = getsockopt(s, level, option, data, &length) == 0 ? 0 : error();
     if (!*err)
     {
@@ -812,36 +895,35 @@ static RtResultVoid get_option(metadata::RtManagedMethodPointer, const metadata:
 #endif
 }
 
-#if !LEANCLR_PLATFORM_PORTABLE && LEANCLR_PLATFORM_WIN
-static RtResultVoid win32_error_message(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
+RtResult<vm::RtString*> win32_error_message(int32_t code) noexcept
 {
+#if !LEANCLR_PLATFORM_PORTABLE && LEANCLR_PLATFORM_WIN
+
     wchar_t message[512]{};
-    auto count = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(args[0].i32), 0, message,
+    auto count = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(code), 0, message,
                                 static_cast<DWORD>(std::size(message)), nullptr);
     while (count && (message[count - 1] == L'\r' || message[count - 1] == L'\n'))
         --count;
-    ret->obj = count ? vm::String::create_string_from_utf16chars(reinterpret_cast<const Utf16Char*>(message), static_cast<int32_t>(count))
-                     : vm::String::create_string_from_utf8cstr("Unknown system error");
-    RET_VOID_OK();
-}
+    RET_OK(count ? vm::String::create_string_from_utf16chars(reinterpret_cast<const Utf16Char*>(message), static_cast<int32_t>(count))
+                 : vm::String::create_string_from_utf8cstr("Unknown system error"));
+#else
+    RET_ERR(RtErr::NotSupported);
 #endif
+}
+
 template <bool Receiving>
-static RtResultVoid datagram(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* args, Stack* ret) noexcept
+static RtResult<int32_t> datagram(intptr_t socket_id, uint8_t* bytes, int32_t count, int32_t flags, vm::RtObject* endpoint, vm::RtObject** result,
+                                  int32_t* err) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    const auto handle = static_cast<Socket>(EvalStackOp::get_param<intptr_t>(args, 0));
-    char* data = static_cast<char*>(args[1].ptr);
-    int count = args[2].i32, flags = args[3].i32;
-    auto** result = Receiving ? EvalStackOp::get_param<vm::RtObject**>(args, 4) : nullptr;
-    auto* endpoint = Receiving ? *result : args[4].obj;
-    auto* err = EvalStackOp::get_param<int32_t*>(args, 5);
+    const auto handle = static_cast<Socket>(socket_id);
+    auto* data = reinterpret_cast<char*>(bytes);
     sockaddr_storage address{};
     Length size = sizeof(address);
     if (count < 0 || (!data && count) || (flags & ~7) || !endpoint || (!Receiving && !unpack(endpoint, address, size)))
     {
         *err = 10022;
-        ret->i32 = 0;
-        RET_VOID_OK();
+        RET_OK(0);
     }
     int status, failure = 0;
     {
@@ -857,11 +939,20 @@ static RtResultVoid datagram(metadata::RtManagedMethodPointer, const metadata::R
     if constexpr (Receiving)
         if (!failure)
             UNWRAP_OR_RET_ERR_ON_FAIL(*result, pack(endpoint->klass, address));
-    ret->i32 = status < 0 ? 0 : status;
-    RET_VOID_OK();
+    RET_OK(status < 0 ? 0 : status);
 #else
     RET_ERR(RtErr::NotSupported);
 #endif
+}
+
+RtResult<int32_t> socket_receive_from(intptr_t socket_id, uint8_t* bytes, int32_t count, int32_t flags, vm::RtObject** endpoint, int32_t* err, bool) noexcept
+{
+    return datagram<true>(socket_id, bytes, count, flags, *endpoint, endpoint, err);
+}
+
+RtResult<int32_t> socket_send_to(intptr_t socket_id, uint8_t* bytes, int32_t count, int32_t flags, vm::RtObject* endpoint, int32_t* err, bool) noexcept
+{
+    return datagram<false>(socket_id, bytes, count, flags, endpoint, nullptr, err);
 }
 
 utils::Span<vm::InternalCallEntry> socket_internal_calls()
@@ -869,41 +960,54 @@ utils::Span<vm::InternalCallEntry> socket_internal_calls()
     static vm::InternalCallEntry entries[] = {
         {"System.Net.Sockets.Socket::SendTo_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Net.SocketAddress,System.Int32&"
          ",System.Boolean)",
-         nullptr, datagram<false>},
+         (vm::InternalCallFunction)&socket_send_to, TypedICall<socket_send_to>::run},
         {"System.Net.Sockets.Socket::ReceiveFrom_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Net.SocketAddress&,System."
          "Int32&,System.Boolean)",
-         nullptr, datagram<true>},
+         (vm::InternalCallFunction)&socket_receive_from, TypedICall<socket_receive_from>::run},
 #if !LEANCLR_PLATFORM_PORTABLE && LEANCLR_PLATFORM_WIN
-        {"System.ComponentModel.Win32Exception::GetErrorMessage(System.Int32)", nullptr, win32_error_message},
+        {"System.ComponentModel.Win32Exception::GetErrorMessage(System.Int32)", (vm::InternalCallFunction)&win32_error_message,
+         TypedICall<win32_error_message>::run},
 #endif
-        {"System.Net.Sockets.Socket::Poll_icall(System.IntPtr,System.Net.Sockets.SelectMode,System.Int32,System.Int32&)", nullptr, poll_invoker},
+        {"System.Net.Sockets.Socket::Poll_icall(System.IntPtr,System.Net.Sockets.SelectMode,System.Int32,System.Int32&)",
+         (vm::InternalCallFunction)&socket_poll, TypedICall<socket_poll>::run},
         {"System.Net.Sockets.Socket::GetSocketOption_obj_icall(System.IntPtr,System.Net.Sockets.SocketOptionLevel,System.Net.Sockets.SocketOptionName,System."
          "Object&,System.Int32&)",
-         nullptr, get_option},
-        {"System.IOSelector::Add(System.IntPtr,System.IOSelectorJob)", nullptr, io_add},
-        {"System.IOSelector::Remove(System.IntPtr)", nullptr, io_remove},
+         (vm::InternalCallFunction)&socket_get_option, TypedICall<socket_get_option>::run},
+        {"System.IOSelector::Add(System.IntPtr,System.IOSelectorJob)", (vm::InternalCallFunction)&io_add, TypedICall<io_add>::run},
+        {"System.IOSelector::Remove(System.IntPtr)", (vm::InternalCallFunction)&io_remove, TypedICall<io_remove>::run},
         {"System.Net.Sockets.Socket::SetSocketOption_icall(System.IntPtr,System.Net.Sockets.SocketOptionLevel,System.Net.Sockets.SocketOptionName,System."
          "Object,System.Byte[],System.Int32,System.Int32&)",
-         nullptr, set_option},
-        {"System.Net.Sockets.Socket::IsProtocolSupported(System.Net.NetworkInformation.NetworkInterfaceComponent)", nullptr, protocol_supported},
+         (vm::InternalCallFunction)&socket_set_option, TypedICall<socket_set_option>::run},
+        {"System.Net.Sockets.Socket::IsProtocolSupported(System.Net.NetworkInformation.NetworkInterfaceComponent)",
+         (vm::InternalCallFunction)&protocol_supported, TypedICall<protocol_supported>::run},
         {"System.Net.Sockets.Socket::Socket_icall(System.Net.Sockets.AddressFamily,System.Net.Sockets.SocketType,System.Net.Sockets.ProtocolType,System.Int32&"
          ")",
-         nullptr, socket_call<Op::Open>},
-        {"System.Net.Sockets.Socket::Available_icall(System.IntPtr,System.Int32&)", nullptr, socket_call<Op::Available>},
-        {"System.Net.Sockets.Socket::LocalEndPoint_icall(System.IntPtr,System.Int32,System.Int32&)", nullptr, socket_call<Op::Local>},
-        {"System.Net.Sockets.Socket::Blocking_icall(System.IntPtr,System.Boolean,System.Int32&)", nullptr, socket_call<Op::Blocking>},
-        {"System.Net.Sockets.Socket::RemoteEndPoint_icall(System.IntPtr,System.Int32,System.Int32&)", nullptr, socket_call<Op::Remote>},
-        {"System.Net.Sockets.Socket::Accept_icall(System.IntPtr,System.Int32&,System.Boolean)", nullptr, socket_call<Op::Accept>},
-        {"System.Net.Sockets.Socket::Bind_icall(System.IntPtr,System.Net.SocketAddress,System.Int32&)", nullptr, socket_call<Op::Bind>},
-        {"System.Net.Sockets.Socket::Listen_icall(System.IntPtr,System.Int32,System.Int32&)", nullptr, socket_call<Op::Listen>},
-        {"System.Net.Sockets.Socket::Connect_icall(System.IntPtr,System.Net.SocketAddress,System.Int32&,System.Boolean)", nullptr, socket_call<Op::Connect>},
+         (vm::InternalCallFunction)&socket_open, TypedICall<socket_open>::run},
+        {"System.Net.Sockets.Socket::Available_icall(System.IntPtr,System.Int32&)", (vm::InternalCallFunction)&socket_available,
+         TypedICall<socket_available>::run},
+        {"System.Net.Sockets.Socket::LocalEndPoint_icall(System.IntPtr,System.Int32,System.Int32&)", (vm::InternalCallFunction)&socket_local,
+         TypedICall<socket_local>::run},
+        {"System.Net.Sockets.Socket::Blocking_icall(System.IntPtr,System.Boolean,System.Int32&)", (vm::InternalCallFunction)&socket_blocking,
+         TypedICall<socket_blocking>::run},
+        {"System.Net.Sockets.Socket::RemoteEndPoint_icall(System.IntPtr,System.Int32,System.Int32&)", (vm::InternalCallFunction)&socket_remote,
+         TypedICall<socket_remote>::run},
+        {"System.Net.Sockets.Socket::Accept_icall(System.IntPtr,System.Int32&,System.Boolean)", (vm::InternalCallFunction)&socket_accept,
+         TypedICall<socket_accept>::run},
+        {"System.Net.Sockets.Socket::Bind_icall(System.IntPtr,System.Net.SocketAddress,System.Int32&)", (vm::InternalCallFunction)&socket_bind,
+         TypedICall<socket_bind>::run},
+        {"System.Net.Sockets.Socket::Listen_icall(System.IntPtr,System.Int32,System.Int32&)", (vm::InternalCallFunction)&socket_listen,
+         TypedICall<socket_listen>::run},
+        {"System.Net.Sockets.Socket::Connect_icall(System.IntPtr,System.Net.SocketAddress,System.Int32&,System.Boolean)",
+         (vm::InternalCallFunction)&socket_connect, TypedICall<socket_connect>::run},
         {"System.Net.Sockets.Socket::Receive_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Int32&,System.Boolean)",
-         nullptr, socket_call<Op::Receive>},
-        {"System.Net.Sockets.Socket::Send_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Int32&,System.Boolean)", nullptr,
-         socket_call<Op::Send>},
-        {"System.Net.Sockets.Socket::Close_icall(System.IntPtr,System.Int32&)", nullptr, socket_call<Op::Close>},
-        {"System.Net.Sockets.Socket::Shutdown_icall(System.IntPtr,System.Net.Sockets.SocketShutdown,System.Int32&)", nullptr, socket_call<Op::Shutdown>},
-        {"System.Net.Sockets.Socket::SupportsPortReuse(System.Net.Sockets.ProtocolType)", nullptr, socket_call<Op::Reuse>},
+         (vm::InternalCallFunction)&socket_receive, TypedICall<socket_receive>::run},
+        {"System.Net.Sockets.Socket::Send_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Int32&,System.Boolean)",
+         (vm::InternalCallFunction)&socket_send, TypedICall<socket_send>::run},
+        {"System.Net.Sockets.Socket::Close_icall(System.IntPtr,System.Int32&)", (vm::InternalCallFunction)&socket_close, TypedICall<socket_close>::run},
+        {"System.Net.Sockets.Socket::Shutdown_icall(System.IntPtr,System.Net.Sockets.SocketShutdown,System.Int32&)", (vm::InternalCallFunction)&socket_shutdown,
+         TypedICall<socket_shutdown>::run},
+        {"System.Net.Sockets.Socket::SupportsPortReuse(System.Net.Sockets.ProtocolType)", (vm::InternalCallFunction)&socket_reuse,
+         TypedICall<socket_reuse>::run},
     };
     return {entries, std::size(entries)};
 }

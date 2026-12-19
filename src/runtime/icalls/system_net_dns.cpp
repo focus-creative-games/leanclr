@@ -12,6 +12,8 @@
 #endif
 
 #include <algorithm>
+#include "dns_api.h"
+#include "typed_icall.h"
 #include <string>
 #include <vector>
 #include "vm/class.h"
@@ -80,83 +82,98 @@ static bool resolve(std::string& host, bool reverse, int hint, std::vector<std::
 }
 #endif
 
-template <bool Reverse>
-static RtResultVoid lookup(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
-                           interp::RtStackObject* ret) noexcept
+static RtResult<bool> dns_lookup(vm::RtString* input, vm::RtString** name, vm::RtArray** aliases, vm::RtArray** ips, int32_t hint, bool reverse) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    using interp::EvalStackOp;
-    auto* input = EvalStackOp::get_param<vm::RtString*>(args, 0);
-    auto** name = EvalStackOp::get_param<vm::RtString**>(args, 1);
-    auto** aliases = EvalStackOp::get_param<vm::RtArray**>(args, 2);
-    auto** ips = EvalStackOp::get_param<vm::RtArray**>(args, 3);
+    if (!name || !aliases || !ips)
+        RET_ERR(RtErr::NullReference);
     *name = nullptr;
     *aliases = nullptr;
     *ips = nullptr;
-    ret->i32 = 0;
+
     if (!input || !socket_host_ready())
-        RET_VOID_OK();
+        RET_OK(false);
     utils::Utf8StringBuilder text(vm::String::get_chars_ptr(input), static_cast<size_t>(vm::String::get_length(input)));
     std::string host(text.get_const_chars());
     if (host.empty())
     {
         char local[NI_MAXHOST]{};
         if (gethostname(local, sizeof(local) - 1) != 0)
-            RET_VOID_OK();
+            RET_OK(false);
         host = local;
     }
     std::vector<std::string> addresses;
-    if (!resolve(host, Reverse, EvalStackOp::get_param<int32_t>(args, 4), addresses))
-        RET_VOID_OK();
+    if (!resolve(host, reverse, hint, addresses))
+        RET_OK(false);
     *name = vm::String::create_string_from_utf8cstr(host.c_str());
     UNWRAP_OR_RET_ERR_ON_FAIL(*aliases, to_strings({}));
     UNWRAP_OR_RET_ERR_ON_FAIL(*ips, to_strings(addresses));
-    ret->i32 = 1;
-    RET_VOID_OK();
+    RET_OK(true);
 #else
     RET_ERR(RtErr::NotSupported);
 #endif
 }
 
-static RtResultVoid hostname(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
-                             interp::RtStackObject* ret) noexcept
+RtResult<bool> dns_by_name(vm::RtString* input, vm::RtString** name, vm::RtArray** aliases, vm::RtArray** ips, int32_t hint) noexcept
+{
+    return dns_lookup(input, name, aliases, ips, hint, false);
+}
+
+RtResult<bool> dns_by_address(vm::RtString* input, vm::RtString** name, vm::RtArray** aliases, vm::RtArray** ips, int32_t hint) noexcept
+{
+    return dns_lookup(input, name, aliases, ips, hint, true);
+}
+
+RtResult<bool> dns_hostname(vm::RtString** name) noexcept
 {
 #if !LEANCLR_PLATFORM_PORTABLE && (LEANCLR_PLATFORM_WIN || LEANCLR_PLATFORM_POSIX)
-    auto** name = interp::EvalStackOp::get_param<vm::RtString**>(args, 0);
+    if (!name)
+        RET_ERR(RtErr::NullReference);
     char local[NI_MAXHOST]{};
-    ret->i32 = socket_host_ready() && gethostname(local, sizeof(local) - 1) == 0;
-    *name = ret->i32 ? vm::String::create_string_from_utf8cstr(local) : nullptr;
-    RET_VOID_OK();
+    bool ok = socket_host_ready() && gethostname(local, sizeof(local) - 1) == 0;
+    *name = ok ? vm::String::create_string_from_utf8cstr(local) : nullptr;
+    RET_OK(ok);
 #else
     RET_ERR(RtErr::NotSupported);
 #endif
 }
 
-#if !LEANCLR_PLATFORM_PORTABLE && !defined(__ANDROID__) && (defined(__linux__) || defined(__APPLE__))
-template <bool Domain>
-static RtResultVoid unix_network_name(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
-                                      interp::RtStackObject* ret) noexcept
+static RtResult<int32_t> unix_network_name(vm::RtArray* buffer, int32_t count, bool domain) noexcept
 {
-    auto* buffer = static_cast<vm::RtArray*>(args[0].obj);
-    const int32_t count = args[1].i32;
+#if !LEANCLR_PLATFORM_PORTABLE && !defined(__ANDROID__) && (defined(__linux__) || defined(__APPLE__))
     if (!buffer || count <= 0 || count > buffer->length)
         RET_ERR(RtErr::Argument);
     auto* output = vm::Array::get_array_data_start_as<char>(buffer);
-    ret->i32 = Domain ? getdomainname(output, static_cast<size_t>(count)) : gethostname(output, static_cast<size_t>(count));
-    RET_VOID_OK();
-}
+    RET_OK(domain ? getdomainname(output, static_cast<size_t>(count)) : gethostname(output, static_cast<size_t>(count)));
+#else
+    RET_ERR(RtErr::NotSupported);
 #endif
+}
+
+RtResult<int32_t> unix_domain_name(vm::RtArray* buffer, int32_t count) noexcept
+{
+    return unix_network_name(buffer, count, true);
+}
+
+RtResult<int32_t> unix_host_name(vm::RtArray* buffer, int32_t count) noexcept
+{
+    return unix_network_name(buffer, count, false);
+}
 
 utils::Span<vm::InternalCallEntry> dns_internal_calls()
 {
     static vm::InternalCallEntry entries[] = {
 #if !LEANCLR_PLATFORM_PORTABLE && !defined(__ANDROID__) && (defined(__linux__) || defined(__APPLE__))
-        {"System.Net.NetworkInformation.CommonUnixIPGlobalProperties::getdomainname(System.Byte[],System.Int32)", nullptr, unix_network_name<true>},
-        {"System.Net.NetworkInformation.CommonUnixIPGlobalProperties::gethostname(System.Byte[],System.Int32)", nullptr, unix_network_name<false>},
+        {"System.Net.NetworkInformation.CommonUnixIPGlobalProperties::getdomainname(System.Byte[],System.Int32)", (vm::InternalCallFunction)&unix_domain_name,
+         TypedICall<unix_domain_name>::run},
+        {"System.Net.NetworkInformation.CommonUnixIPGlobalProperties::gethostname(System.Byte[],System.Int32)", (vm::InternalCallFunction)&unix_host_name,
+         TypedICall<unix_host_name>::run},
 #endif
-        {"System.Net.Dns::GetHostByName_icall(System.String,System.String&,System.String[]&,System.String[]&,System.Int32)", nullptr, lookup<false>},
-        {"System.Net.Dns::GetHostByAddr_icall(System.String,System.String&,System.String[]&,System.String[]&,System.Int32)", nullptr, lookup<true>},
-        {"System.Net.Dns::GetHostName_icall(System.String&)", nullptr, hostname}};
+        {"System.Net.Dns::GetHostByName_icall(System.String,System.String&,System.String[]&,System.String[]&,System.Int32)",
+         (vm::InternalCallFunction)&dns_by_name, TypedICall<dns_by_name>::run},
+        {"System.Net.Dns::GetHostByAddr_icall(System.String,System.String&,System.String[]&,System.String[]&,System.Int32)",
+         (vm::InternalCallFunction)&dns_by_address, TypedICall<dns_by_address>::run},
+        {"System.Net.Dns::GetHostName_icall(System.String&)", (vm::InternalCallFunction)&dns_hostname, TypedICall<dns_hostname>::run}};
     return {entries, std::size(entries)};
 }
 } // namespace leanclr::icalls

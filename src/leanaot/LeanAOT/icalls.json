@@ -2918,5 +2918,145 @@
     "name": "System.Threading.Semaphore::ReleaseSemaphore_internal",
     "func": "release_semaphore",
     "header": "icalls/sync_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::SendTo_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Net.SocketAddress,System.Int32&,System.Boolean)",
+    "func": "socket_send_to",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::ReceiveFrom_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Net.SocketAddress&,System.Int32&,System.Boolean)",
+    "func": "socket_receive_from",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.ComponentModel.Win32Exception::GetErrorMessage(System.Int32)",
+    "func": "win32_error_message",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Poll_icall(System.IntPtr,System.Net.Sockets.SelectMode,System.Int32,System.Int32&)",
+    "func": "socket_poll",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::GetSocketOption_obj_icall(System.IntPtr,System.Net.Sockets.SocketOptionLevel,System.Net.Sockets.SocketOptionName,System.Object&,System.Int32&)",
+    "func": "socket_get_option",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.IOSelector::Add(System.IntPtr,System.IOSelectorJob)",
+    "func": "io_add",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.IOSelector::Remove(System.IntPtr)",
+    "func": "io_remove",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::SetSocketOption_icall(System.IntPtr,System.Net.Sockets.SocketOptionLevel,System.Net.Sockets.SocketOptionName,System.Object,System.Byte[],System.Int32,System.Int32&)",
+    "func": "socket_set_option",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::IsProtocolSupported(System.Net.NetworkInformation.NetworkInterfaceComponent)",
+    "func": "protocol_supported",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Socket_icall(System.Net.Sockets.AddressFamily,System.Net.Sockets.SocketType,System.Net.Sockets.ProtocolType,System.Int32&)",
+    "func": "socket_open",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Available_icall(System.IntPtr,System.Int32&)",
+    "func": "socket_available",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::LocalEndPoint_icall(System.IntPtr,System.Int32,System.Int32&)",
+    "func": "socket_local",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Blocking_icall(System.IntPtr,System.Boolean,System.Int32&)",
+    "func": "socket_blocking",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::RemoteEndPoint_icall(System.IntPtr,System.Int32,System.Int32&)",
+    "func": "socket_remote",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Accept_icall(System.IntPtr,System.Int32&,System.Boolean)",
+    "func": "socket_accept",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Bind_icall(System.IntPtr,System.Net.SocketAddress,System.Int32&)",
+    "func": "socket_bind",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Listen_icall(System.IntPtr,System.Int32,System.Int32&)",
+    "func": "socket_listen",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Connect_icall(System.IntPtr,System.Net.SocketAddress,System.Int32&,System.Boolean)",
+    "func": "socket_connect",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Receive_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Int32&,System.Boolean)",
+    "func": "socket_receive",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Send_icall(System.IntPtr,System.Byte*,System.Int32,System.Net.Sockets.SocketFlags,System.Int32&,System.Boolean)",
+    "func": "socket_send",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Close_icall(System.IntPtr,System.Int32&)",
+    "func": "socket_close",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::Shutdown_icall(System.IntPtr,System.Net.Sockets.SocketShutdown,System.Int32&)",
+    "func": "socket_shutdown",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.Sockets.Socket::SupportsPortReuse(System.Net.Sockets.ProtocolType)",
+    "func": "socket_reuse",
+    "header": "icalls/socket_api.h"
+  },
+  {
+    "name": "System.Net.NetworkInformation.CommonUnixIPGlobalProperties::getdomainname(System.Byte[],System.Int32)",
+    "func": "unix_domain_name",
+    "header": "icalls/dns_api.h"
+  },
+  {
+    "name": "System.Net.NetworkInformation.CommonUnixIPGlobalProperties::gethostname(System.Byte[],System.Int32)",
+    "func": "unix_host_name",
+    "header": "icalls/dns_api.h"
+  },
+  {
+    "name": "System.Net.Dns::GetHostByName_icall(System.String,System.String&,System.String[]&,System.String[]&,System.Int32)",
+    "func": "dns_by_name",
+    "header": "icalls/dns_api.h"
+  },
+  {
+    "name": "System.Net.Dns::GetHostByAddr_icall(System.String,System.String&,System.String[]&,System.String[]&,System.Int32)",
+    "func": "dns_by_address",
+    "header": "icalls/dns_api.h"
+  },
+  {
+    "name": "System.Net.Dns::GetHostName_icall(System.String&)",
+    "func": "dns_hostname",
+    "header": "icalls/dns_api.h"
   }
 ]
