@@ -104,11 +104,12 @@ RtResult<int32_t> SystemRuntimeCompilerServicesUnsafe::size_of(const metadata::R
     RET_OK(static_cast<int32_t>(value_size));
 }
 
-RtResultVoid SystemRuntimeCompilerServicesUnsafe::copy_block(const interp::RtStackObject* params) noexcept
+RtResultVoid SystemRuntimeCompilerServicesUnsafe::copy_block(void* destination, const void* source, uint32_t byte_count) noexcept
 {
-    void* destination = interp::EvalStackOp::get_param<void*>(params, 0);
-    void* source = interp::EvalStackOp::get_param<void*>(params, 1);
-    uint32_t byte_count = interp::EvalStackOp::get_param<uint32_t>(params, 2);
+    if (byte_count == 0)
+        RET_VOID_OK();
+    if (!destination || !source)
+        RET_ERR(RtErr::NullReference);
     std::memmove(destination, source, byte_count);
     RET_VOID_OK();
 }
@@ -349,7 +350,9 @@ static RtResultVoid size_of_invoker(metadata::RtManagedMethodPointer, const meta
 static RtResultVoid copy_block_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                        interp::RtStackObject*) noexcept
 {
-    RET_ERR_ON_FAIL(SystemRuntimeCompilerServicesUnsafe::copy_block(params));
+    RET_ERR_ON_FAIL(SystemRuntimeCompilerServicesUnsafe::copy_block(interp::EvalStackOp::get_param<void*>(params, 0),
+                                                                    interp::EvalStackOp::get_param<const void*>(params, 1),
+                                                                    interp::EvalStackOp::get_param<uint32_t>(params, 2)));
     RET_VOID_OK();
 }
 

@@ -1078,5 +1078,185 @@
     "name": "System.Threading.Monitor::IsEnteredNative(System.Object)",
     "func": "SystemThreadingMonitor::is_entered_native",
     "header": "bcl/coreclr-net10/icalls/system_threading_monitor.h"
+  },
+  {
+    "name": "System.RuntimeFieldHandle::GetToken(System.IntPtr)",
+    "func": "field_handle_call<&leanclr::icalls::SystemRuntimeFieldHandle::get_token>",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeFieldHandle::GetAttributes(System.RuntimeFieldHandleInternal)",
+    "func": "field_handle_call<&leanclr::icalls::SystemRuntimeFieldHandle::get_attributes>",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeFieldHandle::GetApproxDeclaringMethodTable(System.RuntimeFieldHandleInternal)",
+    "func": "field_handle_call<&leanclr::icalls::SystemRuntimeFieldHandle::get_approx_declaring_method_table>",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeFieldHandle::AcquiresContextFromThis(System.RuntimeFieldHandleInternal)",
+    "func": "field_handle_call<&leanclr::icalls::SystemRuntimeFieldHandle::acquires_context_from_this>",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeFieldHandle::GetUtf8NameInternal(System.RuntimeFieldHandleInternal)",
+    "func": "field_handle_call<&leanclr::icalls::SystemRuntimeFieldHandle::get_utf8_name>",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetAttributes(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_attributes>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetImplAttributes(System.IRuntimeMethodInfo)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_impl_attributes>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetMethodTable(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_method_table>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetSlot(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_slot>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetMethodDef(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_method_def>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetName(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_name>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetUtf8NameInternal(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_utf8_name>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::HasMethodInstantiation(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::has_method_instantiation>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::IsGenericMethodDefinition(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::is_generic_method_definition>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetGenericParameterCount(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_generic_parameter_count>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::IsTypicalMethodDefinition(System.IRuntimeMethodInfo)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::is_typical_method_definition>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetStubIfNeededInternal(System.RuntimeMethodHandleInternal,System.RuntimeType)",
+    "func": "canonical_method<{returnType},&leanclr::icalls::SystemRuntimeMethodHandle::get_stub_if_needed>",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetMethodFromCanonical(System.RuntimeMethodHandleInternal,System.RuntimeType)",
+    "func": "canonical_method<{returnType},&leanclr::icalls::SystemRuntimeMethodHandle::get_method_from_canonical>",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::IsDynamicMethod(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::is_dynamic_method>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::IsConstructor(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::is_constructor>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetResolver(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_resolver>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetLoaderAllocatorInternal(System.RuntimeMethodHandleInternal)",
+    "func": "MethodHandleCall<&leanclr::icalls::SystemRuntimeMethodHandle::get_loader_allocator>::call",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::GetFirstIntroducedMethod(System.RuntimeType)",
+    "func": "first_method<{returnType}>",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::GetNextIntroducedMethod(System.RuntimeMethodHandleInternal&)",
+    "func": "SystemRuntimeTypeHandle::get_next_introduced_method",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.Runtime.InteropServices.Marshal::PtrToStructure(System.IntPtr,System.Type)",
+    "func": "SystemRuntimeInteropServicesMarshal::ptr_to_structure_type",
+    "header": "bcl/coreclr-net10/icalls/system_runtime_interopservices_marshal.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Increment(System.Int32&)",
+    "func": "SystemThreadingInterlocked::increment_i32",
+    "header": "bcl/coreclr-net10/icalls/system_threading_interlocked.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Increment(System.Int64&)",
+    "func": "SystemThreadingInterlocked::increment_i64",
+    "header": "bcl/coreclr-net10/icalls/system_threading_interlocked.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Decrement(System.Int32&)",
+    "func": "SystemThreadingInterlocked::decrement_i32",
+    "header": "bcl/coreclr-net10/icalls/system_threading_interlocked.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Decrement(System.Int64&)",
+    "func": "SystemThreadingInterlocked::decrement_i64",
+    "header": "bcl/coreclr-net10/icalls/system_threading_interlocked.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::MemoryBarrierProcessWide()",
+    "func": "SystemThreadingInterlocked::memory_barrier_process_wide",
+    "header": "bcl/coreclr-net10/icalls/system_threading_interlocked.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Read(System.Int64&)",
+    "func": "SystemThreadingInterlocked::read",
+    "header": "bcl/coreclr-net10/icalls/system_threading_interlocked.h"
+  },
+  {
+    "name": "System.RuntimeMethodHandle::GetMethodBody(System.IRuntimeMethodInfo,System.RuntimeType)",
+    "func": "method_body",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::GetModuleIfExists(System.RuntimeType)",
+    "func": "SystemRuntimeTypeHandle::get_module",
+    "header": "bcl/coreclr-net10/icalls/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.RuntimeType::GetGenericArgumentsInternal()",
+    "func": "runtime_generic_arguments",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeMethodInfo::Invoke(System.Object,System.Reflection.BindingFlags,System.Reflection.Binder,System.Object[],System.Globalization.CultureInfo)",
+    "func": "invoke_reflection_method",
+    "header": "bcl/coreclr-net10/reflection_api.h"
+  },
+  {
+    "name": "System.Reflection.RtFieldInfo::Equals(System.Object)",
+    "func": "rt_field_info_equals",
+    "header": "bcl/coreclr-net10/icalls/system_reflection_runtimefieldinfo.h"
   }
 ]

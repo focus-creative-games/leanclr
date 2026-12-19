@@ -1,3 +1,4 @@
+#include "../intrinsics/atomic_api.h"
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "system_threading_interlocked.h"
 #include "interp/eval_stack_op.h"
@@ -19,31 +20,23 @@ namespace icalls
 // Increment operations
 RtResult<int32_t> SystemThreadingInterlocked::increment_i32(int32_t* location) noexcept
 {
-    int32_t result = *location + 1;
-    *location = result;
-    RET_OK(result);
+    return intrinsics::interlocked_add(location, int32_t{1});
 }
 
 RtResult<int64_t> SystemThreadingInterlocked::increment_i64(int64_t* location) noexcept
 {
-    int64_t result = *location + 1;
-    *location = result;
-    RET_OK(result);
+    return intrinsics::interlocked_add(location, int64_t{1});
 }
 
 // Decrement operations
 RtResult<int32_t> SystemThreadingInterlocked::decrement_i32(int32_t* location) noexcept
 {
-    int32_t result = *location - 1;
-    *location = result;
-    RET_OK(result);
+    return intrinsics::interlocked_add(location, int32_t{-1});
 }
 
 RtResult<int64_t> SystemThreadingInterlocked::decrement_i64(int64_t* location) noexcept
 {
-    int64_t result = *location - 1;
-    *location = result;
-    RET_OK(result);
+    return intrinsics::interlocked_add(location, int64_t{-1});
 }
 
 // CompareExchange operations
@@ -194,7 +187,7 @@ RtResultVoid SystemThreadingInterlocked::memory_barrier_process_wide() noexcept
 // Read
 RtResult<int64_t> SystemThreadingInterlocked::read(int64_t* location) noexcept
 {
-    RET_OK(*location);
+    return intrinsics::exchange_add(location, int64_t{0});
 }
 
 // ========== Invoker Functions ==========

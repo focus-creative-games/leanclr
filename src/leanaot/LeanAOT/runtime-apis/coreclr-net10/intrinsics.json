@@ -623,5 +623,135 @@
     "name": "System.ValueType::GetHashCode()",
     "func": "SystemValueType::get_hash_code",
     "header": "bcl/coreclr-net10/intrinsics/system_valuetype.h"
+  },
+  {
+    "name": "System.Array::GetFlattenedIndex(System.ReadOnlySpan`1<System.Int32>)",
+    "func": "SystemArray::get_flattened_index",
+    "header": "bcl/coreclr-net10/intrinsics/system_array.h"
+  },
+  {
+    "name": "System.Buffer::MemoryCopy(System.Void*,System.Void*,System.Int64,System.Int64)",
+    "func": "signed_memory_copy",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.DateTime::get_UtcNow()",
+    "func": "date_time_utc_now<{returnType}>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Reflection.CustomAttribute::IsDefined(System.Reflection.RuntimeMethodInfo,System.RuntimeType,System.Boolean)",
+    "func": "SystemReflectionCustomAttribute::is_defined",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.CustomAttribute::IsDefined(System.RuntimeType,System.RuntimeType,System.Boolean)",
+    "func": "SystemReflectionCustomAttribute::is_defined_on_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.CustomAttribute::GetCustomAttributes(System.Reflection.RuntimeMethodInfo,System.RuntimeType,System.Boolean)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.Reflection.RuntimeMethodInfo)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.RuntimeType)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal_on_type",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.Reflection.RuntimeFieldInfo)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal_on_provider",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.Reflection.RuntimeConstructorInfo)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal_on_provider",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.Reflection.RuntimeEventInfo)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal_on_provider",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.Reflection.RuntimePropertyInfo)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal_on_provider",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.Reflection.RuntimeModule)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal_on_provider",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.Reflection.RuntimeAssembly)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal_on_provider",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Reflection.RuntimeCustomAttributeData::GetCustomAttributesInternal(System.Reflection.RuntimeParameterInfo)",
+    "func": "SystemReflectionCustomAttribute::get_custom_attributes_data_internal_on_provider",
+    "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.RuntimeTypeHandle::GetRuntimeType()",
+    "func": "SystemRuntimeTypeHandle::get_runtime_type_from_handle",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.String::op_Inequality(System.String,System.String)",
+    "func": "string_not_equal",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.String::Contains(System.String)",
+    "func": "contains_ordinal",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Array::Clear(System.Array)",
+    "func": "clear_array",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Array::Clear(System.Array,System.Int32,System.Int32)",
+    "func": "clear_range",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.RuntimeType::CreateInstanceDefaultCtor(System.Boolean,System.Boolean)",
+    "func": "create_default",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.YieldAwaitable/YieldAwaiter::get_IsCompleted()",
+    "func": "yield_completed",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.Unsafe::CopyBlock(System.Void*,System.Void*,System.UInt32)",
+    "func": "SystemRuntimeCompilerServicesUnsafe::copy_block",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.Unsafe::CopyBlock(System.Byte&,System.Byte&,System.UInt32)",
+    "func": "SystemRuntimeCompilerServicesUnsafe::copy_block",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.Unsafe::CopyBlockUnaligned(System.Void*,System.Void*,System.UInt32)",
+    "func": "SystemRuntimeCompilerServicesUnsafe::copy_block",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.Unsafe::CopyBlockUnaligned(System.Byte&,System.Byte&,System.UInt32)",
+    "func": "SystemRuntimeCompilerServicesUnsafe::copy_block",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
   }
 ]

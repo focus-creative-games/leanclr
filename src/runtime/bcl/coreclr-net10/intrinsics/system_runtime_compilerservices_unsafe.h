@@ -17,7 +17,7 @@ class SystemRuntimeCompilerServicesUnsafe
     static RtResult<bool> is_address_less_than(void* left, void* right) noexcept;
     static RtResult<bool> is_address_greater_than(void* left, void* right) noexcept;
     static RtResult<int32_t> size_of(const metadata::RtMethodInfo* method) noexcept;
-    static RtResultVoid copy_block(const interp::RtStackObject* params) noexcept;
+    static RtResultVoid copy_block(void* destination, const void* source, uint32_t byte_count) noexcept;
     static RtResultVoid read_unaligned(const metadata::RtMethodInfo* method, const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept;
     static RtResultVoid write_unaligned(const metadata::RtMethodInfo* method, const interp::RtStackObject* params) noexcept;
     static RtResultVoid add(const metadata::RtMethodInfo* method, const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept;
