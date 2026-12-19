@@ -194,6 +194,8 @@ internal static class Program
     private static async Task Main()
     {
         TestBasics();
+        TestNumericsIntrinsics();
+        TestInterlockedIntrinsics();
         TestGenericsDelegatesAndExceptions();
         TestReflection();
         TestSpan();
@@ -278,6 +280,47 @@ internal static class Program
         var names = Enum.GetNames<SparseValues>();
         Require(values.Length == 2 && values[0] == SparseValues.First && values[1] == SparseValues.Second, "enum values and ordering");
         Require(names.Length == 2 && names[0] == "First" && names[1] == "Second", "enum names and ordering");
+    }
+
+    private static void TestNumericsIntrinsics()
+    {
+        var point = System.Numerics.Vector2.Lerp(new(1, 2), new(3, 6), 0.25f);
+        Require(point.X == 1.5f && point.Y == 3f, "Vector2.Lerp");
+        var turn = System.Numerics.Matrix4x4.CreateRotationY(MathF.PI / 2);
+        var rotated = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitX, turn * System.Numerics.Matrix4x4.Identity);
+        Require(MathF.Abs(rotated.X) < 1e-6f && MathF.Abs(rotated.Z + 1) < 1e-6f, "rotation and transform");
+        var q = System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, MathF.PI);
+        Require(MathF.Abs(q.Y - 1) < 1e-6f, "axis angle");
+        Require(float.MultiplyAddEstimate(2, 3, 4) == 10 && double.MultiplyAddEstimate(2, 3, 4) == 10, "multiply add");
+        Require(MathF.FusedMultiplyAdd(4097, 4097, -16785408) == 1 &&
+                Math.FusedMultiplyAdd(134217729, 134217729, -18014398777917440d) == 1, "single rounding");
+        Require(MathF.Log2(8) == 3 && Math.Log2(0.25) == -2, "log2");
+        Require(MathF.Abs(MathF.ReciprocalEstimate(4) - 0.25f) < 0.001f &&
+                Math.Abs(Math.ReciprocalEstimate(4) - 0.25) < 0.001, "reciprocal");
+        Require(MathF.Abs(MathF.ReciprocalSqrtEstimate(4) - 0.5f) < 0.001f &&
+                Math.Abs(Math.ReciprocalSqrtEstimate(4) - 0.5) < 0.001, "reciprocal square root");
+        var (sf, cf) = MathF.SinCos(0.75f);
+        var (sd, cd) = Math.SinCos(0.75);
+        Require(MathF.Abs(sf - MathF.Sin(0.75f)) < 1e-6f && MathF.Abs(cf - MathF.Cos(0.75f)) < 1e-6f &&
+                Math.Abs(sd - Math.Sin(0.75)) < 1e-14 && Math.Abs(cd - Math.Cos(0.75)) < 1e-14, "sincos");
+    }
+
+    private static void TestInterlockedIntrinsics()
+    {
+        System.Threading.Volatile.ReadBarrier();
+        System.Threading.Volatile.WriteBarrier();
+        int i = int.MaxValue;
+        long l = long.MaxValue;
+        Require(System.Threading.Interlocked.Add(ref i, 1) == int.MinValue && i == int.MinValue, "32-bit wrap");
+        Require(System.Threading.Interlocked.Add(ref l, 1) == long.MinValue && l == long.MinValue, "64-bit wrap");
+        byte b = 255;
+        ushort w = 65535;
+        Require(System.Threading.Interlocked.Exchange(ref b, 200) == 255 && b == 200, "byte exchange");
+        Require(System.Threading.Interlocked.CompareExchange(ref b, 1, 2) == 200 && b == 200, "byte mismatch");
+        Require(System.Threading.Interlocked.CompareExchange(ref b, 1, 200) == 200 && b == 1, "byte match");
+        Require(System.Threading.Interlocked.Exchange(ref w, 40000) == 65535 && w == 40000, "ushort exchange");
+        Require(System.Threading.Interlocked.CompareExchange(ref w, 1, 2) == 40000 && w == 40000, "ushort mismatch");
+        Require(System.Threading.Interlocked.CompareExchange(ref w, 1, 40000) == 40000 && w == 1, "ushort match");
     }
 
     private static void TestBasics()

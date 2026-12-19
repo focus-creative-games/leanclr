@@ -81,6 +81,30 @@ static RtResultVoid exchange_narrow(RtManagedMethodPointer, const RtMethodInfo*,
     RET_VOID_OK();
 }
 
+// CoreLib Add adds the operand to this previous value. Use unsigned arithmetic for CLI wraparound.
+template <typename T>
+static RtResultVoid exchange_add(RtManagedMethodPointer, const RtMethodInfo*, const RtStackObject* args, RtStackObject* ret) noexcept
+{
+    auto* location = EvalStackOp::get_param<T*>(args, 0);
+    if (!location)
+        RET_ERR(RtErr::NullReference);
+    const T value = EvalStackOp::get_param<T>(args, 1);
+#if defined(LEANCLR_EXECUTION_FULL) && defined(_MSC_VER)
+    T old;
+    if constexpr (sizeof(T) == 4)
+        old = static_cast<T>(_InterlockedExchangeAdd(reinterpret_cast<volatile long*>(location), static_cast<long>(value)));
+    else
+        old = static_cast<T>(_InterlockedExchangeAdd64(reinterpret_cast<volatile __int64*>(location), static_cast<__int64>(value)));
+#elif defined(LEANCLR_EXECUTION_FULL)
+    const T old = __atomic_fetch_add(location, value, __ATOMIC_SEQ_CST);
+#else
+    const T old = *location;
+    *location = old + value;
+#endif
+    EvalStackOp::set_return(ret, old);
+    RET_VOID_OK();
+}
+
 // ============================================
 // MemoryBarrier Implementation
 // ============================================
@@ -103,6 +127,10 @@ static RtResultVoid memory_barrier_invoker(RtManagedMethodPointer _method_pointe
 // ============================================
 
 static vm::IntrinsicEntry s_intrinsic_entries_system_threading_interlocked[] = {
+    {"System.Threading.Volatile::ReadBarrier()", nullptr, memory_barrier_invoker},
+    {"System.Threading.Volatile::WriteBarrier()", nullptr, memory_barrier_invoker},
+    {"System.Threading.Interlocked::ExchangeAdd(System.Int32&,System.Int32)", nullptr, exchange_add<uint32_t>},
+    {"System.Threading.Interlocked::ExchangeAdd(System.Int64&,System.Int64)", nullptr, exchange_add<uint64_t>},
     {"System.Threading.Interlocked::Exchange(System.Byte&,System.Byte)", nullptr, exchange_narrow<uint8_t, false>},
     {"System.Threading.Interlocked::CompareExchange(System.Byte&,System.Byte,System.Byte)", nullptr, exchange_narrow<uint8_t, true>},
     {"System.Threading.Interlocked::Exchange(System.UInt16&,System.UInt16)", nullptr, exchange_narrow<uint16_t, false>},
