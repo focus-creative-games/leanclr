@@ -23,6 +23,38 @@ def checked(command, log):
         raise RuntimeError(f'{log}: {process.returncode}\n{details}')
 
 
+DIRECT_ENTRIES = ('TestNumericsIntrinsics', 'TestInterlockedIntrinsics')
+
+
+def check_direct_intrinsics(generated):
+    expected = {
+        'TestNumericsIntrinsics': [
+            f'{function}<{scalar}' for scalar in ('float', 'double')
+            for function in ('intrinsics::fused_multiply_add', 'icalls::fused_multiply_add',
+                             'icalls::log2', 'intrinsics::reciprocal', 'intrinsics::reciprocal_sqrt',
+                             'icalls::sin_cos_pair')],
+        'TestInterlockedIntrinsics': [
+            'intrinsics::SystemThreadingInterlocked::memory_barrier',
+            'intrinsics::SystemThreadingInterlocked::memory_barrier',
+            'intrinsics::interlocked_add<int32_t>', 'intrinsics::interlocked_add<int64_t>',
+            *[f'intrinsics::{op}<{scalar}>' for scalar in ('uint8_t', 'uint16_t')
+              for op in ('exchange_narrow', 'compare_exchange_narrow', 'compare_exchange_narrow')]],
+    }
+    for path in generated.glob('ManagedNet10_Smoke.method_body_part*.cpp'):
+        source = path.read_text(encoding='utf-8')
+        for entry in DIRECT_ENTRIES:
+            marker = f'// Method: System.Void ManagedNet10.Smoke.Program::{entry}()'
+            if marker not in source:
+                continue
+            body = source.split(marker, 1)[1].split('\n}', 1)[0]
+            calls = expected.pop(entry)
+            for function in set(calls):
+                if body.count('invoke_runtime_api(&leanclr::' + function) < calls.count(function):
+                    raise RuntimeError(f'{entry} missing direct AOT call to {function}')
+    if expected:
+        raise RuntimeError(f'Missing AOT bodies for {list(expected)}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=['native', 'wasm'], default='native')
@@ -58,6 +90,7 @@ def main():
         command += ['--leanaot-lightweight-returns', '--leanaot-packed-int32-returns',
                     '--leanaot-status-out-returns', '--leanaot-share-reference-generics']
     checked(command, output / 'generate.log')
+    check_direct_intrinsics(generated)
     manifest = json.loads((generated / 'generic-aot-report.json').read_text(encoding='utf-8'))
     assert any(item['Reason'] == 'runtime-native-binding' for item in manifest['fallbacks'])
     assert any(item['Reason'] == 'vararg-calling-convention' and 'VarargsTarget' in item['Target'] for item in manifest['method_fallbacks'])
@@ -95,6 +128,8 @@ def main():
         entries = re.findall(rf'{visibility} static void (Test\w+)\(\)', source.read_text(encoding='utf-8-sig'))
         for entry in entries:
             command = [*prefix, runner, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly]
+            if assembly == 'ManagedNet10.Smoke' and entry in DIRECT_ENTRIES:
+                command.insert(len(prefix) + 1, '--require-aot-entry')
             checked(command, output / f'{assembly}-{entry}.log')
             results.append(dict(assembly=assembly, entry=entry, result='passed'))
     (output / 'results.json').write_text(json.dumps(dict(variant=args.variant, configuration=args.configuration,

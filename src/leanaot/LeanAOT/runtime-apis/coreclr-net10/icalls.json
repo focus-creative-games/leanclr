@@ -688,5 +688,45 @@
     "name": "System.Threading.Volatile::Write(System.UInt64&,System.UInt64)",
     "func": "SystemThreadingVolatile::write_u64",
     "header": "bcl/coreclr-net10/icalls/system_threading_volatile.h"
+  },
+  {
+    "name": "System.Math::FusedMultiplyAdd(System.Double,System.Double,System.Double)",
+    "func": "fused_multiply_add<double>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Math::Log2(System.Double)",
+    "func": "log2<double>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Math::SinCos(System.Double)",
+    "func": "sin_cos_pair<double,{returnType}>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Math::SinCos(System.Double,System.Double*,System.Double*)",
+    "func": "sin_cos<double>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.MathF::FusedMultiplyAdd(System.Single,System.Single,System.Single)",
+    "func": "fused_multiply_add<float>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.MathF::Log2(System.Single)",
+    "func": "log2<float>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.MathF::SinCos(System.Single)",
+    "func": "sin_cos_pair<float,{returnType}>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.MathF::SinCos(System.Single,System.Single*,System.Single*)",
+    "func": "sin_cos<float>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
   }
 ]
