@@ -931,7 +931,7 @@ namespace LeanAOT.Core
         public static bool IsCorlibOrSystemOrSystemCore(ModuleDef module)
         {
             UTF8String moduleName = module.Assembly.Name;
-            return module.IsCoreLibraryModule == true || moduleName == "mscorlib" || moduleName == "System" || moduleName == "System.Core";
+            return module.IsCoreLibraryModule == true || moduleName == "mscorlib" || moduleName == "System" || moduleName == "System.Core" || moduleName == "System.Configuration";
         }
 
         public static bool IsMonoPInvokeCallbackAttribute(CustomAttribute ca)
