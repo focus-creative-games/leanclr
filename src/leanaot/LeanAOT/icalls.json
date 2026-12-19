@@ -2813,5 +2813,10 @@
     "name": "System.WindowsConsoleDriver::SetConsoleMode(System.IntPtr,System.Int32)",
     "func": "SystemWindowsConsoleDriver::set_console_mode",
     "header": "icalls/system_windowsconsoledriver.h"
+  },
+  {
+    "name": "System.Threading.WaitHandle::Wait_internal(System.IntPtr*,System.Int32,System.Boolean,System.Int32)",
+    "func": "SystemThreadingNativeEventCalls::wait_events",
+    "header": "icalls/system_threading_nativeeventcalls.h"
   }
 ]

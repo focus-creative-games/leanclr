@@ -76,6 +76,10 @@ def main():
                 assert any(x['Reason'] == 'eh-handler-inside-finally' for x in report['method_fallbacks'])
             else:
                 assert bool(report['instances']) == (variant == 'default')
+                direct = 'invoke_native(&leanclr::icalls::SystemThreadingNativeEventCalls::wait_events'
+                if not any(direct in path.read_text(encoding='utf-8') for path in
+                           generated.glob('GenericFixtures.method_body_part*.cpp')):
+                    raise RuntimeError('Missing direct Mono Wait_internal call')
             targets = ['native', 'wasm'] if opts.target == 'all' else [opts.target]
             for target in targets:
                 build = output / family / f'{variant}-{target}-{opts.config}-{opts.arch}'
