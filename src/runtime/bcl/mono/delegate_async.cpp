@@ -1,3 +1,5 @@
+#include "icalls/async_api.h"
+#include "icalls/typed_icall.h"
 #include "managed_layouts.h"
 #include "metadata/module_def.h"
 #include "vm/delegate.h"
@@ -110,9 +112,8 @@ void set_reference_field(RtObject* object, const metadata::RtFieldInfo* field, R
     gc::GarbageCollector::write_barrier(&reference_field(object, field), value);
 }
 
-RtResultVoid execute_async_delegate(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const Stack* params, Stack* ret) noexcept
+RtResult<RtObject*> execute_async_delegate(RtObject* result) noexcept
 {
-    auto* result = params[0].obj;
     if (!async.queue || !result || !reference_field(result, async.work))
         RET_ERR(RtErr::NotSupported);
     auto* work = static_cast<RtArray*>(reference_field(result, async.work));
@@ -142,14 +143,16 @@ RtResultVoid execute_async_delegate(metadata::RtManagedMethodPointer, const meta
     // signals AsyncWaitHandle and invokes the user callback in that order.
     Stack completion[2]{};
     completion[0].obj = result;
-    RET_ERR_ON_FAIL(Runtime::invoke_stackobject_arguments_without_run_cctor(async.complete, completion, ret));
-    RET_VOID_OK();
+    Stack output{};
+    RET_ERR_ON_FAIL(Runtime::invoke_stackobject_arguments_without_run_cctor(async.complete, completion, &output));
+    RET_OK(output.obj);
 }
 } // namespace
 
 void register_mono_async_delegate()
 {
-    InternalCalls::register_internal_call("System.Runtime.Remoting.Messaging.AsyncResult::Invoke()", nullptr, execute_async_delegate);
+    InternalCalls::register_internal_call("System.Runtime.Remoting.Messaging.AsyncResult::Invoke()", (vm::InternalCallFunction)&icalls::invoke_async_result,
+                                          icalls::TypedICall<icalls::invoke_async_result>::run);
 }
 
 RtResultVoid Delegate::begin_invoke_delegate_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const Stack* params,
@@ -299,3 +302,11 @@ RtResultVoid Delegate::end_invoke_delegate_invoker(metadata::RtManagedMethodPoin
     RET_VOID_OK();
 }
 } // namespace leanclr::vm
+
+namespace leanclr::icalls
+{
+RtResult<vm::RtObject*> invoke_async_result(vm::RtObject* result) noexcept
+{
+    return vm::execute_async_delegate(result);
+}
+} // namespace leanclr::icalls

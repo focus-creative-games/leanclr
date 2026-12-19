@@ -3103,5 +3103,15 @@
     "name": "System.IO.Compression.DeflateStreamNative::WriteZStream(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle,System.IntPtr,System.Int32)",
     "func": "deflate_write",
     "header": "icalls/host_api.h"
+  },
+  {
+    "name": "System.Runtime.Remoting.Messaging.AsyncResult::Invoke()",
+    "func": "invoke_async_result",
+    "header": "icalls/async_api.h"
+  },
+  {
+    "name": "Mono.Net.Security.MonoTlsProviderFactory::IsBtlsSupported()",
+    "func": "supports_btls",
+    "header": "icalls/async_api.h"
   }
 ]

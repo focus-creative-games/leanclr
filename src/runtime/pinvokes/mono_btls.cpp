@@ -1,3 +1,5 @@
+#include "icalls/async_api.h"
+#include "icalls/typed_icall.h"
 #include "mono_btls.h"
 
 #include "interp/eval_stack_op.h"
@@ -379,12 +381,6 @@ static RtResultVoid get_subject_name_hash(metadata::RtManagedMethodPointer, cons
 
 #endif
 
-static RtResultVoid btls_available(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
-                                   interp::RtStackObject* ret) noexcept
-{
-    ret->i32 = btls_is_available();
-    RET_VOID_OK();
-}
 } // namespace
 
 bool btls_is_available()
@@ -398,7 +394,8 @@ bool btls_is_available()
 
 void register_btls_imports()
 {
-    vm::InternalCalls::register_internal_call("Mono.Net.Security.MonoTlsProviderFactory::IsBtlsSupported()", nullptr, btls_available);
+    vm::InternalCalls::register_internal_call("Mono.Net.Security.MonoTlsProviderFactory::IsBtlsSupported()", (vm::InternalCallFunction)&icalls::supports_btls,
+                                              icalls::TypedICall<icalls::supports_btls>::run);
 #if defined(LEANCLR_ENABLE_MONO_BTLS)
     const char* path = nullptr;
     if (host::Services::query_string(host::StringQuery::EnvironmentVariable, "LEANCLR_MONO_BTLS_LIBRARY", &path) || !path || !*path)
@@ -436,3 +433,11 @@ void register_btls_imports()
 #endif
 }
 } // namespace leanclr::mono
+
+namespace leanclr::icalls
+{
+RtResult<bool> supports_btls() noexcept
+{
+    RET_OK(mono::btls_is_available());
+}
+} // namespace leanclr::icalls
