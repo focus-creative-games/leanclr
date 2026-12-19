@@ -187,7 +187,15 @@ RtResultVoid SystemThreadingInterlocked::memory_barrier_process_wide() noexcept
 // Read
 RtResult<int64_t> SystemThreadingInterlocked::read(int64_t* location) noexcept
 {
-    return intrinsics::exchange_add(location, int64_t{0});
+    if (!location)
+        RET_ERR(RtErr::NullReference);
+#if defined(LEANCLR_EXECUTION_FULL) && defined(_MSC_VER)
+    RET_OK(_InterlockedCompareExchange64(reinterpret_cast<volatile __int64*>(location), 0, 0));
+#elif defined(LEANCLR_EXECUTION_FULL)
+    RET_OK(__atomic_load_n(location, __ATOMIC_SEQ_CST));
+#else
+    RET_OK(*location);
+#endif
 }
 
 // ========== Invoker Functions ==========

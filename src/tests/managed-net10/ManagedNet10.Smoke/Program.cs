@@ -313,6 +313,11 @@ internal static class Program
         long l = long.MaxValue;
         Require(System.Threading.Interlocked.Add(ref i, 1) == int.MinValue && i == int.MinValue, "32-bit wrap");
         Require(System.Threading.Interlocked.Add(ref l, 1) == long.MinValue && l == long.MinValue, "64-bit wrap");
+        Require(System.Threading.Interlocked.Decrement(ref i) == int.MaxValue &&
+                System.Threading.Interlocked.Increment(ref i) == int.MinValue && i == int.MinValue, "32-bit decrement and increment");
+        Require(System.Threading.Interlocked.Decrement(ref l) == long.MaxValue &&
+                System.Threading.Interlocked.Increment(ref l) == long.MinValue &&
+                System.Threading.Interlocked.Read(ref l) == long.MinValue && l == long.MinValue, "64-bit decrement, increment and read");
         byte b = 255;
         ushort w = 65535;
         Require(System.Threading.Interlocked.Exchange(ref b, 200) == 255 && b == 200, "byte exchange");
