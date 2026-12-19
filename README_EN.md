@@ -6,23 +6,44 @@ Language: [中文](./README.md) | [English](./README_EN.md)
 
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/focus-creative-games/leanclr/blob/mono-minimal/LICENSE) [![DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/focus-creative-games/leanclr) [![Discord](https://img.shields.io/badge/Discord-Join-7289DA?logo=discord&logoColor=white)](https://discord.gg/esAYcM6RDQ)
 
-LeanCLR is a production-oriented CLR implementation. Its core goal is to provide high ECMA-335 compatibility, low integration complexity, and strong cross-platform capability, so developers can truly achieve **“Write C#, Run Anywhere.”**
+LeanCLR is a lightweight CLR written in C++17 for embedding C# in games, applications and devices. Run IL directly in the interpreter or compile selected methods to C++ with LeanAOT. Both execution paths can coexist without a JIT.
 
-## Why LeanCLR
+## Versions and branches
 
-For teams that need to embed C# logic into a host application and ship to multiple platforms, CoreCLR, Mono, and IL2CPP typically have the following limitations:
+Choose a base class library (BCL) to match your assemblies, then select the threading and platform services you need. Use Mono for assemblies that depend on `mscorlib` and .NET 10 for `net10.0` projects using `System.Private.CoreLib`. All four branches run on LeanCLR's own VM.
 
-- **CoreCLR** and **Mono**: Feature-complete runtimes, but with relatively high binary size, dependency footprint, and host integration complexity. Their trimming and porting costs are often too high for lightweight embedded deployment scenarios.
-- **IL2CPP**: Closed-source, tightly coupled to Unity tooling and ecosystem, AOT-only, and with limited ECMA-335 coverage.
+| Branch | BCL | Execution and GC | Typical use |
+|---|---|---|---|
+| [`mono-minimal`](https://github.com/focus-creative-games/leanclr/tree/mono-minimal) | Mono | Single thread, full GC | Embed existing Mono logic or supply platform services from the host |
+| [`mono-full`](https://github.com/focus-creative-games/leanclr/tree/mono-full) | Mono | Multiple threads, full and incremental GC | Use synchronization, files, compression, DNS, sockets or HTTP |
+| [`coreclr-minimal`](https://github.com/focus-creative-games/leanclr/tree/coreclr-minimal) | .NET 10 | Single thread, full GC | Run compute and data processing code targeting `net10.0`, including on Wasm |
+| [`coreclr-full`](https://github.com/focus-creative-games/leanclr/tree/coreclr-full) | .NET 10 | Multiple threads, full and incremental GC | Build native applications using the thread pool, asynchronous I/O, networking, cryptography or globalization |
 
-LeanCLR is designed to fill this gap: maintain high ECMA-335 compatibility while delivering an embeddable, compact, and efficient cross-platform CLR.
+**Minimal** suits applications where the host controls scheduling. **Full** supports parallel interpreter and LeanAOT execution on a shared managed heap. Threads cooperate with the GC at safepoints. BCL coverage depends on the platform and native dependencies. Check the APIs you need before deployment.
 
-## Key Features
+## Runtime features and test coverage
 
-- **Strong cross-platform support** — AOT + Interpreter hybrid execution model with no JIT, implemented in standard C++17. The runtime requires a little-endian host; each target still needs build and runtime validation.
-- **Easy integration** — Integration complexity is close to Lua; easy to embed into apps, games, embedded devices, IVI/automotive platforms, and more.
-- **High ECMA-335 compatibility** — Near-complete support for ECMA-335 and major CoreCLR extensions, including generics, exceptions, reflection, and delegates.
-- **Compact and efficient** — Small binary size, low memory usage, and high runtime efficiency; single-thread core build is under **600 KB** on x64/WebAssembly and can be reduced to around **300 KB** after trimming.
+- **Managed code** supports generics, value types, arrays, delegates, reflection and exceptions. LeanAOT calls mapped intrinsics and internal calls directly. For supported methods with exception handlers, normal execution stays in AOT code and the interpreter takes over on an exception.
+- **Native interop** supports registered P/Invokes and LeanAOT-generated wrappers. The repository includes the public host API, `leanrun` and a [standalone startup sample](src/samples/startup/README.md).
+- **Platforms** require little-endian byte order. Native CI for both Full branches covers Windows x64, Linux x64 and Linux ARM64. WebAssembly uses single-threaded Minimal. Validate macOS, Android, iOS, HarmonyOS and other targets with the intended host.
+- **Compatibility** Mono Full needs a separate native library for BTLS. CoreCLR Full networking tests cover HTTP/1.1 and HTTPS clients. HTTP/2, HTTP/3, TLS servers and client certificate authentication are outside that coverage.
+
+See [Mono Full parallel execution](https://github.com/focus-creative-games/leanclr/blob/mono-full/docs/mono-full-execution.md), [.NET 10 Minimal coverage](https://github.com/focus-creative-games/leanclr/blob/coreclr-minimal/docs/coreclr-net10-development-status.md), [.NET 10 Full platforms and dependencies](https://github.com/focus-creative-games/leanclr/blob/coreclr-full/docs/coreclr-full-f0.md) and [CI results by branch](https://github.com/focus-creative-games/leanclr/actions).
+
+## Building the runtime
+
+Check out the target branch and run its configuration command from the repository root. Use separate build directories to avoid reusing CMake settings across branches.
+
+| Branch | CMake configuration command |
+|---|---|
+| `mono-minimal` | `cmake -S src/runtime -B out/mono-minimal -DCMAKE_BUILD_TYPE=Release -DLEANCLR_HOST=PORTABLE` |
+| `mono-full` | `cmake -S src/runtime -B out/mono-full -DCMAKE_BUILD_TYPE=Release -DLEANCLR_HOST=NATIVE` |
+| `coreclr-minimal` | `cmake -S src/runtime -B out/coreclr-minimal -DCMAKE_BUILD_TYPE=Release -DLEANCLR_BCL_ADAPTER=CORECLR_NET10` |
+| `coreclr-full` | `cmake -S src/runtime -B out/coreclr-full -DCMAKE_BUILD_TYPE=Release -DLEANCLR_BCL_ADAPTER=CORECLR_NET10 -DLEANCLR_HOST=NATIVE -DLEANCLR_EXECUTION_PROFILE=FULL` |
+
+For example, after configuring `mono-minimal`, run `cmake --build out/mono-minimal --config Release --target leanclr`. For other branches, substitute the corresponding build directory from the table.
+
+`LEANCLR_HOST` selects the platform service provider (`PORTABLE`, `NATIVE` or `CUSTOM`). Select `CORECLR_NET10` explicitly on both CoreCLR branches. The `coreclr-full` branch defaults to the `MINIMAL` execution profile. Enabling `FULL` requires a native host. For .NET 10, pass `--leanaot-runtime-api-profile coreclr-net10` to LeanAOT.
 
 ## Documentation
 
@@ -34,92 +55,17 @@ Full documentation site: **https://doc.leanclr.com**
 - [Interop](https://doc.leanclr.com/docs/interop/overview)
 - [Testing](https://doc.leanclr.com/docs/development/testing)
 - [Contributing](https://doc.leanclr.com/docs/development/contributing)
-
-## Native host platform targets
-
-The native host targets the following platforms; API coverage and validation vary:
-
-| Platform | Notes |
-|------|------|
-| **Windows** | Desktop targets such as Win64 |
-| **Linux** | Desktop and embedded Linux |
-| **macOS** | Desktop targets |
-| **Android** | Mobile |
-| **iOS** | Mobile |
-| **HarmonyOS** | Harmony ecosystem |
-| **WebAssembly** | Web browsers and mini-game platforms |
+- [Architecture](docs/architecture.md) · [Runtime layers](src/runtime/bcl/README.md) · [Memory ownership](src/runtime/alloc/README.md)
 
 ## Engine host repositories
 
-Unity, Godot and Unreal Engine host adapters live in independent repositories and integrate through LeanCLR's public interfaces. All three repositories have been created; their contents will be organized separately. Repository creation does not imply newly completed engine SDK integration.
+Unity, Godot and Unreal Engine adapters use the public LeanCLR API and live in separate repositories.
 
 | Engine | Repository | Integration target |
 |------|------|------|
 | Unity / Unity China | [leanclr-unity](https://github.com/focus-creative-games/leanclr-unity) | Unity hosting and build/deployment integration |
 | Godot | [leanclr-godot](https://github.com/focus-creative-games/leanclr-godot) | Godot hosting, objects and resources |
 | Unreal Engine | [leanclr-ue](https://github.com/focus-creative-games/leanclr-ue) | UE plugins, modules and build/deployment integration |
-
-## Project Status
-
-### Current Progress
-
-| Module | Status | Notes |
-|------|------|------|
-| **Metadata Parsing** | ✅ Complete | Full PE/COFF and CLI metadata table support |
-| **Type System** | ✅ Complete | Classes, interfaces, generics, arrays, value types, etc. |
-| **IR Interpreter** | ✅ Complete | Optimized execution for hot functions |
-| **Exception Handling** | ✅ Complete | try/catch/finally, nested exceptions, etc. |
-| **Reflection** | ✅ Complete | Type, MethodInfo, FieldInfo, and other core APIs |
-| **Delegates** | ✅ Complete | Unicast/multicast, generic delegates |
-| **Internal Calls** | ✅ Complete | Currently focused on Core edition icalls |
-| **P/Invoke** | ✅ Complete | Supports manual registration and LeanAOT-generated P/Invoke wrappers |
-| **Garbage Collection** | ✅ Complete | Precise Mark-Sweep full GC |
-| **AOT Compiler** | ✅ Complete | IL → C++ transpilation supported |
-| **Multi-threading** | Experimental | Cooperative execution, synchronization and cross-thread full GC on mono-full |
-
-### Stability
-
-Historical compatibility results before consolidation (not validation of every current composition):
-
-- **Historical unity branch (retired from runtime branches)**: fully compatible with Unity 2019.4.x – 6000.3.x LTS IL2CPP BCL, passing all (thousands of) test cases
-- **Former mono branch (now mono-full)**: historically 99.95% compatible with Mono 4.8 BCL, with one failing test; now aligned with refactored core and requiring validation per composition
-- **coreclr-minimal branch**: .NET 10 BCL support is in progress
-
-## Versions and branches
-
-Runtime branches follow **BCL × capability level**. Hosts and engines are adapters, not runtime branches:
-
-| Branch | Purpose | Status |
-| --- | --- | --- |
-| `mono-minimal` | Portable, minimal Mono BCL scope | Renamed from `core`; default checkout of the main clone |
-| `mono-full` | Mono BCL and extended platform services | Experimental cooperative threading |
-| `coreclr-minimal` | Minimal .NET 10 CoreCLR BCL scope | Renamed from `coreclr-net10`; acceptance follows the support inventory |
-| `coreclr-full` | Broader CoreCLR capability target | Not created; no placeholder branch |
-
-Full BCL compatibility is in development. Eligible loops can access the shared heap in parallel. Allocation and general VM services remain exclusive. Hosts must release execution before blocking. See the [thread and GC contract](docs/mono-full-execution.md).
-
-## Architecture and build compositions
-
-This repository retains the public hosting API, SDK-neutral lifecycle/error contracts, `src/tools/leanrun`, small standalone examples and tests. **There is no standalone branch.** Unity, Godot and Unreal SDK plugins, object bindings, resources and packaging belong in separate host repositories and use public runtime interfaces rather than private BCL layouts.
-
-Branch scope and host providers are separate dimensions. PORTABLE, NATIVE and CUSTOM remain build choices:
-
-| CMake preset | BCL | Host | Threading |
-| --- | --- | --- | --- |
-| `mono-minimal` | Mono | C/C++ library services without Windows/POSIX SDK dependencies | Single |
-| `mono-full` / `mono-native` | Mono | Existing native services; Full is a development target, not complete API coverage | Cooperative |
-| `mono-custom` | Mono | Application-supplied allocation, clocks, I/O and other services | Single |
-
-`mono-native` remains a compatible preset, not a retained branch. CoreCLR configuration lives on `coreclr-minimal`; `CORECLR_NET10` and tool profile `coreclr-net10` identify the BCL version and retain their names.
-
-```powershell
-scripts\runtime\build.bat Release x64 minimal
-scripts\runtime\build.bat Release x64 native
-```
-
-On Linux/macOS use `./scripts/runtime/build.sh Release minimal` or `native`. Existing scripts retain their Native default, the `leanclr` CMake target and public API. Select minimal/PORTABLE explicitly for the portable host; use CUSTOM to own all host services. Minimal retains standard-library I/O. Runtime hosts require little-endian storage and C++17; new targets require separate validation.
-
-See [architecture and branch maintenance](docs/architecture.md), [runtime layering](src/runtime/bcl/README.md), and [memory ownership and failure policy](src/runtime/alloc/README.md).
 
 ## Contact
 

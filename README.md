@@ -6,23 +6,44 @@
 
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/focus-creative-games/leanclr/blob/mono-minimal/LICENSE) [![DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/focus-creative-games/leanclr) [![Discord](https://img.shields.io/badge/Discord-Join-7289DA?logo=discord&logoColor=white)](https://discord.gg/esAYcM6RDQ)
 
-LeanCLR 是一个面向生产发布的 CLR实现，核心目标是提供高 ECMA-335 兼容度、低集成复杂度和强跨平台能力，真正实现 “Write C#, Run Anywhere”。
+LeanCLR 是一个用 C++17 实现的轻量级 CLR，适合在游戏、应用和嵌入式设备中运行 C#。它支持直接解释执行 IL，也可以用 LeanAOT 将选定的方法编译为 C++，其余方法交给解释器执行。两种方式可以混用，无需 JIT。
 
-## 为什么需要 LeanCLR
+## 版本与分支
 
-在“将 C# 逻辑嵌入宿主并发布到多平台”这个目标下，CoreCLR、Mono、IL2CPP 通常存在以下限制：
+先根据程序集依赖选择基础类库（BCL），再根据线程和平台服务需求选择运行时。依赖 `mscorlib` 的项目选 Mono，面向 `net10.0`、使用 `System.Private.CoreLib` 的项目选 .NET 10。四个分支都使用 LeanCLR 自己的虚拟机。
 
-- **CoreCLR**和**Mono**：运行时能力完整，但体积、依赖和宿主集成复杂度较高，裁剪与移植成本不适合轻量嵌入式发布场景。移植到新平台的难度高，工程复杂。
-- **IL2CPP**：非开源，与 Unity 生态和工具链强绑定，且仅支持AOT发布，对 ECMA-335标准支持度不高
+| 分支 | BCL | 执行与 GC | 适用场景 |
+|---|---|---|---|
+| [`mono-minimal`](https://github.com/focus-creative-games/leanclr/tree/mono-minimal) | Mono | 单线程、全量 GC | 嵌入现有 Mono 逻辑，或由宿主提供平台服务 |
+| [`mono-full`](https://github.com/focus-creative-games/leanclr/tree/mono-full) | Mono | 多线程、全量及增量 GC | 需要线程同步、文件、压缩、DNS、Socket 或 HTTP 的应用 |
+| [`coreclr-minimal`](https://github.com/focus-creative-games/leanclr/tree/coreclr-minimal) | .NET 10 | 单线程、全量 GC | 运行以计算和数据处理为主的 `net10.0` 程序集，包括 Wasm 目标 |
+| [`coreclr-full`](https://github.com/focus-creative-games/leanclr/tree/coreclr-full) | .NET 10 | 多线程、全量及增量 GC | 需要线程池、异步 I/O、网络、密码学或区域设置的原生应用 |
 
-LeanCLR 的定位是补足上述空白：在保持 ECMA-335 高兼容的前提下，提供易集成、精简高效的跨平台CLR实现。
+**Minimal** 适合由宿主控制调度的场景。**Full** 支持解释器与 LeanAOT 在共享托管堆上并行执行，线程通过安全点配合 GC。Full 的 BCL 覆盖范围取决于平台和原生依赖，使用前请核对所需 API。
 
-## 核心特点
+## 运行时能力与验证范围
 
-- **极佳跨平台能力** — 使用AOT + Interpreter 混合执行架构，不支持JIT，使用标准 C++17 实现，无任何平台相关依赖。具有极佳的跨平台移植性，运行时要求小端字节序，具体目标平台仍需完成编译和测试验证。
-- **易于集成** — 集成极其简单，复杂度与lua相近，轻松嵌入到任何环境，比如app ，游戏，嵌入式，车机平台，等等
-- **高度兼容 ECMA-335**：几乎完整支持 ECMA-335 与 CoreCLR 主要扩展，覆盖泛型、异常、反射、委托等核心能力。
-- **精简高效** — 非常小巧，内存占用小，运行高效，尤其适合资源有限的硬件环境。Mono minimal 单线程版本在 X64/WebAssembly 平台不到 **600 KB**，裁剪后可低至 **300 KB**
+- **托管代码** 支持泛型、值类型、数组、委托、反射和异常处理。LeanAOT 可直接调用已绑定的 intrinsic 和 icall，支持的异常处理方法在正常路径执行 AOT 代码，抛出异常后由解释器接管。
+- **原生互操作** 支持注册 P/Invoke 以及用 LeanAOT 生成包装函数。仓库提供公共宿主 API、`leanrun` 和 [standalone 启动示例](src/samples/startup/README.md)。
+- **平台** 运行时要求小端字节序。两个 Full 分支的原生 CI 覆盖 Windows x64、Linux x64 和 Linux ARM64。WebAssembly 使用单线程 Minimal 配置。macOS、Android、iOS、HarmonyOS 等移植目标需要按宿主单独验证。
+- **兼容性** Mono Full 的 BTLS 支持需要额外的原生库。CoreCLR Full 的网络测试覆盖 HTTP/1.1 和 HTTPS 客户端，暂未覆盖 HTTP/2、HTTP/3、TLS 服务端和客户端证书认证。
+
+查看 [Mono Full 并行执行](https://github.com/focus-creative-games/leanclr/blob/mono-full/docs/mono-full-execution.md)、[.NET 10 Minimal 支持范围](https://github.com/focus-creative-games/leanclr/blob/coreclr-minimal/docs/coreclr-net10-development-status.md)、[.NET 10 Full 平台能力与依赖](https://github.com/focus-creative-games/leanclr/blob/coreclr-full/docs/coreclr-full-f0.md) 和 [各分支 CI 结果](https://github.com/focus-creative-games/leanclr/actions)。
+
+## 构建运行时
+
+切换到目标分支后，从仓库根目录执行下表中的配置命令。每个配置使用独立的构建目录，避免复用其他分支的 CMake 缓存。
+
+| 分支 | CMake 配置命令 |
+|---|---|
+| `mono-minimal` | `cmake -S src/runtime -B out/mono-minimal -DCMAKE_BUILD_TYPE=Release -DLEANCLR_HOST=PORTABLE` |
+| `mono-full` | `cmake -S src/runtime -B out/mono-full -DCMAKE_BUILD_TYPE=Release -DLEANCLR_HOST=NATIVE` |
+| `coreclr-minimal` | `cmake -S src/runtime -B out/coreclr-minimal -DCMAKE_BUILD_TYPE=Release -DLEANCLR_BCL_ADAPTER=CORECLR_NET10` |
+| `coreclr-full` | `cmake -S src/runtime -B out/coreclr-full -DCMAKE_BUILD_TYPE=Release -DLEANCLR_BCL_ADAPTER=CORECLR_NET10 -DLEANCLR_HOST=NATIVE -DLEANCLR_EXECUTION_PROFILE=FULL` |
+
+例如，在 `mono-minimal` 上完成配置后运行 `cmake --build out/mono-minimal --config Release --target leanclr`。其他分支将构建目录替换为表中对应路径。
+
+`LEANCLR_HOST` 选择平台服务来源（`PORTABLE`、`NATIVE` 或 `CUSTOM`）。两个 CoreCLR 分支都需要显式选择 `CORECLR_NET10`。`coreclr-full` 默认使用 `MINIMAL` 执行配置，启用 `FULL` 需要原生宿主。LeanAOT 对应的 .NET 10 参数为 `--leanaot-runtime-api-profile coreclr-net10`。
 
 ## 文档
 
@@ -34,92 +55,17 @@ LeanCLR 的定位是补足上述空白：在保持 ECMA-335 高兼容的前提�
 - [互操作](https://doc.leanclr.com/docs/interop/overview)
 - [测试指南](https://doc.leanclr.com/docs/development/testing)
 - [贡献指南](https://doc.leanclr.com/docs/development/contributing)
-
-## 原生宿主的平台目标
-
-原生宿主面向以下平台；不同平台的具体 API 与验证范围见构建和测试文档：
-
-| 平台 | 说明 |
-|------|------|
-| **Windows** | Win64 等桌面目标 |
-| **Linux** | 桌面与嵌入式 Linux |
-| **macOS** | 桌面目标 |
-| **Android** | 移动端 |
-| **iOS** | 移动端 |
-| **HarmonyOS（鸿蒙）** | 鸿蒙生态 |
-| **WebAssembly** | Web 浏览器及小游戏平台 |
+- [架构与分支维护](docs/architecture.md) · [运行时分层](src/runtime/bcl/README.md) · [内存所有权](src/runtime/alloc/README.md)
 
 ## 引擎宿主仓库
 
-Unity、Godot、Unreal Engine 的宿主适配在独立仓库维护，通过 LeanCLR 公共接口接入。三个仓库均已建立，仓库内容后续整理；本轮不据此宣称完成新的引擎 SDK 集成。
+Unity、Godot 和 Unreal Engine 的宿主适配由独立仓库维护，通过 LeanCLR 公共 API 接入。
 
 | 引擎 | 仓库 | 集成目标 |
 |------|------|----------|
 | Unity / 团结引擎 | [leanclr-unity](https://github.com/focus-creative-games/leanclr-unity) | Unity 宿主适配及构建发布集成 |
 | Godot | [leanclr-godot](https://github.com/focus-creative-games/leanclr-godot) | Godot 宿主、对象与资源适配 |
 | Unreal Engine | [leanclr-ue](https://github.com/focus-creative-games/leanclr-ue) | UE 插件、模块及构建发布集成 |
-
-## 项目状态
-
-### 当前进度
-
-| 模块 | 状态 | 说明 |
-|------|------|------|
-| **元数据解析** | ✅ 完成 | 完整支持 PE/COFF 格式和 CLI 元数据表 |
-| **类型系统** | ✅ 完成 | 类、接口、泛型、数组、值类型等 |
-| **IR 解释器** | ✅ 完成 | 热点函数优化执行 |
-| **异常处理** | ✅ 完成 | try/catch/finally、嵌套异常等 |
-| **反射** | ✅ 完成 | Type、MethodInfo、FieldInfo 等核心 API |
-| **委托** | ✅ 完成 | 单播/多播委托、泛型委托 |
-| **内部调用** | ✅ 完成 | 由所选 BCL 适配器注册，支持范围以清单为准 |
-| **P/Invoke** | ✅ 完成 | 支持手动注册及使用LeanAOT自动生成P/Invoke包装函数 |
-| **垃圾回收** | ✅ 完成 | 准确式 Mark-Sweep 全量 GC |
-| **AOT 编译器** | ✅ 完成 | 已支持 IL → C++ 转译 |
-| **多线程** | 试用 | mono-full 支持协作式执行、同步和跨线程全量 GC |
-
-### 稳定性
-
-以下为各分支整合前的历史兼容情况，不代表统一后所有构建配置的验证结果：
-
-- **历史 unity 分支（已退出运行时分支结构）**：与 Unity 2019.4.x – 6000.3.x LTS IL2CPP 的 BCL **完全兼容**，通过全部（数千个）测试用例
-- **原 mono 分支（现 mono-full）**：历史测试与 Mono 4.8 的 BCL **99.95% 兼容**，仅一个测试用例失败；当前已对齐重构后的 core，需按配置重新验证
-- **coreclr-minimal 分支**：正在支持 .NET 10 BCL，持续完善中
-
-## 版本与分支
-
-LeanCLR 的运行时分支按 **BCL × 能力级别** 命名，宿主和引擎不构成独立运行时分支：
-
-| 分支 | 定位 | 当前状态 |
-|------|------|----------|
-| `mono-minimal` | Mono BCL，精简、可移植的能力范围 | 由原 `core` 改名；主 clone 的默认 checkout |
-| `mono-full` | Mono BCL，扩展平台服务 | 协作式多线程试用版 |
-| `coreclr-minimal` | .NET 10 CoreCLR BCL，精简支持范围 | 由 `coreclr-net10` 改名；按支持清单验收 |
-| `coreclr-full` | CoreCLR BCL，扩展能力目标 | 尚未创建，不用空分支占位 |
-
-完整 BCL 兼容仍在开发中。符合条件的循环可并行访问共享堆。分配与通用 VM 服务仍独占执行。宿主阻塞前必须退出托管执行。详见 [线程与 GC 约定](docs/mono-full-execution.md)。
-
-## 架构与构建配置
-
-本仓库保留公共宿主 API、SDK 无关的生命周期/错误契约、`src/tools/leanrun`、唯一的 standalone 示例 [`src/samples/startup`](src/samples/startup/README.md) 及测试，**不创建 standalone 分支**。Unity、Godot、UE 的 SDK 插件、对象绑定、资源和打包集成由独立宿主仓库维护，通过公共 API 接入，不能依赖运行时私有 BCL 布局。
-
-分支定位与底层 host provider 是不同维度。`PORTABLE`、`NATIVE`、`CUSTOM` 保留为构建选项，不创建相应分支：
-
-| CMake 预设 | BCL | 宿主能力 | 线程模型 |
-|------|-----|----------|----------|
-| `mono-minimal` | Mono | 标准 C/C++ 库宿主，无 Windows/POSIX SDK 依赖 | 单线程 |
-| `mono-full` / `mono-native` | Mono | 当前原生平台服务；Full 为开发目标，API 以已实现范围为准 | 协作式多线程 |
-| `mono-custom` | Mono | 应用注入内存、时钟、I/O 等服务 | 单线程 |
-
-`mono-native` 是兼容的构建预设，不是保留分支。CoreCLR BCL 的配置位于 `coreclr-minimal` 分支；`CORECLR_NET10` 和工具 profile `coreclr-net10` 是 BCL 版本标识，不随分支改名。
-
-```powershell
-scripts\runtime\build.bat Release x64 minimal
-scripts\runtime\build.bat Release x64 native
-```
-
-Linux/macOS 对应 `./scripts/runtime/build.sh Release minimal` 或 `native`。现有脚本的 Native 默认行为、CMake 目标 `leanclr` 和公共 API 保持兼容；需要精简宿主时显式选择 minimal/PORTABLE。Minimal 仍可使用已有标准库 I/O；完全接管服务时选择 CUSTOM。运行时要求小端平台和 C++17，新目标必须单独验证。
-
-详见[架构与分支维护](docs/architecture.md)、[运行时分层](src/runtime/bcl/README.md)及[内存所有权与失败处理](src/runtime/alloc/README.md)。
 
 ## 联系方式
 
