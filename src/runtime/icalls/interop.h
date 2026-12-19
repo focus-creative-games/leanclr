@@ -11,6 +11,7 @@ class Interop
 {
   public:
     static utils::Span<vm::InternalCallEntry> get_internal_call_entries() noexcept;
+    static RtResult<int32_t> current_process_id() noexcept;
 
     static RtResult<uint32_t> bcrypt_gen_random(intptr_t algo_handle, uint8_t* buffer, int32_t length, int32_t flags) noexcept;
 

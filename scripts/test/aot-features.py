@@ -76,6 +76,16 @@ def main():
                 assert any(x['Reason'] == 'eh-handler-inside-finally' for x in report['method_fallbacks'])
             else:
                 assert bool(report['instances']) == (variant == 'default')
+                bodies = '\n'.join(path.read_text(encoding='utf-8') for path in
+                                   generated.glob('GenericFixtures.method_body_part*.cpp'))
+                for function in ('SystemThreadingThreadPool::request_worker_thread',
+                                 'SystemThreadingThreadPool::notify_work_item_complete',
+                                 'SystemThreadingThreadPool::notify_work_item_queued',
+                                 'SystemThreadingThreadPool::notify_work_item_progress_native',
+                                 'SystemThreadingThreadPool::initialize_vm_tp',
+                                 'Interop::current_process_id'):
+                    if 'invoke_native(&leanclr::icalls::' + function not in bodies:
+                        raise RuntimeError(f'Missing direct Mono icall: {function}')
             targets = ['native', 'wasm'] if opts.target == 'all' else [opts.target]
             for target in targets:
                 build = output / family / f'{variant}-{target}-{opts.config}-{opts.arch}'

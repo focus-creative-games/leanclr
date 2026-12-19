@@ -111,7 +111,7 @@ static RtResultVoid get_available_threads_native_invoker(metadata::RtManagedMeth
     return SystemThreadingThreadPool::get_available_threads_native(w, c);
 }
 
-static RtResult<bool> RequestWorkerThread() noexcept
+RtResult<bool> SystemThreadingThreadPool::request_worker_thread() noexcept
 {
     if (!vm::request_pool_worker())
         RET_ERR(RtErr::NotSupported);
@@ -121,12 +121,12 @@ static RtResult<bool> RequestWorkerThread() noexcept
 static RtResultVoid invoke_RequestWorkerThread(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
                                                interp::RtStackObject* r) noexcept
 {
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, value, RequestWorkerThread());
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, value, SystemThreadingThreadPool::request_worker_thread());
     EvalStackOp::set_return(r, int32_t(value));
     RET_VOID_OK();
 }
 
-static RtResult<bool> NotifyWorkItemComplete() noexcept
+RtResult<bool> SystemThreadingThreadPool::notify_work_item_complete() noexcept
 {
     RET_OK(true);
 }
@@ -134,13 +134,15 @@ static RtResult<bool> NotifyWorkItemComplete() noexcept
 static RtResultVoid invoke_NotifyWorkItemComplete(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
                                                   interp::RtStackObject* r) noexcept
 {
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, value, NotifyWorkItemComplete());
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, value, SystemThreadingThreadPool::notify_work_item_complete());
     EvalStackOp::set_return(r, int32_t(value));
     RET_VOID_OK();
 }
 
-static RtResultVoid InitializeVMTp(bool* tracking) noexcept
+RtResultVoid SystemThreadingThreadPool::initialize_vm_tp(bool* tracking) noexcept
 {
+    if (!tracking)
+        RET_ERR(RtErr::NullReference);
     *tracking = false;
     RET_VOID_OK();
 }
@@ -148,10 +150,10 @@ static RtResultVoid InitializeVMTp(bool* tracking) noexcept
 static RtResultVoid invoke_InitializeVMTp(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
                                           interp::RtStackObject* r) noexcept
 {
-    return InitializeVMTp(EvalStackOp::get_param<bool*>(p, 0));
+    return SystemThreadingThreadPool::initialize_vm_tp(EvalStackOp::get_param<bool*>(p, 0));
 }
 
-static RtResultVoid NotifyWorkItemQueued() noexcept
+RtResultVoid SystemThreadingThreadPool::notify_work_item_queued() noexcept
 {
     RET_VOID_OK();
 }
@@ -159,10 +161,10 @@ static RtResultVoid NotifyWorkItemQueued() noexcept
 static RtResultVoid invoke_NotifyWorkItemQueued(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
                                                 interp::RtStackObject* r) noexcept
 {
-    return NotifyWorkItemQueued();
+    return SystemThreadingThreadPool::notify_work_item_queued();
 }
 
-static RtResultVoid NotifyWorkItemProgressNative() noexcept
+RtResultVoid SystemThreadingThreadPool::notify_work_item_progress_native() noexcept
 {
     RET_VOID_OK();
 }
@@ -170,15 +172,19 @@ static RtResultVoid NotifyWorkItemProgressNative() noexcept
 static RtResultVoid invoke_NotifyWorkItemProgressNative(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
                                                         interp::RtStackObject* r) noexcept
 {
-    return NotifyWorkItemProgressNative();
+    return SystemThreadingThreadPool::notify_work_item_progress_native();
 }
 
 static vm::InternalCallEntry s_internal_call_entries_system_threading_threadpool[] = {
-    {"System.Threading.ThreadPool::RequestWorkerThread()", (vm::InternalCallFunction)&RequestWorkerThread, invoke_RequestWorkerThread},
-    {"System.Threading.ThreadPool::NotifyWorkItemComplete()", (vm::InternalCallFunction)&NotifyWorkItemComplete, invoke_NotifyWorkItemComplete},
-    {"System.Threading.ThreadPool::InitializeVMTp(System.Boolean&)", (vm::InternalCallFunction)&InitializeVMTp, invoke_InitializeVMTp},
-    {"System.Threading.ThreadPool::NotifyWorkItemQueued()", (vm::InternalCallFunction)&NotifyWorkItemQueued, invoke_NotifyWorkItemQueued},
-    {"System.Threading.ThreadPool::NotifyWorkItemProgressNative()", (vm::InternalCallFunction)&NotifyWorkItemProgressNative,
+    {"System.Threading.ThreadPool::RequestWorkerThread()", (vm::InternalCallFunction)&SystemThreadingThreadPool::request_worker_thread,
+     invoke_RequestWorkerThread},
+    {"System.Threading.ThreadPool::NotifyWorkItemComplete()", (vm::InternalCallFunction)&SystemThreadingThreadPool::notify_work_item_complete,
+     invoke_NotifyWorkItemComplete},
+    {"System.Threading.ThreadPool::InitializeVMTp(System.Boolean&)", (vm::InternalCallFunction)&SystemThreadingThreadPool::initialize_vm_tp,
+     invoke_InitializeVMTp},
+    {"System.Threading.ThreadPool::NotifyWorkItemQueued()", (vm::InternalCallFunction)&SystemThreadingThreadPool::notify_work_item_queued,
+     invoke_NotifyWorkItemQueued},
+    {"System.Threading.ThreadPool::NotifyWorkItemProgressNative()", (vm::InternalCallFunction)&SystemThreadingThreadPool::notify_work_item_progress_native,
      invoke_NotifyWorkItemProgressNative},
 
     {"System.Threading.ThreadPool::SetMinThreadsNative(System.Int32,System.Int32)",

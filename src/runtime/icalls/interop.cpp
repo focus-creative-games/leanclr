@@ -1096,7 +1096,7 @@ static RtResultVoid invoke_RtlNtStatusToDosError(metadata::RtManagedMethodPointe
     RET_VOID_OK();
 }
 #endif
-static RtResult<int32_t> current_process_id() noexcept
+RtResult<int32_t> Interop::current_process_id() noexcept
 {
     int64_t id;
     if (host::Services::query_integer(host::IntegerQuery::ProcessId, &id) || id <= 0 || id > INT32_MAX)
@@ -1107,7 +1107,7 @@ static RtResult<int32_t> current_process_id() noexcept
 static RtResultVoid current_process_id_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
                                                interp::RtStackObject* r) noexcept
 {
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, id, current_process_id());
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, id, Interop::current_process_id());
     interp::EvalStackOp::set_return(r, id);
     RET_VOID_OK();
 }
@@ -1117,7 +1117,7 @@ RtResultVoid invoke_deflate(metadata::RtManagedMethodPointer, const metadata::Rt
 static RtResultVoid process_data_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
                                          interp::RtStackObject* r) noexcept
 {
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, id, current_process_id());
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, id, Interop::current_process_id());
     if (id != p[0].i32 || (p[1].i32 != 4 && p[1].i32 != 5))
         RET_ERR(RtErr::NotSupported);
     int64_t bytes;
@@ -1204,7 +1204,7 @@ static vm::InternalCallEntry s_interop_internal_call_entries[] = {
     {"System.IO.Compression.DeflateStreamNative::WriteZStream(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle,System.IntPtr,System.Int32)",
      nullptr, invoke_deflate},
 
-    {"Microsoft.Win32.NativeMethods::GetCurrentProcessId()", (vm::InternalCallFunction)&current_process_id, current_process_id_invoker},
+    {"Microsoft.Win32.NativeMethods::GetCurrentProcessId()", (vm::InternalCallFunction)&Interop::current_process_id, current_process_id_invoker},
 #if LEANCLR_PLATFORM_WIN
     {"Interop/NtDll::NtQueryDirectoryFile(System.IntPtr,System.IntPtr,System.IntPtr,System.IntPtr,Interop/NtDll/"
      "IO_STATUS_BLOCK&,System.IntPtr,System.UInt32,Interop/NtDll/FILE_INFORMATION_CLASS,Interop/BOOLEAN,Interop/UNICODE_STRING*,Interop/BOOLEAN)",

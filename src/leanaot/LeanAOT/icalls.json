@@ -2823,5 +2823,35 @@
     "name": "System.WindowsConsoleDriver::SetConsoleMode(System.IntPtr,System.Int32)",
     "func": "SystemWindowsConsoleDriver::set_console_mode",
     "header": "icalls/system_windowsconsoledriver.h"
+  },
+  {
+    "name": "System.Threading.ThreadPool::RequestWorkerThread()",
+    "func": "SystemThreadingThreadPool::request_worker_thread",
+    "header": "icalls/system_threading_threadpool.h"
+  },
+  {
+    "name": "System.Threading.ThreadPool::NotifyWorkItemComplete()",
+    "func": "SystemThreadingThreadPool::notify_work_item_complete",
+    "header": "icalls/system_threading_threadpool.h"
+  },
+  {
+    "name": "System.Threading.ThreadPool::NotifyWorkItemQueued()",
+    "func": "SystemThreadingThreadPool::notify_work_item_queued",
+    "header": "icalls/system_threading_threadpool.h"
+  },
+  {
+    "name": "System.Threading.ThreadPool::NotifyWorkItemProgressNative()",
+    "func": "SystemThreadingThreadPool::notify_work_item_progress_native",
+    "header": "icalls/system_threading_threadpool.h"
+  },
+  {
+    "name": "System.Threading.ThreadPool::InitializeVMTp(System.Boolean&)",
+    "func": "SystemThreadingThreadPool::initialize_vm_tp",
+    "header": "icalls/system_threading_threadpool.h"
+  },
+  {
+    "name": "Microsoft.Win32.NativeMethods::GetCurrentProcessId()",
+    "func": "Interop::current_process_id",
+    "header": "icalls/interop.h"
   }
 ]
