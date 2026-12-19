@@ -12,10 +12,6 @@ class SystemThreadingInterlocked
   public:
     static utils::Span<vm::InternalCallEntry> get_internal_call_entries() noexcept;
 
-    // Add operations
-    static RtResult<int32_t> add_i32(int32_t* location, int32_t value) noexcept;
-    static RtResult<int64_t> add_i64(int64_t* location, int64_t value) noexcept;
-
     // Increment operations
     static RtResult<int32_t> increment_i32(int32_t* location) noexcept;
     static RtResult<int64_t> increment_i64(int64_t* location) noexcept;

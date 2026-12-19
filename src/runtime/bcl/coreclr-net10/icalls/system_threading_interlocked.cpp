@@ -16,21 +16,6 @@ namespace icalls
 
 // ========== Implementation Functions ==========
 
-// Add operations
-RtResult<int32_t> SystemThreadingInterlocked::add_i32(int32_t* location, int32_t value) noexcept
-{
-    int32_t result = *location + value;
-    *location = result;
-    RET_OK(result);
-}
-
-RtResult<int64_t> SystemThreadingInterlocked::add_i64(int64_t* location, int64_t value) noexcept
-{
-    int64_t result = *location + value;
-    *location = result;
-    RET_OK(result);
-}
-
 // Increment operations
 RtResult<int32_t> SystemThreadingInterlocked::increment_i32(int32_t* location) noexcept
 {
@@ -213,26 +198,6 @@ RtResult<int64_t> SystemThreadingInterlocked::read(int64_t* location) noexcept
 }
 
 // ========== Invoker Functions ==========
-
-/// @icall: System.Threading.Interlocked::Add(System.Int32&,System.Int32)
-static RtResultVoid add_i32_invoker(RtManagedMethodPointer, const RtMethodInfo*, const RtStackObject* params, RtStackObject* ret) noexcept
-{
-    int32_t* location = EvalStackOp::get_param<int32_t*>(params, 0);
-    int32_t value = EvalStackOp::get_param<int32_t>(params, 1);
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, result, SystemThreadingInterlocked::add_i32(location, value));
-    EvalStackOp::set_return(ret, result);
-    RET_VOID_OK();
-}
-
-/// @icall: System.Threading.Interlocked::Add(System.Int64&,System.Int64)
-static RtResultVoid add_i64_invoker(RtManagedMethodPointer, const RtMethodInfo*, const RtStackObject* params, RtStackObject* ret) noexcept
-{
-    int64_t* location = EvalStackOp::get_param<int64_t*>(params, 0);
-    int64_t value = EvalStackOp::get_param<int64_t>(params, 1);
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int64_t, result, SystemThreadingInterlocked::add_i64(location, value));
-    EvalStackOp::set_return(ret, result);
-    RET_VOID_OK();
-}
 
 /// @icall: System.Threading.Interlocked::Increment(System.Int32&)
 static RtResultVoid increment_i32_invoker(RtManagedMethodPointer, const RtMethodInfo*, const RtStackObject* params, RtStackObject* ret) noexcept
@@ -439,8 +404,6 @@ static RtResultVoid interlocked_read_invoker(RtManagedMethodPointer, const RtMet
 // ========== Registration ==========
 
 static InternalCallEntry s_internal_call_entries_system_threading_interlocked[] = {
-    {"System.Threading.Interlocked::Add(System.Int32&,System.Int32)", (InternalCallFunction)&SystemThreadingInterlocked::add_i32, add_i32_invoker},
-    {"System.Threading.Interlocked::Add(System.Int64&,System.Int64)", (InternalCallFunction)&SystemThreadingInterlocked::add_i64, add_i64_invoker},
     {"System.Threading.Interlocked::Increment(System.Int32&)", (InternalCallFunction)&SystemThreadingInterlocked::increment_i32, increment_i32_invoker},
     {"System.Threading.Interlocked::Increment(System.Int64&)", (InternalCallFunction)&SystemThreadingInterlocked::increment_i64, increment_i64_invoker},
     {"System.Threading.Interlocked::Decrement(System.Int32&)", (InternalCallFunction)&SystemThreadingInterlocked::decrement_i32, decrement_i32_invoker},

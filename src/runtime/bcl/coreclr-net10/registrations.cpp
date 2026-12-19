@@ -1,4 +1,5 @@
 #include "bcl/adapter.h"
+#include "numeric_invokers.h"
 #include "pinvokes/coreclr_qcall.h"
 #include "icalls/internal_call_stubs.h"
 #include "intrinsics/intrinsic_stubs.h"
@@ -14,6 +15,14 @@ namespace bcl
 {
 void Adapter::register_internal_calls()
 {
+    vm::InternalCalls::register_internal_call("System.Math::SinCos(System.Double,System.Double*,System.Double*)", nullptr, numeric::sin_cos<double>);
+    vm::InternalCalls::register_internal_call("System.Math::FusedMultiplyAdd(System.Double,System.Double,System.Double)", nullptr,
+                                              numeric::fused_multiply_add<double>);
+    vm::InternalCalls::register_internal_call("System.Math::Log2(System.Double)", nullptr, numeric::log2<double>);
+    vm::InternalCalls::register_internal_call("System.MathF::SinCos(System.Single,System.Single*,System.Single*)", nullptr, numeric::sin_cos<float>);
+    vm::InternalCalls::register_internal_call("System.MathF::FusedMultiplyAdd(System.Single,System.Single,System.Single)", nullptr,
+                                              numeric::fused_multiply_add<float>);
+    vm::InternalCalls::register_internal_call("System.MathF::Log2(System.Single)", nullptr, numeric::log2<float>);
     utils::Vector<vm::InternalCallEntry> entries;
     icalls::InternalCallStubs::get_internal_call_entries(entries);
     for (auto& entry : entries)
@@ -65,6 +74,14 @@ void Adapter::register_pinvokes()
 
 void Adapter::register_intrinsics()
 {
+    vm::Intrinsics::register_intrinsic("System.Double::MultiplyAddEstimate(System.Double,System.Double,System.Double)", nullptr,
+                                       numeric::fused_multiply_add<double>);
+    vm::Intrinsics::register_intrinsic("System.Math::ReciprocalEstimate(System.Double)", nullptr, numeric::reciprocal<double>);
+    vm::Intrinsics::register_intrinsic("System.Math::ReciprocalSqrtEstimate(System.Double)", nullptr, numeric::reciprocal_sqrt<double>);
+    vm::Intrinsics::register_intrinsic("System.Single::MultiplyAddEstimate(System.Single,System.Single,System.Single)", nullptr,
+                                       numeric::fused_multiply_add<float>);
+    vm::Intrinsics::register_intrinsic("System.MathF::ReciprocalEstimate(System.Single)", nullptr, numeric::reciprocal<float>);
+    vm::Intrinsics::register_intrinsic("System.MathF::ReciprocalSqrtEstimate(System.Single)", nullptr, numeric::reciprocal_sqrt<float>);
     utils::Vector<vm::IntrinsicEntry> intrinsicEntries;
     intrinsics::IntrinsicStubs::get_intrinsic_entries(intrinsicEntries);
     for (auto entry : intrinsicEntries)
