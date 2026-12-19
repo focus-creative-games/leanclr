@@ -243,5 +243,85 @@
     "name": "System.Reflection.CustomAttribute::GetCustomAttributes(System.Reflection.RuntimePropertyInfo,System.RuntimeType)",
     "func": "SystemReflectionCustomAttribute::get_custom_attributes_on_provider",
     "header": "bcl/coreclr-net10/intrinsics/system_reflection_customattribute.h"
+  },
+  {
+    "name": "System.Double::MultiplyAddEstimate(System.Double,System.Double,System.Double)",
+    "func": "fused_multiply_add<double>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Math::ReciprocalEstimate(System.Double)",
+    "func": "reciprocal<double>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Math::ReciprocalSqrtEstimate(System.Double)",
+    "func": "reciprocal_sqrt<double>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Single::MultiplyAddEstimate(System.Single,System.Single,System.Single)",
+    "func": "fused_multiply_add<float>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.MathF::ReciprocalEstimate(System.Single)",
+    "func": "reciprocal<float>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.MathF::ReciprocalSqrtEstimate(System.Single)",
+    "func": "reciprocal_sqrt<float>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Threading.Volatile::ReadBarrier()",
+    "func": "SystemThreadingInterlocked::memory_barrier",
+    "header": "bcl/coreclr-net10/intrinsics/system_threading_interlocked.h"
+  },
+  {
+    "name": "System.Threading.Volatile::WriteBarrier()",
+    "func": "SystemThreadingInterlocked::memory_barrier",
+    "header": "bcl/coreclr-net10/intrinsics/system_threading_interlocked.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::ExchangeAdd(System.Int32&,System.Int32)",
+    "func": "exchange_add<int32_t>",
+    "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Add(System.Int32&,System.Int32)",
+    "func": "interlocked_add<int32_t>",
+    "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::ExchangeAdd(System.Int64&,System.Int64)",
+    "func": "exchange_add<int64_t>",
+    "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Add(System.Int64&,System.Int64)",
+    "func": "interlocked_add<int64_t>",
+    "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Exchange(System.Byte&,System.Byte)",
+    "func": "exchange_narrow<uint8_t>",
+    "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::CompareExchange(System.Byte&,System.Byte,System.Byte)",
+    "func": "compare_exchange_narrow<uint8_t>",
+    "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::Exchange(System.UInt16&,System.UInt16)",
+    "func": "exchange_narrow<uint16_t>",
+    "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
+  },
+  {
+    "name": "System.Threading.Interlocked::CompareExchange(System.UInt16&,System.UInt16,System.UInt16)",
+    "func": "compare_exchange_narrow<uint16_t>",
+    "header": "bcl/coreclr-net10/intrinsics/atomic_api.h"
   }
 ]

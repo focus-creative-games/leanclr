@@ -201,7 +201,7 @@ static RtResult<const metadata::RtMethodInfo*> find_entry_method(metadata::RtMod
     RET_OK(method);
 }
 
-static int run(const std::string& dll_name, const std::vector<std::string>& dll_args, const std::string* entry_spec)
+static int run(const std::string& dll_name, const std::vector<std::string>& dll_args, const std::string* entry_spec, bool require_aot)
 {
     // Initialize runtime
     std::vector<const char*> args_ptrs;
@@ -279,13 +279,11 @@ static int run(const std::string& dll_name, const std::vector<std::string>& dll_
     }
 
     // Invoke entry method
-#if defined(LEANCLR_REQUIRE_AOT_ENTRY)
-    if (entry_method->invoker_type != metadata::RtInvokerType::Aot)
+    if (require_aot && entry_method->invoker_type != metadata::RtInvokerType::Aot)
     {
         std::cerr << "Entry did not bind to generated AOT code\n";
         return 1;
     }
-#endif
 #if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_BCL_CORECLR_NET10
     if (entry_spec && *entry_spec == "ManagedNet10.GcContracts.Program::FullIncrementalMutation" &&
         (entry_method->invoker_type == metadata::RtInvokerType::Aot) == interpret_contract)
@@ -319,6 +317,11 @@ int main(int argc, char* argv[])
     std::vector<std::string> lib_dirs;
     lib_dirs.push_back("."); // Default current directory
     std::string entry_spec;
+#if defined(LEANCLR_REQUIRE_AOT_ENTRY)
+    bool require_aot = true;
+#else
+    bool require_aot = false;
+#endif
     std::string dll_name;
     std::vector<std::string> dll_args;
 
@@ -352,6 +355,10 @@ int main(int argc, char* argv[])
                 return 2;
             }
             lib_dirs.push_back(argv[++i]);
+        }
+        else if (arg == "--require-aot-entry")
+        {
+            require_aot = true;
         }
         else if (arg == "-e" || arg == "--entry")
         {
@@ -416,7 +423,7 @@ int main(int argc, char* argv[])
         vm::Settings::set_aot_modules_data(&g_aot_modules_data);
 
     // Run
-    int result = run(dll_name, dll_args, entry_spec.empty() ? nullptr : &entry_spec);
+    int result = run(dll_name, dll_args, entry_spec.empty() ? nullptr : &entry_spec, require_aot);
 #if defined(LEANCLR_EXECUTION_FULL)
     vm::Runtime::shutdown();
 #endif

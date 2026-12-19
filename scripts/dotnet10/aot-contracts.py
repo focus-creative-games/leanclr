@@ -27,6 +27,38 @@ def checked(command, log, timeout=None):
         raise RuntimeError(f'{log}: {process.returncode}\n{details}')
 
 
+DIRECT_ENTRIES = ('TestNumericsIntrinsics', 'TestInterlockedIntrinsics')
+
+
+def check_direct_intrinsics(generated):
+    expected = {
+        'TestNumericsIntrinsics': [
+            f'{function}<{scalar}' for scalar in ('float', 'double')
+            for function in ('intrinsics::fused_multiply_add', 'icalls::fused_multiply_add',
+                             'icalls::log2', 'intrinsics::reciprocal', 'intrinsics::reciprocal_sqrt',
+                             'icalls::sin_cos_pair')],
+        'TestInterlockedIntrinsics': [
+            'intrinsics::SystemThreadingInterlocked::memory_barrier',
+            'intrinsics::SystemThreadingInterlocked::memory_barrier',
+            'intrinsics::interlocked_add<int32_t>', 'intrinsics::interlocked_add<int64_t>',
+            *[f'intrinsics::{op}<{scalar}>' for scalar in ('uint8_t', 'uint16_t')
+              for op in ('exchange_narrow', 'compare_exchange_narrow', 'compare_exchange_narrow')]],
+    }
+    for path in generated.glob('ManagedNet10_Smoke.method_body_part*.cpp'):
+        source = path.read_text(encoding='utf-8')
+        for entry in DIRECT_ENTRIES:
+            marker = f'// Method: System.Void ManagedNet10.Smoke.Program::{entry}()'
+            if marker not in source:
+                continue
+            body = source.split(marker, 1)[1].split('\n}', 1)[0]
+            calls = expected.pop(entry)
+            for function in set(calls):
+                if body.count('invoke_runtime_api(&leanclr::' + function) < calls.count(function):
+                    raise RuntimeError(f'{entry} missing direct AOT call to {function}')
+    if expected:
+        raise RuntimeError(f'Missing AOT bodies for {list(expected)}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=['native', 'wasm'], default='native')
@@ -66,6 +98,7 @@ def main():
         command += ['--leanaot-lightweight-returns', '--leanaot-packed-int32-returns',
                     '--leanaot-status-out-returns', '--leanaot-share-reference-generics']
     checked(command, output / 'generate.log')
+    check_direct_intrinsics(generated)
     manifest = json.loads((generated / 'generic-aot-report.json').read_text(encoding='utf-8'))
     assert any(item['Reason'] == 'runtime-native-binding' for item in manifest['fallbacks'])
     assert any(item['Reason'] == 'vararg-calling-convention' and 'VarargsTarget' in item['Target'] for item in manifest['method_fallbacks'])
@@ -118,6 +151,8 @@ def main():
         for entry in entries:
             stats = ['--execution-stats'] if entry in ('FullParallelArrays', 'FullParallelGraphs') else []
             command = [*prefix, runner, *stats, '-l', directory, '-l', runtime, '-e', f'{assembly}.Program::{entry}', assembly]
+            if assembly == 'ManagedNet10.Smoke' and entry in DIRECT_ENTRIES:
+                command.insert(len(prefix) + 1, '--require-aot-entry')
             checked(command, output / f'{assembly}-{entry}.log', timeout=30)
             if stats and not re.search(r'overlapping_array_claims=[1-9]', (output / f'{assembly}-{entry}.log').read_text()):
                 raise RuntimeError('The managed array workers did not overlap in the AOT runner')
