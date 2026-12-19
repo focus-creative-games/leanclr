@@ -253,10 +253,10 @@ namespace LeanAOT.Core
                 var genericInstSig = (GenericInstSig)type;
                 AppendCorlibTypeName(sb, genericInstSig.GenericType);
                 sb.Append('<');
-                foreach (var arg in genericInstSig.GenericArguments)
+                for (int i = 0; i < genericInstSig.GenericArguments.Count; i++)
                 {
-                    AppendCorlibTypeName(sb, arg);
-                    sb.Append(',');
+                    if (i != 0) sb.Append(',');
+                    AppendCorlibTypeName(sb, genericInstSig.GenericArguments[i]);
                 }
                 sb.Append('>');
                 break;
