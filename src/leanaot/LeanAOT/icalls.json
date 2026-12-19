@@ -3058,5 +3058,50 @@
     "name": "System.Net.Dns::GetHostName_icall(System.String&)",
     "func": "dns_hostname",
     "header": "icalls/dns_api.h"
+  },
+  {
+    "name": "System.Diagnostics.Process::GetProcessData(System.Int32,System.Int32,System.Int32&)",
+    "func": "process_data",
+    "header": "icalls/host_api.h"
+  },
+  {
+    "name": "Interop/Kernel32/FILE_TIME::ToDateTimeOffset()",
+    "func": "file_time_offset_as<{returnType}>",
+    "header": "icalls/host_api.h"
+  },
+  {
+    "name": "Interop/Crypt32::CryptFindOIDInfo(Interop/Crypt32/CryptOidInfoKeyType,System.IntPtr,System.Security.Cryptography.OidGroup)",
+    "func": "crypt_oid_info",
+    "header": "icalls/host_api.h"
+  },
+  {
+    "name": "System.Net.NetworkInformation.Win32NetworkInterface::GetNetworkParams(System.IntPtr,System.Int32&)",
+    "func": "network_params",
+    "header": "icalls/host_api.h"
+  },
+  {
+    "name": "System.IO.Compression.DeflateStreamNative::CreateZStream(System.IO.Compression.CompressionMode,System.Boolean,System.IO.Compression.DeflateStreamNative/UnmanagedReadOrWrite,System.IntPtr)",
+    "func": "deflate_create",
+    "header": "icalls/host_api.h"
+  },
+  {
+    "name": "System.IO.Compression.DeflateStreamNative::CloseZStream(System.IntPtr)",
+    "func": "deflate_close",
+    "header": "icalls/host_api.h"
+  },
+  {
+    "name": "System.IO.Compression.DeflateStreamNative::Flush(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle)",
+    "func": "deflate_flush",
+    "header": "icalls/host_api.h"
+  },
+  {
+    "name": "System.IO.Compression.DeflateStreamNative::ReadZStream(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle,System.IntPtr,System.Int32)",
+    "func": "deflate_read",
+    "header": "icalls/host_api.h"
+  },
+  {
+    "name": "System.IO.Compression.DeflateStreamNative::WriteZStream(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle,System.IntPtr,System.Int32)",
+    "func": "deflate_write",
+    "header": "icalls/host_api.h"
   }
 ]

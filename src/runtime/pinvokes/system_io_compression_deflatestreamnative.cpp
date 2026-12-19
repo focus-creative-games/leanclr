@@ -400,6 +400,10 @@ extern "C"
     }
 }
 
+#include "icalls/host_api.h"
+#include "vm/class.h"
+#include "metadata/module_def.h"
+
 namespace leanclr::icalls
 {
 // The Mono feeder is a static method. Its user data is a managed GCHandle
@@ -418,39 +422,49 @@ static int32_t feed(intptr_t buffer, int32_t length, intptr_t data)
     return result.i32;
 }
 
-RtResultVoid invoke_deflate(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* p,
-                            interp::RtStackObject* r) noexcept
+RtResult<vm::RtObject*> deflate_create(uint32_t mode, bool gzip, vm::RtObject* target, intptr_t data) noexcept
 {
-    if (!std::strcmp(method->name, "CreateZStream"))
-    {
-        unsigned mode = p[0].i32;
-        auto* callback = reinterpret_cast<vm::RtMulticastDelegate*>(p[2].obj);
-        if (mode > 1 || !callback || callback->dele.target || !callback->dele.method || callback->dele.method->parent != method->parent ||
-            (feeders[mode] && feeders[mode] != callback->dele.method))
-            RET_ERR(RtErr::Argument);
-        feeders[mode] = callback->dele.method;
-        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, vm::Class::get_class_from_typesig(method->return_type));
-        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, handle, vmutils::SafeHandle::new_safe_handle(klass, 0));
-        auto value = CreateZStream(static_cast<pinvokes::CompressMode>(mode), p[1].i32 != 0, mode ? feed<1> : feed<0>, p[3].ptr);
-        vmutils::SafeHandle::set_handle(handle, value);
-        r->obj = handle;
-    }
-    else if (!std::strcmp(method->name, "CloseZStream"))
-    {
-        r->i32 = CloseZStream(reinterpret_cast<intptr_t>(p[0].ptr));
-    }
-    else
-    {
-        if (!p[0].obj)
-            RET_ERR(RtErr::ArgumentNull);
-        auto stream = vmutils::SafeHandle::get_handle(p[0].obj);
-        if (!std::strcmp(method->name, "Flush"))
-            r->i32 = Flush(stream);
-        else if (!std::strcmp(method->name, "WriteZStream"))
-            r->i32 = WriteZStream(stream, p[1].ptr, p[2].i32);
-        else
-            r->i32 = ReadZStream(stream, p[1].ptr, p[2].i32);
-    }
-    RET_VOID_OK();
+    auto* callback = reinterpret_cast<vm::RtMulticastDelegate*>(target);
+    auto* mod = metadata::RtModuleDef::find_module("System");
+    if (!mod)
+        RET_ERR(RtErr::NotSupported);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, owner, mod->get_class_by_name("System.IO.Compression.DeflateStreamNative", false, true));
+    if (mode > 1 || !callback || callback->dele.target || !callback->dele.method || callback->dele.method->parent != owner ||
+        (feeders[mode] && feeders[mode] != callback->dele.method))
+        RET_ERR(RtErr::Argument);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, vm::Class::find_nested_class_by_name(owner, "SafeDeflateStreamHandle", false));
+    if (!klass)
+        RET_ERR(RtErr::NotSupported);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, handle, vmutils::SafeHandle::new_safe_handle(klass, 0));
+    feeders[mode] = callback->dele.method;
+    auto value = CreateZStream(static_cast<pinvokes::CompressMode>(mode), gzip, mode ? feed<1> : feed<0>, reinterpret_cast<void*>(data));
+    vmutils::SafeHandle::set_handle(handle, value);
+    RET_OK(handle);
+}
+
+RtResult<int32_t> deflate_close(intptr_t stream) noexcept
+{
+    RET_OK(CloseZStream(stream));
+}
+
+RtResult<int32_t> deflate_flush(vm::RtObject* handle) noexcept
+{
+    if (!handle)
+        RET_ERR(RtErr::ArgumentNull);
+    RET_OK(Flush(vmutils::SafeHandle::get_handle(handle)));
+}
+
+RtResult<int32_t> deflate_read(vm::RtObject* handle, intptr_t buffer, int32_t count) noexcept
+{
+    if (!handle)
+        RET_ERR(RtErr::ArgumentNull);
+    RET_OK(ReadZStream(vmutils::SafeHandle::get_handle(handle), reinterpret_cast<void*>(buffer), count));
+}
+
+RtResult<int32_t> deflate_write(vm::RtObject* handle, intptr_t buffer, int32_t count) noexcept
+{
+    if (!handle)
+        RET_ERR(RtErr::ArgumentNull);
+    RET_OK(WriteZStream(vmutils::SafeHandle::get_handle(handle), reinterpret_cast<void*>(buffer), count));
 }
 } // namespace leanclr::icalls

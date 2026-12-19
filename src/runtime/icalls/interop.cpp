@@ -1,3 +1,5 @@
+#include "host_api.h"
+#include "typed_icall.h"
 #include <iterator>
 #include "bcl/mono/managed_layouts.h"
 #include "interop.h"
@@ -1112,29 +1114,24 @@ static RtResultVoid current_process_id_invoker(metadata::RtManagedMethodPointer,
     RET_VOID_OK();
 }
 
-RtResultVoid invoke_deflate(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*, interp::RtStackObject*) noexcept;
-
-static RtResultVoid process_data_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* p,
-                                         interp::RtStackObject* r) noexcept
+RtResult<int64_t> process_data(int32_t process, int32_t query, int32_t* error) noexcept
 {
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, id, Interop::current_process_id());
-    if (id != p[0].i32 || (p[1].i32 != 4 && p[1].i32 != 5))
+    if (id != process || (query != 4 && query != 5))
         RET_ERR(RtErr::NotSupported);
     int64_t bytes;
-    if (host::Services::query_integer(p[1].i32 == 4 ? host::IntegerQuery::WorkingSet : host::IntegerQuery::PeakWorkingSet, &bytes))
+    if (host::Services::query_integer(query == 4 ? host::IntegerQuery::WorkingSet : host::IntegerQuery::PeakWorkingSet, &bytes))
         RET_ERR(RtErr::NotSupported);
-    *interp::EvalStackOp::get_param<int32_t*>(p, 2) = 0;
-    interp::EvalStackOp::set_return(r, bytes);
-    RET_VOID_OK();
+    *error = 0;
+    RET_OK(bytes);
 }
 
 #if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
 // The Win32 filesystem wrapper carries an absolute timestamp. Construct
 // a UTC DateTimeOffset so reading it does not require loading local zone data.
-static RtResultVoid file_time_to_offset_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* args,
-                                                interp::RtStackObject* ret) noexcept
+RtResult<DateOffset> file_time_offset(const void* address) noexcept
 {
-    const auto* source = interp::EvalStackOp::get_param<const FILETIME*>(args, 0);
+    const auto* source = static_cast<const FILETIME*>(address);
     if (!source)
         RET_ERR(RtErr::NullReference);
     interp::RtStackObject utc_arg{};
@@ -1142,7 +1139,7 @@ static RtResultVoid file_time_to_offset_invoker(metadata::RtManagedMethodPointer
 
     auto* corlib = metadata::RtModuleDef::get_corlib_module();
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, date_time, corlib->get_class_by_name("System.DateTime", false, true));
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, date_offset, vm::Class::get_class_from_typesig(method->return_type));
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, date_offset, corlib->get_class_by_name("System.DateTimeOffset", false, true));
     RET_ERR_ON_FAIL(vm::Class::initialize_methods(date_time));
     RET_ERR_ON_FAIL(vm::Class::initialize_methods(date_offset));
     auto* from_file_time = vm::Class::get_method_for_name(date_time, "FromFileTimeUtc", 1, false);
@@ -1152,57 +1149,67 @@ static RtResultVoid file_time_to_offset_invoker(metadata::RtManagedMethodPointer
         RET_ERR(RtErr::NotSupported);
     interp::RtStackObject ctor_args[2]{};
     RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_with_run_cctor(from_file_time, &utc_arg, &ctor_args[1]));
-    ctor_args[0].ptr = ret;
-    return vm::Runtime::invoke_stackobject_arguments_without_run_cctor(ctor, ctor_args, nullptr);
+    DateOffset result{};
+    ctor_args[0].ptr = &result;
+    RET_ERR_ON_FAIL(vm::Runtime::invoke_stackobject_arguments_without_run_cctor(ctor, ctor_args, nullptr));
+    RET_OK(result);
 }
 
-static RtResultVoid crypt_find_oid_info_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
-                                                interp::RtStackObject* ret) noexcept
+RtResult<intptr_t> crypt_oid_info(uint32_t type, intptr_t key, uint32_t group) noexcept
 {
-    const auto key_type = interp::EvalStackOp::get_param<uint32_t>(args, 0);
-    auto* key = interp::EvalStackOp::get_param<void*>(args, 1);
-    const auto group = interp::EvalStackOp::get_param<uint32_t>(args, 2);
-    interp::EvalStackOp::set_return(ret, ::CryptFindOIDInfo(key_type, key, group));
-    RET_VOID_OK();
+    RET_OK(reinterpret_cast<intptr_t>(::CryptFindOIDInfo(type, reinterpret_cast<void*>(key), group)));
 }
 
-static RtResultVoid get_network_params_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
-                                               interp::RtStackObject* ret) noexcept
+RtResult<int32_t> network_params(intptr_t address, int32_t* length) noexcept
 {
-    auto* buffer = interp::EvalStackOp::get_param<FIXED_INFO*>(args, 0);
-    auto* length = interp::EvalStackOp::get_param<int32_t*>(args, 1);
+    if (!length)
+        RET_ERR(RtErr::NullReference);
     if (*length < 0)
-    {
-        interp::EvalStackOp::set_return(ret, static_cast<int32_t>(ERROR_INVALID_PARAMETER));
-        RET_VOID_OK();
-    }
+        RET_OK(static_cast<int32_t>(ERROR_INVALID_PARAMETER));
     ULONG size = static_cast<ULONG>(*length);
-    const DWORD status = ::GetNetworkParams(buffer, &size);
+    auto status = ::GetNetworkParams(reinterpret_cast<FIXED_INFO*>(address), &size);
     if (size > INT32_MAX)
         RET_ERR(RtErr::Overflow);
     *length = static_cast<int32_t>(size);
-    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(status));
-    RET_VOID_OK();
+    RET_OK(static_cast<int32_t>(status));
+}
+#else
+RtResult<DateOffset> file_time_offset(const void* address) noexcept
+{
+    RET_ERR(RtErr::NotSupported);
+}
+
+RtResult<intptr_t> crypt_oid_info(uint32_t type, intptr_t key, uint32_t group) noexcept
+{
+    RET_ERR(RtErr::NotSupported);
+}
+
+RtResult<int32_t> network_params(intptr_t address, int32_t* length) noexcept
+{
+    RET_ERR(RtErr::NotSupported);
 }
 #endif
 
 static vm::InternalCallEntry s_interop_internal_call_entries[] = {
 #if LEANCLR_PLATFORM_WIN && !LEANCLR_PLATFORM_PORTABLE
-    {"Interop/Kernel32/FILE_TIME::ToDateTimeOffset()", nullptr, file_time_to_offset_invoker},
-    {"Interop/Crypt32::CryptFindOIDInfo(Interop/Crypt32/CryptOidInfoKeyType,System.IntPtr,System.Security.Cryptography.OidGroup)", nullptr,
-     crypt_find_oid_info_invoker},
-    {"System.Net.NetworkInformation.Win32NetworkInterface::GetNetworkParams(System.IntPtr,System.Int32&)", nullptr, get_network_params_invoker},
+    {"Interop/Kernel32/FILE_TIME::ToDateTimeOffset()", (vm::InternalCallFunction)&file_time_offset, TypedICall<file_time_offset>::run},
+    {"Interop/Crypt32::CryptFindOIDInfo(Interop/Crypt32/CryptOidInfoKeyType,System.IntPtr,System.Security.Cryptography.OidGroup)",
+     (vm::InternalCallFunction)&crypt_oid_info, TypedICall<crypt_oid_info>::run},
+    {"System.Net.NetworkInformation.Win32NetworkInterface::GetNetworkParams(System.IntPtr,System.Int32&)", (vm::InternalCallFunction)&network_params,
+     TypedICall<network_params>::run},
 #endif
-    {"System.Diagnostics.Process::GetProcessData(System.Int32,System.Int32,System.Int32&)", nullptr, process_data_invoker},
+    {"System.Diagnostics.Process::GetProcessData(System.Int32,System.Int32,System.Int32&)", (vm::InternalCallFunction)&process_data,
+     TypedICall<process_data>::run},
     {"System.IO.Compression.DeflateStreamNative::CreateZStream(System.IO.Compression.CompressionMode,System.Boolean,System.IO.Compression.DeflateStreamNative/"
      "UnmanagedReadOrWrite,System.IntPtr)",
-     nullptr, invoke_deflate},
-    {"System.IO.Compression.DeflateStreamNative::CloseZStream(System.IntPtr)", nullptr, invoke_deflate},
-    {"System.IO.Compression.DeflateStreamNative::Flush(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle)", nullptr, invoke_deflate},
+     (vm::InternalCallFunction)&deflate_create, TypedICall<deflate_create>::run},
+    {"System.IO.Compression.DeflateStreamNative::CloseZStream(System.IntPtr)", (vm::InternalCallFunction)&deflate_close, TypedICall<deflate_close>::run},
+    {"System.IO.Compression.DeflateStreamNative::Flush(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle)",
+     (vm::InternalCallFunction)&deflate_flush, TypedICall<deflate_flush>::run},
     {"System.IO.Compression.DeflateStreamNative::ReadZStream(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle,System.IntPtr,System.Int32)",
-     nullptr, invoke_deflate},
+     (vm::InternalCallFunction)&deflate_read, TypedICall<deflate_read>::run},
     {"System.IO.Compression.DeflateStreamNative::WriteZStream(System.IO.Compression.DeflateStreamNative/SafeDeflateStreamHandle,System.IntPtr,System.Int32)",
-     nullptr, invoke_deflate},
+     (vm::InternalCallFunction)&deflate_write, TypedICall<deflate_write>::run},
 
     {"Microsoft.Win32.NativeMethods::GetCurrentProcessId()", (vm::InternalCallFunction)&Interop::current_process_id, current_process_id_invoker},
 #if LEANCLR_PLATFORM_WIN

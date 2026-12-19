@@ -16,6 +16,14 @@ namespace LeanAOT.ToCpp
         public string Header { get; set; }
 
         public MethodKind MethodKind { get; set; }
+
+        // Native value types are named by the generator for each instantiation.
+        internal string GetFunctionName(MethodDetail method)
+        {
+            string ns = MethodKind == MethodKind.ICall || MethodKind == MethodKind.ICallNewObj ? "icalls" : "intrinsics";
+            string name = Func.Contains("{returnType}") ? Func.Replace("{returnType}", MethodGenerationUtil.GetAbiRelaxedTypeName(method.RetType)) : Func;
+            return $"leanclr::{ns}::{name}";
+        }
     }
 
     internal sealed class PInvokesConfigFile

@@ -14,8 +14,7 @@ namespace LeanAOT.ToCpp
         protected override void WriteMethodBody()
         {
             var argsStr = MethodGenerationUtil.CreateMethodFunctionArgsWithoutCast(_method);
-            string namespaceStr = _entry.MethodKind == MethodKind.ICall || _entry.MethodKind == MethodKind.ICallNewObj ? "leanclr::icalls" : "leanclr::intrinsics";
-            string funcFullName = $"{namespaceStr}::{_entry.Func}";
+            string funcFullName = _entry.GetFunctionName(_method);
             if (_method.IsVoidReturn)
             {
                 _bodyWriter.AddLine($"return leanclr::codegen::invoke_native(&{funcFullName}{(argsStr.Length == 0 ? "" : ", " + argsStr)});");

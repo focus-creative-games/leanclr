@@ -257,8 +257,7 @@ namespace LeanAOT.ToCpp
         {
             _forwardDeclaration.AddInclude(entry.Header);
             var argsStr = CreateMethodFunctionArgsWithCast(methodDetail, args);
-            string namespaceStr = entry.MethodKind == MethodKind.ICall || entry.MethodKind == MethodKind.ICallNewObj ? "leanclr::icalls" : "leanclr::intrinsics";
-            string funcFullName = $"{namespaceStr}::{entry.Func}";
+            string funcFullName = entry.GetFunctionName(methodDetail);
             if (methodDetail.IsVoidReturn)
             {
                 EmitThrowOnError(inst, $"leanclr::codegen::invoke_native(&{funcFullName}{(argsStr.Length == 0 ? "" : ", " + argsStr)})");
