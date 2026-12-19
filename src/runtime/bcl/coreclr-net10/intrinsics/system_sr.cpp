@@ -52,7 +52,6 @@ static RtResultVoid format_invoker(metadata::RtManagedMethodPointer methodPtr, c
                                    interp::RtStackObject* ret) noexcept
 {
     (void)methodPtr;
-    (void)method;
     // IFormatProvider overloads carry the format string in slot one.
     const auto* first = method->parameters[0];
     const int slot = first->ele_type == metadata::RtElementType::String ? 0 : 1;
