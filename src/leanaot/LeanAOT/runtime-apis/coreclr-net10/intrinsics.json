@@ -753,5 +753,35 @@
     "name": "System.Runtime.CompilerServices.Unsafe::CopyBlockUnaligned(System.Byte&,System.Byte&,System.UInt32)",
     "func": "SystemRuntimeCompilerServicesUnsafe::copy_block",
     "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
+  },
+  {
+    "name": "System.SR::Format(System.String,System.Object)",
+    "func": "format_resource<leanclr::vm::RtObject*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.SR::Format(System.String,System.Object,System.Object)",
+    "func": "format_resource<leanclr::vm::RtObject*,leanclr::vm::RtObject*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.SR::Format(System.String,System.Object,System.Object,System.Object)",
+    "func": "format_resource<leanclr::vm::RtObject*,leanclr::vm::RtObject*,leanclr::vm::RtObject*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.SR::Format(System.String,System.Object[])",
+    "func": "format_resource<leanclr::vm::RtObject*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.SR::Format(System.IFormatProvider,System.String,System.Object)",
+    "func": "format_resource_provider<leanclr::vm::RtObject*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
+  },
+  {
+    "name": "System.SR::Format(System.IFormatProvider,System.String,System.Object,System.Object)",
+    "func": "format_resource_provider<leanclr::vm::RtObject*,leanclr::vm::RtObject*>",
+    "header": "bcl/coreclr-net10/scalar_api.h"
   }
 ]

@@ -53,7 +53,10 @@ static RtResultVoid format_invoker(metadata::RtManagedMethodPointer methodPtr, c
 {
     (void)methodPtr;
     (void)method;
-    auto resource_format = interp::EvalStackOp::get_param<vm::RtString*>(params, 0);
+    // IFormatProvider overloads carry the format string in slot one.
+    const auto* first = method->parameters[0];
+    const int slot = first->ele_type == metadata::RtElementType::String ? 0 : 1;
+    auto resource_format = interp::EvalStackOp::get_param<vm::RtString*>(params, slot);
 
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtString*, result, SystemSR::format(resource_format));
     interp::EvalStackOp::set_return(ret, result);

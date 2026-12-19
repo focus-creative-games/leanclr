@@ -1,4 +1,6 @@
 #pragma once
+#include "intrinsics/system_sr.h"
+#include "icalls/system_environment.h"
 #include "intrinsics/system_string.h"
 #include "intrinsics/system_array.h"
 #include "intrinsics/system_buffer.h"
@@ -56,5 +58,36 @@ inline RtResult<T> date_time_utc_now() noexcept
     T result{};
     std::memcpy(&result, &ticks, sizeof(result));
     RET_OK(result);
+}
+} // namespace leanclr::intrinsics
+
+namespace leanclr::icalls
+{
+// These checks have no side effects in the runtime's managed Emit implementation.
+inline RtResultVoid ensure_dynamic_code_supported() noexcept
+{
+    RET_VOID_OK();
+}
+
+template <class... Args>
+inline RtResultVoid environment_fail_fast(Args...) noexcept
+{
+    return SystemEnvironment::fail_fast();
+}
+} // namespace leanclr::icalls
+
+namespace leanclr::intrinsics
+{
+// Keep the same resource-key behavior as the runtime SR.Format override.
+template <class... Args>
+inline RtResult<vm::RtString*> format_resource(vm::RtString* format, Args...) noexcept
+{
+    return SystemSR::format(format);
+}
+
+template <class... Args>
+inline RtResult<vm::RtString*> format_resource_provider(vm::RtObject*, vm::RtString* format, Args...) noexcept
+{
+    return SystemSR::format(format);
 }
 } // namespace leanclr::intrinsics
