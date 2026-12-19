@@ -1,0 +1,142 @@
+"""Compare built-in registration names with LeanAOT bindings before compiling probes."""
+import json
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNTIME = ROOT / 'src/runtime'
+CORE = (RUNTIME / 'bcl/coreclr-net10').exists()
+API = ROOT / 'src/leanaot/LeanAOT'
+if CORE:
+    API /= 'runtime-apis/coreclr-net10'
+
+# Registration tables use adjacent C++ literals for long signatures. Keep the
+# literal contents intact while stripping comments, including commented entries.
+TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.S)
+ENTRY = re.compile(r'(?:\{|register_(?:internal_call|intrinsic)\()\s*'
+                   r'((?:"(?:\\.|[^"\\])*"\s*)+),\s*([^,{};]+),')
+
+
+def registered(source):
+    source = TOKEN.sub(lambda m: m[0] if m[0].startswith('"') else ' ', source)
+    for match in ENTRY.finditer(source):
+        name = ''.join(re.findall(r'"([^"]*)"', match[1]))
+        if '::' in name:
+            yield name
+
+
+def inventory():
+    folders = [RUNTIME / 'bcl/coreclr-net10'] if CORE else [
+        RUNTIME / sub for sub in ('icalls', 'intrinsics', 'bcl/mono', 'pinvokes')]
+    names = {}
+    for folder in folders:
+        for path in sorted(folder.rglob('*.cpp')):
+            for name in registered(path.read_text(encoding='utf-8-sig')):
+                names[name] = path.relative_to(ROOT).as_posix()
+    return names
+
+
+def bindings():
+    result = {}
+    for kind in ('icalls', 'intrinsics'):
+        entries = json.loads((API / (kind + '.json')).read_text(encoding='utf-8-sig'))
+        for row in entries:
+            name = row['name']
+            if not row['func'] or not (RUNTIME / row['header']).is_file():
+                raise ValueError(f'Incomplete {kind} binding: {name}')
+            result.setdefault(name, (kind, row['func']))
+    return result
+
+
+def missing(names, entries):
+    return {name for name in names if name not in entries and name.partition('(')[0] not in entries}
+
+
+def validate_inventory(names, entries, exceptions):
+    absent = missing(names, entries)
+    documented = {name for group in exceptions.values() for name in group}
+    errors = [f'{names[n]}: missing direct binding for {n}' for n in sorted(absent - documented)]
+    errors.extend(f'Remove stale exception: {n}' for n in sorted(documented - absent))
+    if errors:
+        raise ValueError('\n'.join(errors))
+
+
+def verify_calls(output, targets, entries):
+    probes = json.loads((output / 'probes.json').read_text())
+    unmatched = targets - probes.keys() - {name.partition('(')[0] for name in probes}
+    if unmatched:
+        raise ValueError(f'Missing BCL signatures: {sorted(unmatched)}')
+    bodies = {}
+    for source in (output / 'generated').glob('DirectCalls.method_body_part*.cpp'):
+        for method in source.read_text(encoding='utf-8-sig').split('// Method: ')[1:]:
+            head, _, body = method.partition('\n')
+            if ' Tests.DirectCalls::' in head:
+                bodies[head.split(' Tests.DirectCalls::')[1].partition('(')[0]] = body.partition('\n}')[0]
+    for name, probe in probes.items():
+        key = name if name in entries else name.partition('(')[0]
+        ns, fn = entries[key]
+        call = 'invoke_runtime_api' if CORE else 'invoke_native'
+        expected = f'{call}(&leanclr::{ns}::{fn.partition("{returnType}")[0]}'
+        pattern = re.escape(expected) + ('' if '{returnType}' in fn else r'(?=\s*[,)])')
+        if not re.search(pattern, bodies.get(probe, '')):
+            raise ValueError(f'{name}: {probe} did not directly call {ns}::{fn}')
+    print(f'Checked {len(probes)} generated call sites')
+
+
+if __name__ == '__main__':
+    import argparse
+    import tempfile
+    import subprocess
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runtime', type=Path, help='Directory containing System.Private.CoreLib.dll')
+    parser.add_argument('--full', action='store_true', help='Build with the full CoreCLR execution profile')
+    parser.add_argument('--inventory-only', action='store_true')
+    args = parser.parse_args()
+    entries = bindings()
+    names = inventory()
+    exceptions = json.loads((ROOT / 'src/tests/direct-calls/non-direct.json').read_text(encoding='utf-8'))
+    validate_inventory(names, entries, exceptions)
+    print(f'Checked {len(names)} distinct runtime registration names')
+    if args.inventory_only:
+        raise SystemExit(0)
+
+    if CORE:
+        if not args.runtime:
+            parser.error('CoreCLR checks require --runtime')
+        runtime = args.runtime.resolve()
+        modules = [name for name in json.loads((API / 'profile.json').read_text())['coreLibraryModules']
+                   if name != 'LeanCLR']
+    else:
+        runtime = ROOT / 'src/libraries/mono-4.5'
+        modules = ['mscorlib', 'System', 'System.Core', 'System.Configuration']
+    build_root = ROOT / 'out/direct-check'
+    build_root.mkdir(parents=True, exist_ok=True)
+    # Never accept generated code left by a previous run.
+    workspace = tempfile.TemporaryDirectory(dir=build_root)
+    output = Path(workspace.name)
+    generated = output / 'generated'
+    targets = set((ROOT / 'src/tests/direct-calls/direct-tests.txt').read_text().splitlines())
+    if not targets or targets - entries.keys():
+        raise ValueError(f'Invalid probe targets: {sorted(targets - entries.keys())}')
+    (output / 'targets.txt').write_text('\n'.join(sorted(targets)), encoding='utf-8')
+
+    def run(*command):
+        subprocess.run(list(map(str, command)), cwd=ROOT, check=True)
+
+    run('dotnet', 'run', '--project', 'src/tests/direct-calls/DirectCallsFixture.csproj', '-c', 'Release',
+        '--', runtime, output, *modules)
+    run('dotnet', 'build', 'src/leanaot/LeanAOT/LeanAOT.csproj', '-c', 'Release')
+    profile = ['--leanaot-runtime-api-profile', 'coreclr-net10'] if CORE else []
+    run('dotnet', 'out/dotnet/LeanAOT/Release/net8.0/LeanAOT.dll', *profile,
+        '-d', output, '-d', runtime, '-a', 'DirectCalls', '-o', generated)
+    verify_calls(output, targets, entries)
+
+    build = build_root / 'build'
+    config = ['-DLEANCLR_BCL_ADAPTER=CORECLR_NET10'] if CORE else []
+    if CORE and args.full:
+        config.append('-DLEANCLR_EXECUTION_PROFILE=FULL')
+    run('cmake', '-S', 'src/tests/direct-calls', '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+        f'-DPROBES={generated.as_posix()}', *config)
+    run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', '--parallel', '4')
+    workspace.cleanup()

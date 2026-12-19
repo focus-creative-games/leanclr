@@ -19,6 +19,24 @@ env:
   NATIVE_TESTS: '^(public-invoker|public-c|public-cpp|public-cpp20|host-capabilities|environment-exit|default-host-services|host-services|core-boundary|layer-boundaries|foundation|portable-memory|integer-math|bit-scan|il-bounds|string-allocation|command-line|aligned-allocation|lifecycle-failure|lifecycle-before-start|container-allocation|il-fuzz-smoke)$'
 
 jobs:
+  direct-runtime-calls:
+    name: Verify LeanAOT runtime bindings
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.204
+      - name: Check registrations and link generated calls
+        shell: pwsh
+        run: |
+          $runtime = python -c "import sys; sys.path.insert(0,'scripts/dotnet10'); from integration import installed_runtime; print(installed_runtime())"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/test/direct-calls.py --runtime "$runtime" --full
+
   aot-features:
     name: AOT features (${{ matrix.protocol }})
     strategy:
