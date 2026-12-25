@@ -361,6 +361,40 @@ static RtResultVoid modf_invoker(metadata::RtManagedMethodPointer, const metadat
     RET_VOID_OK();
 }
 
+RtResult<float> SystemMathF::log2(float value) noexcept
+{
+    RET_OK(std::log2f(value));
+}
+
+/// @icall: System.MathF::Log2(System.Single)
+static RtResultVoid log2_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                 interp::RtStackObject* ret) noexcept
+{
+    auto value = EvalStackOp::get_param<float>(params, 0);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(float, result, SystemMathF::log2(value));
+    EvalStackOp::set_return(ret, result);
+    RET_VOID_OK();
+}
+
+RtResultVoid SystemMathF::sincos(float x, float* sin_out, float* cos_out) noexcept
+{
+    if (sin_out != nullptr)
+        *sin_out = std::sinf(x);
+    if (cos_out != nullptr)
+        *cos_out = std::cosf(x);
+    RET_VOID_OK();
+}
+
+/// @icall: System.MathF::SinCos(System.Single,System.Single*,System.Single*)
+static RtResultVoid sincos_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                   interp::RtStackObject*) noexcept
+{
+    auto x = EvalStackOp::get_param<float>(params, 0);
+    auto sin_ptr = EvalStackOp::get_param<float*>(params, 1);
+    auto cos_ptr = EvalStackOp::get_param<float*>(params, 2);
+    return SystemMathF::sincos(x, sin_ptr, cos_ptr);
+}
+
 static vm::InternalCallEntry s_internal_call_entries_system_mathf[] = {
     {"System.MathF::Acos(System.Single)", (vm::InternalCallFunction)&SystemMathF::acos, acos_invoker_mathf},
     {"System.MathF::Acosh(System.Single)", (vm::InternalCallFunction)&SystemMathF::acosh, acosh_invoker},
@@ -376,9 +410,11 @@ static vm::InternalCallEntry s_internal_call_entries_system_mathf[] = {
     {"System.MathF::Exp(System.Single)", (vm::InternalCallFunction)&SystemMathF::exp, exp_invoker},
     {"System.MathF::Floor(System.Single)", (vm::InternalCallFunction)&SystemMathF::floor, floor_invoker},
     {"System.MathF::Log(System.Single)", (vm::InternalCallFunction)&SystemMathF::log, log_invoker},
+    {"System.MathF::Log2(System.Single)", (vm::InternalCallFunction)&SystemMathF::log2, log2_invoker},
     {"System.MathF::Log10(System.Single)", (vm::InternalCallFunction)&SystemMathF::log10, log10_invoker},
     {"System.MathF::Pow(System.Single,System.Single)", (vm::InternalCallFunction)&SystemMathF::pow, pow_invoker},
     {"System.MathF::Sin(System.Single)", (vm::InternalCallFunction)&SystemMathF::sin, sin_invoker},
+    {"System.MathF::SinCos(System.Single,System.Single*,System.Single*)", (vm::InternalCallFunction)&SystemMathF::sincos, sincos_invoker},
     {"System.MathF::Sinh(System.Single)", (vm::InternalCallFunction)&SystemMathF::sinh, sinh_invoker},
     {"System.MathF::Sqrt(System.Single)", (vm::InternalCallFunction)&SystemMathF::sqrt, sqrt_invoker},
     {"System.MathF::Tan(System.Single)", (vm::InternalCallFunction)&SystemMathF::tan, tan_invoker},

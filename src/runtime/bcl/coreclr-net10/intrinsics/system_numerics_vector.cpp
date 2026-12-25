@@ -119,8 +119,45 @@ static RtResultVoid get_is_hardware_accelerated_invoker(metadata::RtManagedMetho
     RET_VOID_OK();
 }
 
+static RtResultVoid vector128_create_4f_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                              interp::RtStackObject* ret) noexcept
+{
+    float v[4];
+    v[0] = interp::EvalStackOp::get_param<float>(params, 0);
+    v[1] = interp::EvalStackOp::get_param<float>(params, 1);
+    v[2] = interp::EvalStackOp::get_param<float>(params, 2);
+    v[3] = interp::EvalStackOp::get_param<float>(params, 3);
+    std::memcpy(ret, v, sizeof(v));
+    RET_VOID_OK();
+}
+
+static RtResultVoid vector128_create_2d_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                              interp::RtStackObject* ret) noexcept
+{
+    double v[2];
+    v[0] = interp::EvalStackOp::get_param<double>(params, 0);
+    v[1] = interp::EvalStackOp::get_param<double>(params, 1);
+    std::memcpy(ret, v, sizeof(v));
+    RET_VOID_OK();
+}
+
+static RtResultVoid vector128_create_4i_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                              interp::RtStackObject* ret) noexcept
+{
+    int32_t v[4];
+    v[0] = interp::EvalStackOp::get_param<int32_t>(params, 0);
+    v[1] = interp::EvalStackOp::get_param<int32_t>(params, 1);
+    v[2] = interp::EvalStackOp::get_param<int32_t>(params, 2);
+    v[3] = interp::EvalStackOp::get_param<int32_t>(params, 3);
+    std::memcpy(ret, v, sizeof(v));
+    RET_VOID_OK();
+}
+
 // Intrinsic registry
 static vm::IntrinsicEntry s_intrinsic_entries_system_numerics_vector[] = {
+    {"System.Runtime.Intrinsics.Vector128::Create(System.Single,System.Single,System.Single,System.Single)", nullptr, vector128_create_4f_invoker},
+    {"System.Runtime.Intrinsics.Vector128::Create(System.Double,System.Double)", nullptr, vector128_create_2d_invoker},
+    {"System.Runtime.Intrinsics.Vector128::Create(System.Int32,System.Int32,System.Int32,System.Int32)", nullptr, vector128_create_4i_invoker},
     {"System.Numerics.Vector::get_IsHardwareAccelerated()", (vm::IntrinsicFunction)&SystemNumericsVector::get_is_hardware_accelerated,
      get_is_hardware_accelerated_invoker},
     {"System.Numerics.Vector::get_IsHardwareAccelerated", (vm::IntrinsicFunction)&SystemNumericsVector::get_is_hardware_accelerated,

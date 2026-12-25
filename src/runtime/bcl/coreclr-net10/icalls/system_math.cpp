@@ -10,7 +10,24 @@ namespace icalls
 
 RtResult<double> SystemMath::round(double value) noexcept
 {
-    RET_OK(std::round(value));
+    if (!std::isfinite(value))
+    {
+        RET_OK(value);
+    }
+    // IEEE-754 round-to-nearest-even (ToEven), preserving -0.0.
+    double fl = std::floor(value);
+    double diff = value - fl;
+    if (diff < 0.5)
+    {
+        RET_OK(std::copysign(fl, value));
+    }
+    if (diff > 0.5)
+    {
+        RET_OK(std::copysign(fl + 1.0, value));
+    }
+    // Exact half: choose the even integer.
+    double half_even = (std::fmod(fl, 2.0) == 0.0) ? fl : (fl + 1.0);
+    RET_OK(std::copysign(half_even, value));
 }
 
 /// @icall: System.Math::Round(System.Double)
@@ -412,6 +429,40 @@ static RtResultVoid modf_invoker_math(metadata::RtManagedMethodPointer, const me
     RET_VOID_OK();
 }
 
+RtResult<double> SystemMath::log2(double value) noexcept
+{
+    RET_OK(std::log2(value));
+}
+
+/// @icall: System.Math::Log2(System.Double)
+static RtResultVoid log2_invoker_math(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                      interp::RtStackObject* ret) noexcept
+{
+    auto value = EvalStackOp::get_param<double>(params, 0);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(double, result, SystemMath::log2(value));
+    EvalStackOp::set_return(ret, result);
+    RET_VOID_OK();
+}
+
+RtResultVoid SystemMath::sincos(double x, double* sin_out, double* cos_out) noexcept
+{
+    if (sin_out != nullptr)
+        *sin_out = std::sin(x);
+    if (cos_out != nullptr)
+        *cos_out = std::cos(x);
+    RET_VOID_OK();
+}
+
+/// @icall: System.Math::SinCos(System.Double,System.Double*,System.Double*)
+static RtResultVoid sincos_invoker_math(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                        interp::RtStackObject*) noexcept
+{
+    auto x = EvalStackOp::get_param<double>(params, 0);
+    auto sin_ptr = EvalStackOp::get_param<double*>(params, 1);
+    auto cos_ptr = EvalStackOp::get_param<double*>(params, 2);
+    return SystemMath::sincos(x, sin_ptr, cos_ptr);
+}
+
 static vm::InternalCallEntry s_entries_system_math[] = {
     {"System.Math::Round(System.Double)", (vm::InternalCallFunction)&SystemMath::round, round_invoker_math},
     {"System.Math::Abs(System.Single)", (vm::InternalCallFunction)&SystemMath::abs_f32, abs_f32_invoker_math},
@@ -430,9 +481,11 @@ static vm::InternalCallEntry s_entries_system_math[] = {
     {"System.Math::Exp(System.Double)", (vm::InternalCallFunction)&SystemMath::exp, exp_invoker_math},
     {"System.Math::Floor(System.Double)", (vm::InternalCallFunction)&SystemMath::floor, floor_invoker_math},
     {"System.Math::Log(System.Double)", (vm::InternalCallFunction)&SystemMath::log, log_invoker_math},
+    {"System.Math::Log2(System.Double)", (vm::InternalCallFunction)&SystemMath::log2, log2_invoker_math},
     {"System.Math::Log10(System.Double)", (vm::InternalCallFunction)&SystemMath::log10, log10_invoker_math},
     {"System.Math::Pow(System.Double,System.Double)", (vm::InternalCallFunction)&SystemMath::pow, pow_invoker_math},
     {"System.Math::Sin(System.Double)", (vm::InternalCallFunction)&SystemMath::sin, sin_invoker_math},
+    {"System.Math::SinCos(System.Double,System.Double*,System.Double*)", (vm::InternalCallFunction)&SystemMath::sincos, sincos_invoker_math},
     {"System.Math::Sinh(System.Double)", (vm::InternalCallFunction)&SystemMath::sinh, sinh_invoker_math},
     {"System.Math::Sqrt(System.Double)", (vm::InternalCallFunction)&SystemMath::sqrt, sqrt_invoker_math},
     {"System.Math::Tan(System.Double)", (vm::InternalCallFunction)&SystemMath::tan, tan_invoker_math},

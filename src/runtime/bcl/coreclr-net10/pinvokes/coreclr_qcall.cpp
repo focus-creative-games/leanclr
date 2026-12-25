@@ -2616,41 +2616,41 @@ static void LEANCLR_PINVOKE_CALL_WINAPI kernel32_set_last_error_native(uint32_t 
 RtResultVoid kernel32_query_performance_frequency_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                           interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
     int64_t* frequency = interp::EvalStackOp::get_param<int64_t*>(params, 0);
 #if LEANCLR_PLATFORM_WIN
     int32_t result = platform::Kernel32::query_performance_frequency(frequency) ? 1 : 0;
 #else
-    (void)frequency;
     int32_t result = 0;
+    if (frequency != nullptr)
+    {
+        *frequency = 1000000000LL;
+        result = 1;
+    }
 #endif
     interp::EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
-
-#else
-    RET_ERR(RtErr::NotSupported);
-#endif
 }
 
 RtResultVoid kernel32_query_performance_counter_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                         interp::RtStackObject* ret) noexcept
 {
-#if LEANCLR_PLATFORM_WIN
-
     int64_t* counter = interp::EvalStackOp::get_param<int64_t*>(params, 0);
 #if LEANCLR_PLATFORM_WIN
     int32_t result = platform::Kernel32::query_performance_counter(counter) ? 1 : 0;
 #else
-    (void)counter;
     int32_t result = 0;
+    if (counter != nullptr)
+    {
+        struct timespec ts{};
+        if (::clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
+        {
+            *counter = static_cast<int64_t>(ts.tv_sec) * 1000000000LL + static_cast<int64_t>(ts.tv_nsec);
+            result = 1;
+        }
+    }
 #endif
     interp::EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
-
-#else
-    RET_ERR(RtErr::NotSupported);
-#endif
 }
 
 RtResultVoid kernel32_get_console_cp_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
@@ -3204,6 +3204,255 @@ RtResultVoid kernel32_set_file_pointer_ex_invoker(metadata::RtManagedMethodPoint
     }
 
     interp::EvalStackOp::set_return(ret, 1);
+    RET_VOID_OK();
+}
+
+RtResultVoid kernel32_set_thread_error_mode_pinvoke_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                            interp::RtStackObject* ret) noexcept
+{
+    uint32_t mode = interp::EvalStackOp::get_param<uint32_t>(params, 0);
+    auto old_mode_ptr = interp::EvalStackOp::get_param<uint32_t*>(params, 1);
+    uint32_t old_mode = 0;
+    int32_t result = platform::Kernel32::set_thread_error_mode(mode, old_mode) ? 1 : 0;
+    if (old_mode_ptr != nullptr)
+    {
+        *old_mode_ptr = old_mode;
+    }
+    interp::EvalStackOp::set_return(ret, result);
+    RET_VOID_OK();
+}
+
+RtResultVoid kernel32_get_time_zone_information_pinvoke_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*,
+                                                                const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
+{
+    void* tz = interp::EvalStackOp::get_param<void*>(params, 0);
+    uint32_t result = platform::Kernel32::get_time_zone_information(tz);
+    interp::EvalStackOp::set_return(ret, result);
+    RET_VOID_OK();
+}
+
+RtResultVoid kernel32_get_dynamic_time_zone_information_pinvoke_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*,
+                                                                        const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
+{
+    void* dtz = interp::EvalStackOp::get_param<void*>(params, 0);
+    uint32_t result = platform::Kernel32::get_dynamic_time_zone_information(dtz);
+    interp::EvalStackOp::set_return(ret, result);
+    RET_VOID_OK();
+}
+
+RtResultVoid delegate_internal_equal_method_handles_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*,
+                                                            const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
+{
+    auto left_slot = interp::EvalStackOp::get_param<vm::RtDelegate**>(params, 0);
+    auto right_slot = interp::EvalStackOp::get_param<vm::RtDelegate**>(params, 1);
+    vm::RtDelegate* left = left_slot != nullptr ? *left_slot : nullptr;
+    vm::RtDelegate* right = right_slot != nullptr ? *right_slot : nullptr;
+    int32_t equal = (left != nullptr && right != nullptr && left->method_ptr == right->method_ptr && left->method_ptr_aux == right->method_ptr_aux) ? 1 : 0;
+    interp::EvalStackOp::set_return(ret, equal);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_hash_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                 interp::RtStackObject* ret) noexcept
+{
+    uintptr_t algo_handle = interp::EvalStackOp::get_param<uintptr_t>(params, 0);
+    auto secret = interp::EvalStackOp::get_param<const uint8_t*>(params, 1);
+    int32_t secret_len = interp::EvalStackOp::get_param<int32_t>(params, 2);
+    auto input = interp::EvalStackOp::get_param<const uint8_t*>(params, 3);
+    int32_t input_len = interp::EvalStackOp::get_param<int32_t>(params, 4);
+    auto output = interp::EvalStackOp::get_param<uint8_t*>(params, 5);
+    int32_t output_len = interp::EvalStackOp::get_param<int32_t>(params, 6);
+    int32_t status = platform::Bcrypt::hash(algo_handle, secret, secret_len, input, input_len, output, output_len);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_open_algorithm_provider_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                    interp::RtStackObject* ret) noexcept
+{
+    auto algo_handle = interp::EvalStackOp::get_param<intptr_t*>(params, 0);
+    auto alg_id = interp::EvalStackOp::get_param<const Utf16Char*>(params, 1);
+    auto impl = interp::EvalStackOp::get_param<const Utf16Char*>(params, 2);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 3);
+    int32_t status = platform::Bcrypt::open_algorithm_provider(algo_handle, alg_id, impl, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_close_algorithm_provider_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                     interp::RtStackObject* ret) noexcept
+{
+    intptr_t algo_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 1);
+    int32_t status = platform::Bcrypt::close_algorithm_provider(algo_handle, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_create_hash_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                        interp::RtStackObject* ret) noexcept
+{
+    uintptr_t algo_handle = interp::EvalStackOp::get_param<uintptr_t>(params, 0);
+    auto hash_handle = interp::EvalStackOp::get_param<intptr_t*>(params, 1);
+    auto hash_obj = interp::EvalStackOp::get_param<void*>(params, 2);
+    int32_t hash_obj_len = interp::EvalStackOp::get_param<int32_t>(params, 3);
+    auto secret = interp::EvalStackOp::get_param<const uint8_t*>(params, 4);
+    int32_t secret_len = interp::EvalStackOp::get_param<int32_t>(params, 5);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 6);
+    int32_t status = platform::Bcrypt::create_hash(algo_handle, hash_handle, hash_obj, hash_obj_len, secret, secret_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_hash_data_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                      interp::RtStackObject* ret) noexcept
+{
+    intptr_t hash_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    auto input = interp::EvalStackOp::get_param<const uint8_t*>(params, 1);
+    int32_t input_len = interp::EvalStackOp::get_param<int32_t>(params, 2);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 3);
+    int32_t status = platform::Bcrypt::hash_data(hash_handle, input, input_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_finish_hash_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                        interp::RtStackObject* ret) noexcept
+{
+    intptr_t hash_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    auto output = interp::EvalStackOp::get_param<uint8_t*>(params, 1);
+    int32_t output_len = interp::EvalStackOp::get_param<int32_t>(params, 2);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 3);
+    int32_t status = platform::Bcrypt::finish_hash(hash_handle, output, output_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_destroy_hash_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                         interp::RtStackObject* ret) noexcept
+{
+    intptr_t hash_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    int32_t status = platform::Bcrypt::destroy_hash(hash_handle);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_get_property_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                         interp::RtStackObject* ret) noexcept
+{
+    intptr_t obj_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    auto prop_name = interp::EvalStackOp::get_param<const Utf16Char*>(params, 1);
+    auto output = interp::EvalStackOp::get_param<uint8_t*>(params, 2);
+    int32_t output_len = interp::EvalStackOp::get_param<int32_t>(params, 3);
+    auto result_len = interp::EvalStackOp::get_param<int32_t*>(params, 4);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 5);
+    int32_t status = platform::Bcrypt::get_property(obj_handle, prop_name, output, output_len, result_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_set_property_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                         interp::RtStackObject* ret) noexcept
+{
+    intptr_t obj_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    auto prop_name = interp::EvalStackOp::get_param<const Utf16Char*>(params, 1);
+    auto input = interp::EvalStackOp::get_param<const void*>(params, 2);
+    int32_t input_len = interp::EvalStackOp::get_param<int32_t>(params, 3);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 4);
+    int32_t status = platform::Bcrypt::set_property(obj_handle, prop_name, input, input_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_generate_symmetric_key_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                   interp::RtStackObject* ret) noexcept
+{
+    uintptr_t algo_handle = interp::EvalStackOp::get_param<uintptr_t>(params, 0);
+    auto key_handle = interp::EvalStackOp::get_param<intptr_t*>(params, 1);
+    auto key_obj = interp::EvalStackOp::get_param<void*>(params, 2);
+    int32_t key_obj_len = interp::EvalStackOp::get_param<int32_t>(params, 3);
+    auto secret = interp::EvalStackOp::get_param<const uint8_t*>(params, 4);
+    int32_t secret_len = interp::EvalStackOp::get_param<int32_t>(params, 5);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 6);
+    int32_t status = platform::Bcrypt::generate_symmetric_key(algo_handle, key_handle, key_obj, key_obj_len, secret, secret_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_import_key_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                       interp::RtStackObject* ret) noexcept
+{
+    intptr_t algo_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    intptr_t import_key_handle = interp::EvalStackOp::get_param<intptr_t>(params, 1);
+    auto blob_type = interp::EvalStackOp::get_param<const Utf16Char*>(params, 2);
+    auto key_handle = interp::EvalStackOp::get_param<intptr_t*>(params, 3);
+    auto key_obj = interp::EvalStackOp::get_param<void*>(params, 4);
+    int32_t key_obj_len = interp::EvalStackOp::get_param<int32_t>(params, 5);
+    auto input = interp::EvalStackOp::get_param<const uint8_t*>(params, 6);
+    int32_t input_len = interp::EvalStackOp::get_param<int32_t>(params, 7);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 8);
+    int32_t status = platform::Bcrypt::import_key(algo_handle, import_key_handle, blob_type, key_handle, key_obj, key_obj_len, input, input_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_destroy_key_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                        interp::RtStackObject* ret) noexcept
+{
+    intptr_t key_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    int32_t status = platform::Bcrypt::destroy_key(key_handle);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_encrypt_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                    interp::RtStackObject* ret) noexcept
+{
+    intptr_t key_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    auto input = interp::EvalStackOp::get_param<const uint8_t*>(params, 1);
+    int32_t input_len = interp::EvalStackOp::get_param<int32_t>(params, 2);
+    auto padding_info = interp::EvalStackOp::get_param<void*>(params, 3);
+    auto iv = interp::EvalStackOp::get_param<uint8_t*>(params, 4);
+    int32_t iv_len = interp::EvalStackOp::get_param<int32_t>(params, 5);
+    auto output = interp::EvalStackOp::get_param<uint8_t*>(params, 6);
+    int32_t output_len = interp::EvalStackOp::get_param<int32_t>(params, 7);
+    auto result_len = interp::EvalStackOp::get_param<int32_t*>(params, 8);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 9);
+    int32_t status = platform::Bcrypt::encrypt(key_handle, input, input_len, padding_info, iv, iv_len, output, output_len, result_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid bcrypt_decrypt_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                    interp::RtStackObject* ret) noexcept
+{
+    intptr_t key_handle = interp::EvalStackOp::get_param<intptr_t>(params, 0);
+    auto input = interp::EvalStackOp::get_param<const uint8_t*>(params, 1);
+    int32_t input_len = interp::EvalStackOp::get_param<int32_t>(params, 2);
+    auto padding_info = interp::EvalStackOp::get_param<void*>(params, 3);
+    auto iv = interp::EvalStackOp::get_param<uint8_t*>(params, 4);
+    int32_t iv_len = interp::EvalStackOp::get_param<int32_t>(params, 5);
+    auto output = interp::EvalStackOp::get_param<uint8_t*>(params, 6);
+    int32_t output_len = interp::EvalStackOp::get_param<int32_t>(params, 7);
+    auto result_len = interp::EvalStackOp::get_param<int32_t*>(params, 8);
+    uint32_t flags = interp::EvalStackOp::get_param<uint32_t>(params, 9);
+    int32_t status = platform::Bcrypt::decrypt(key_handle, input, input_len, padding_info, iv, iv_len, output, output_len, result_len, flags);
+    interp::EvalStackOp::set_return(ret, status);
+    RET_VOID_OK();
+}
+
+RtResultVoid advapi32_reg_not_found_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
+                                            interp::RtStackObject* ret) noexcept
+{
+    // ERROR_FILE_NOT_FOUND (2): lets TimeZoneInfo fall back cleanly to GetTimeZoneInformation on non-Windows/Wasm.
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(2));
+    RET_VOID_OK();
+}
+
+RtResultVoid advapi32_reg_close_key_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
+                                            interp::RtStackObject* ret) noexcept
+{
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(0));
     RET_VOID_OK();
 }
 
@@ -4770,9 +5019,8 @@ RtResultVoid runtime_method_handle_get_stub_if_needed_slow_invoker(metadata::RtM
                                                                    const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
 {
     auto method_arg = interp::EvalStackOp::get_param<const void*>(params, 0);
-    (void)interp::EvalStackOp::get_param<void*>(params, 1);
-    (void)interp::EvalStackOp::get_param<void*>(params, 2);
-    auto method_instantiation_slot = interp::EvalStackOp::get_param<vm::RtArray**>(params, 3);
+    (void)interp::EvalStackOp::get_param<QCallTypeHandleNative>(params, 1);
+    auto method_instantiation_slot = interp::EvalStackOp::get_param<vm::RtArray**>(params, 3 - kQCallSlotAdjustment);
 
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, method, vm::Reflection::get_method_info_from_handle_arg(method_arg));
     if (method_instantiation_slot != nullptr && *method_instantiation_slot != nullptr)
@@ -5664,13 +5912,12 @@ RtResult<const metadata::RtMethodInfo*> try_get_target_method_from_dynamic_resol
 RtResultVoid module_handle_get_dynamic_method_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                       interp::RtStackObject*) noexcept
 {
-    (void)interp::EvalStackOp::get_param<void*>(params, 0);
-    (void)interp::EvalStackOp::get_param<void*>(params, 1);
-    (void)interp::EvalStackOp::get_param<void*>(params, 2);
-    (void)interp::EvalStackOp::get_param<void*>(params, 3);
-    (void)interp::EvalStackOp::get_param<int32_t>(params, 4);
-    auto resolver_slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 5);
-    auto result_slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 6);
+    (void)interp::EvalStackOp::get_param<QCallTypeHandleNative>(params, 0);
+    (void)interp::EvalStackOp::get_param<void*>(params, 2 - kQCallSlotAdjustment);
+    (void)interp::EvalStackOp::get_param<void*>(params, 3 - kQCallSlotAdjustment);
+    (void)interp::EvalStackOp::get_param<int32_t>(params, 4 - kQCallSlotAdjustment);
+    auto resolver_slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 5 - kQCallSlotAdjustment);
+    auto result_slot = interp::EvalStackOp::get_param<vm::RtObject**>(params, 6 - kQCallSlotAdjustment);
     if (resolver_slot == nullptr || *resolver_slot == nullptr || result_slot == nullptr)
     {
         RET_ERR(RtErr::ArgumentNull);
@@ -5963,9 +6210,8 @@ RtResultVoid runtime_method_handle_get_method_body_invoker(metadata::RtManagedMe
                                                            interp::RtStackObject*) noexcept
 {
     auto method_arg = interp::EvalStackOp::get_param<const void*>(params, 0);
-    (void)interp::EvalStackOp::get_param<void*>(params, 1);
-    (void)interp::EvalStackOp::get_param<void*>(params, 2);
-    auto result = interp::EvalStackOp::get_param<vm::RtReflectionMethodBody**>(params, 3);
+    (void)interp::EvalStackOp::get_param<QCallTypeHandleNative>(params, 1);
+    auto result = interp::EvalStackOp::get_param<vm::RtReflectionMethodBody**>(params, 3 - kQCallSlotAdjustment);
 
     if (result == nullptr)
     {
@@ -6253,6 +6499,15 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("GetLastError", (vm::PInvokeFunction)kernel32_get_last_error_native, kernel32_get_last_error_invoker);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::SetLastError(System.Int32)", nullptr, kernel32_set_last_error_invoker);
     vm::PInvokes::register_pinvoke("Interop/Kernel32::SetLastError", nullptr, kernel32_set_last_error_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::SetThreadErrorMode", nullptr, kernel32_set_thread_error_mode_pinvoke_invoker);
+    vm::PInvokes::register_pinvoke("Kernel32::SetThreadErrorMode", nullptr, kernel32_set_thread_error_mode_pinvoke_invoker);
+    vm::PInvokes::register_pinvoke(".Kernel32::SetThreadErrorMode", nullptr, kernel32_set_thread_error_mode_pinvoke_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::GetTimeZoneInformation", nullptr, kernel32_get_time_zone_information_pinvoke_invoker);
+    vm::PInvokes::register_pinvoke("Kernel32::GetTimeZoneInformation", nullptr, kernel32_get_time_zone_information_pinvoke_invoker);
+    vm::PInvokes::register_pinvoke(".Kernel32::GetTimeZoneInformation", nullptr, kernel32_get_time_zone_information_pinvoke_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Kernel32::GetDynamicTimeZoneInformation", nullptr, kernel32_get_dynamic_time_zone_information_pinvoke_invoker);
+    vm::PInvokes::register_pinvoke("Kernel32::GetDynamicTimeZoneInformation", nullptr, kernel32_get_dynamic_time_zone_information_pinvoke_invoker);
+    vm::PInvokes::register_pinvoke(".Kernel32::GetDynamicTimeZoneInformation", nullptr, kernel32_get_dynamic_time_zone_information_pinvoke_invoker);
     vm::PInvokes::register_pinvoke("Kernel32::SetLastError(System.Int32)", nullptr, kernel32_set_last_error_invoker);
     vm::PInvokes::register_pinvoke("Kernel32::SetLastError", nullptr, kernel32_set_last_error_invoker);
     vm::PInvokes::register_pinvoke("[kernel32.dll]SetLastError", (vm::PInvokeFunction)kernel32_set_last_error_native, kernel32_set_last_error_invoker);
@@ -7164,6 +7419,50 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("BCrypt::BCryptGenRandom", nullptr, bcrypt_gen_random_invoker);
     vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptGenRandom(System.IntPtr,System.Byte*,System.Int32,System.Int32)", nullptr, bcrypt_gen_random_invoker);
     vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptGenRandom", nullptr, bcrypt_gen_random_invoker);
+    vm::PInvokes::register_pinvoke("System.Delegate::InternalEqualMethodHandles", nullptr, delegate_internal_equal_method_handles_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptHash", nullptr, bcrypt_hash_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptHash", nullptr, bcrypt_hash_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptOpenAlgorithmProvider", nullptr, bcrypt_open_algorithm_provider_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptOpenAlgorithmProvider", nullptr, bcrypt_open_algorithm_provider_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptCloseAlgorithmProvider", nullptr, bcrypt_close_algorithm_provider_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptCloseAlgorithmProvider", nullptr, bcrypt_close_algorithm_provider_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptCreateHash", nullptr, bcrypt_create_hash_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptCreateHash", nullptr, bcrypt_create_hash_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptHashData", nullptr, bcrypt_hash_data_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptHashData", nullptr, bcrypt_hash_data_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptFinishHash", nullptr, bcrypt_finish_hash_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptFinishHash", nullptr, bcrypt_finish_hash_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptDestroyHash", nullptr, bcrypt_destroy_hash_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptDestroyHash", nullptr, bcrypt_destroy_hash_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptGetProperty", nullptr, bcrypt_get_property_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptGetProperty", nullptr, bcrypt_get_property_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptSetProperty", nullptr, bcrypt_set_property_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptSetProperty", nullptr, bcrypt_set_property_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptGenerateSymmetricKey", nullptr, bcrypt_generate_symmetric_key_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptGenerateSymmetricKey", nullptr, bcrypt_generate_symmetric_key_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptImportKey", nullptr, bcrypt_import_key_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptImportKey", nullptr, bcrypt_import_key_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptDestroyKey", nullptr, bcrypt_destroy_key_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptDestroyKey", nullptr, bcrypt_destroy_key_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptEncrypt", nullptr, bcrypt_encrypt_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptEncrypt", nullptr, bcrypt_encrypt_invoker);
+    vm::PInvokes::register_pinvoke("Interop/BCrypt::BCryptDecrypt", nullptr, bcrypt_decrypt_invoker);
+    vm::PInvokes::register_pinvoke("BCrypt::BCryptDecrypt", nullptr, bcrypt_decrypt_invoker);
+    vm::PInvokes::register_pinvoke("Internal.NativeCrypto.Cng/Interop::BCryptOpenAlgorithmProvider", nullptr, bcrypt_open_algorithm_provider_invoker);
+    vm::PInvokes::register_pinvoke("Internal.NativeCrypto.Cng/Interop::BCryptSetProperty", nullptr, bcrypt_set_property_invoker);
+    vm::PInvokes::register_pinvoke("Internal.NativeCrypto.Cng/Interop::BCryptSetIntPropertyPrivate", nullptr, bcrypt_set_property_invoker);
+    vm::PInvokes::register_pinvoke("Internal.NativeCrypto.Cng/Interop::BCryptCloseAlgorithmProvider", nullptr, bcrypt_close_algorithm_provider_invoker);
+    vm::PInvokes::register_pinvoke("Internal.NativeCrypto.Cng/Interop::BCryptGetProperty", nullptr, bcrypt_get_property_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Advapi32::RegOpenKeyEx", nullptr, advapi32_reg_not_found_invoker);
+    vm::PInvokes::register_pinvoke("Advapi32::RegOpenKeyEx", nullptr, advapi32_reg_not_found_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Advapi32::RegQueryValueEx", nullptr, advapi32_reg_not_found_invoker);
+    vm::PInvokes::register_pinvoke("Advapi32::RegQueryValueEx", nullptr, advapi32_reg_not_found_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Advapi32::RegEnumKeyEx", nullptr, advapi32_reg_not_found_invoker);
+    vm::PInvokes::register_pinvoke("Advapi32::RegEnumKeyEx", nullptr, advapi32_reg_not_found_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Advapi32::RegEnumValue", nullptr, advapi32_reg_not_found_invoker);
+    vm::PInvokes::register_pinvoke("Advapi32::RegEnumValue", nullptr, advapi32_reg_not_found_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Advapi32::RegCloseKey", nullptr, advapi32_reg_close_key_invoker);
+    vm::PInvokes::register_pinvoke("Advapi32::RegCloseKey", nullptr, advapi32_reg_close_key_invoker);
     vm::PInvokes::register_pinvoke("Interop/NtDll::<RtlGetVersion>g____PInvoke|22_0", nullptr, ntdll_rtl_get_version_invoker);
     vm::PInvokes::register_pinvoke("NtDll::<RtlGetVersion>g____PInvoke|22_0", nullptr, ntdll_rtl_get_version_invoker);
     vm::PInvokes::register_pinvoke("Interop/NtDll::RtlGetVersion", nullptr, ntdll_rtl_get_version_invoker);

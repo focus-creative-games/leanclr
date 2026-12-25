@@ -1824,6 +1824,132 @@ bool Kernel32::set_file_information_by_handle(intptr_t h_file, int32_t file_info
         return false;
     }
 }
+
+namespace
+{
+struct Win32SystemTime
+{
+    uint16_t wYear;
+    uint16_t wMonth;
+    uint16_t wDayOfWeek;
+    uint16_t wDay;
+    uint16_t wHour;
+    uint16_t wMinute;
+    uint16_t wSecond;
+    uint16_t wMilliseconds;
+};
+
+struct Win32TimeZoneInformation
+{
+    int32_t Bias;
+    uint16_t StandardName[32];
+    Win32SystemTime StandardDate;
+    int32_t StandardBias;
+    uint16_t DaylightName[32];
+    Win32SystemTime DaylightDate;
+    int32_t DaylightBias;
+};
+
+struct Win32DynamicTimeZoneInformation
+{
+    int32_t Bias;
+    uint16_t StandardName[32];
+    Win32SystemTime StandardDate;
+    int32_t StandardBias;
+    uint16_t DaylightName[32];
+    Win32SystemTime DaylightDate;
+    int32_t DaylightBias;
+    uint16_t TimeZoneKeyName[128];
+    uint8_t DynamicDaylightTimeDisabled;
+    uint8_t Reserved[3];
+};
+
+static_assert(sizeof(Win32TimeZoneInformation) == 172, "TIME_ZONE_INFORMATION layout mismatch");
+static_assert(sizeof(Win32DynamicTimeZoneInformation) == 432, "DYNAMIC_TIME_ZONE_INFORMATION layout mismatch");
+
+void copy_ascii_to_utf16_fixed(const char* src, uint16_t* dst, size_t capacity)
+{
+    if (!dst || capacity == 0)
+        return;
+    size_t i = 0;
+    if (src)
+    {
+        for (; i + 1 < capacity && src[i] != '\0'; ++i)
+        {
+            dst[i] = static_cast<uint16_t>(static_cast<unsigned char>(src[i]));
+        }
+    }
+    dst[i] = 0;
+}
+
+void fill_posix_time_zone_info(Win32TimeZoneInformation& tz, uint16_t* key_name, size_t key_cap)
+{
+    std::memset(&tz, 0, sizeof(tz));
+    time_t now = ::time(nullptr);
+    struct tm local_tm{};
+    if (::localtime_r(&now, &local_tm) != nullptr)
+    {
+        // Win32 Bias is defined such that UTC = local_time + Bias (in minutes).
+        tz.Bias = static_cast<int32_t>(-(local_tm.tm_gmtoff / 60));
+        const char* zone = (local_tm.tm_zone != nullptr && local_tm.tm_zone[0] != '\0') ? local_tm.tm_zone : "UTC";
+        copy_ascii_to_utf16_fixed(zone, tz.StandardName, 32);
+        copy_ascii_to_utf16_fixed(zone, tz.DaylightName, 32);
+        if (key_name && key_cap > 0)
+        {
+            copy_ascii_to_utf16_fixed(zone, key_name, key_cap);
+        }
+    }
+    else
+    {
+        copy_ascii_to_utf16_fixed("UTC", tz.StandardName, 32);
+        copy_ascii_to_utf16_fixed("UTC", tz.DaylightName, 32);
+        if (key_name && key_cap > 0)
+        {
+            copy_ascii_to_utf16_fixed("UTC", key_name, key_cap);
+        }
+    }
+}
+} // namespace
+
+bool Kernel32::set_thread_error_mode(uint32_t mode, uint32_t& old_mode)
+{
+    static thread_local uint32_t s_thread_error_mode = 0;
+    old_mode = s_thread_error_mode;
+    s_thread_error_mode = mode;
+    RtSys::set_last_win32_error(0);
+    return true;
+}
+
+uint32_t Kernel32::get_time_zone_information(void* lp_time_zone_information)
+{
+    if (lp_time_zone_information == nullptr)
+    {
+        RtSys::set_last_win32_error(kErrorInvalidParameter);
+        return 0xFFFFFFFFu; // TIME_ZONE_ID_INVALID
+    }
+    Win32TimeZoneInformation tz{};
+    fill_posix_time_zone_info(tz, nullptr, 0);
+    std::memcpy(lp_time_zone_information, &tz, sizeof(tz));
+    RtSys::set_last_win32_error(0);
+    return 0; // TIME_ZONE_ID_UNKNOWN (no DST transition rules; uses Bias directly)
+}
+
+uint32_t Kernel32::get_dynamic_time_zone_information(void* lp_dynamic_tz)
+{
+    if (lp_dynamic_tz == nullptr)
+    {
+        RtSys::set_last_win32_error(kErrorInvalidParameter);
+        return 0xFFFFFFFFu; // TIME_ZONE_ID_INVALID
+    }
+    Win32DynamicTimeZoneInformation dtz{};
+    Win32TimeZoneInformation base{};
+    fill_posix_time_zone_info(base, dtz.TimeZoneKeyName, 128);
+    std::memcpy(&dtz, &base, sizeof(base));
+    dtz.DynamicDaylightTimeDisabled = 1;
+    std::memcpy(lp_dynamic_tz, &dtz, sizeof(dtz));
+    RtSys::set_last_win32_error(0);
+    return 0; // TIME_ZONE_ID_UNKNOWN
+}
 #endif
 } // namespace platform
 } // namespace leanclr

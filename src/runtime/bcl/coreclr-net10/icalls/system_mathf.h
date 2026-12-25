@@ -26,9 +26,11 @@ class SystemMathF
     static RtResult<float> exp(float value) noexcept;
     static RtResult<float> floor(float value) noexcept;
     static RtResult<float> log(float value) noexcept;
+    static RtResult<float> log2(float value) noexcept;
     static RtResult<float> log10(float value) noexcept;
     static RtResult<float> pow(float x, float y) noexcept;
     static RtResult<float> sin(float value) noexcept;
+    static RtResultVoid sincos(float x, float* sin_out, float* cos_out) noexcept;
     static RtResult<float> sinh(float value) noexcept;
     static RtResult<float> sqrt(float value) noexcept;
     static RtResult<float> tan(float value) noexcept;

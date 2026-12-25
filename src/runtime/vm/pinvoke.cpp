@@ -96,6 +96,31 @@ RtResult<const PInvokeRegistry*> PInvokes::get_pinvoke_by_method(const metadata:
             RET_ERR_ON_FAIL(HostInvokers::bind(method, it->first, it->second.invoker));
             RET_OK(&it->second);
         }
+
+        // Fallback for .NET [LibraryImport] generated local P/Invoke stubs:
+        // e.g. "Interop/Kernel32::<GetTimeZoneInformation>g____PInvoke|258_0" -> "Interop/Kernel32::GetTimeZoneInformation"
+        const char* marker = std::strstr(signature_without_module, "::<");
+        if (marker != nullptr)
+        {
+            const char* name_start = marker + 3;
+            const char* name_end = std::strstr(name_start, ">g____PInvoke|");
+            if (name_end != nullptr && name_end > name_start)
+            {
+                utils::Utf8StringBuilder normalized;
+                for (const char* p = signature_without_module; p < marker; ++p)
+                    normalized.append_char(*p);
+                normalized.append_cstr("::");
+                for (const char* p = name_start; p < name_end; ++p)
+                    normalized.append_char(*p);
+                normalized.sure_null_terminator_but_not_append();
+                auto norm_it = get_g_internalcall_map().find(normalized.get_const_chars());
+                if (norm_it != get_g_internalcall_map().end())
+                {
+                    RET_ERR_ON_FAIL(HostInvokers::bind(method, norm_it->first, norm_it->second.invoker));
+                    RET_OK(&norm_it->second);
+                }
+            }
+        }
     }
 
     RET_OK(nullptr);

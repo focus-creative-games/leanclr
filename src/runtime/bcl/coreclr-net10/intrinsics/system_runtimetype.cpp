@@ -426,7 +426,10 @@ RtResult<vm::RtArray*> SystemRuntimeType::get_custom_attributes(vm::RtReflection
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtTypeSig*, type_sig, vm::Reflection::get_type_sig_from_runtime_type_object(runtime_type));
     if (type_sig->by_ref)
     {
-        return LEANCLR_NEW_EMPTY_SZARRAY_BY_ELE_KLASS_INTERNAL(vm::Class::get_corlib_types().cls_attribute, "SystemRuntimeType::get_custom_attributes");
+        const vm::CorLibTypes& types = vm::Class::get_corlib_types();
+        metadata::RtClass* arr_ele_klass =
+            (attr_klass == nullptr || attr_klass == types.cls_object || vm::Class::is_value_type(attr_klass)) ? types.cls_attribute : attr_klass;
+        return LEANCLR_NEW_EMPTY_SZARRAY_BY_ELE_KLASS_INTERNAL(arr_ele_klass, "SystemRuntimeType::get_custom_attributes");
     }
 
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, klass, vm::Class::get_class_from_typesig(type_sig));

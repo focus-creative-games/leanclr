@@ -9,6 +9,9 @@
 #include "vm/method.h"
 #include "metadata/module_def.h"
 #include "intrinsics/system_numerics_vector.h"
+#include <cmath>
+#include <cstdint>
+#include <limits>
 
 namespace leanclr
 {
@@ -50,10 +53,113 @@ static RtResultVoid hardware_not_supported(metadata::RtManagedMethodPointer, con
     RET_ERR(RtErr::NotSupported);
 }
 
+template <typename TInt>
+static TInt truncate_float_to_int(double value) noexcept
+{
+    if (std::isnan(value))
+    {
+        return static_cast<TInt>(0);
+    }
+    if constexpr (std::is_signed_v<TInt>)
+    {
+        const double min_val = static_cast<double>(std::numeric_limits<TInt>::min());
+        const double max_val = static_cast<double>(std::numeric_limits<TInt>::max());
+        if (value <= min_val)
+            return std::numeric_limits<TInt>::min();
+        if (value >= max_val)
+            return std::numeric_limits<TInt>::max();
+        return static_cast<TInt>(value);
+    }
+    else
+    {
+        const double max_val = static_cast<double>(std::numeric_limits<TInt>::max());
+        if (value <= 0.0)
+            return static_cast<TInt>(0);
+        if (value >= max_val)
+            return std::numeric_limits<TInt>::max();
+        return static_cast<TInt>(value);
+    }
+}
+
+static RtResultVoid convert_float_to_integer_native_common(const metadata::RtMethodInfo* method, double value, interp::RtStackObject* ret) noexcept
+{
+    if (!method || !method->generic_method || !method->generic_method->generic_context.method_inst ||
+        method->generic_method->generic_context.method_inst->generic_arg_count != 1)
+    {
+        RET_ERR(RtErr::NotSupported);
+    }
+    const metadata::RtTypeSig* target = method->generic_method->generic_context.method_inst->generic_args[0];
+    switch (target->ele_type)
+    {
+    case metadata::RtElementType::I1:
+        interp::EvalStackOp::set_return(ret, static_cast<int32_t>(truncate_float_to_int<int8_t>(value)));
+        RET_VOID_OK();
+    case metadata::RtElementType::U1:
+        interp::EvalStackOp::set_return(ret, static_cast<uint32_t>(truncate_float_to_int<uint8_t>(value)));
+        RET_VOID_OK();
+    case metadata::RtElementType::I2:
+        interp::EvalStackOp::set_return(ret, static_cast<int32_t>(truncate_float_to_int<int16_t>(value)));
+        RET_VOID_OK();
+    case metadata::RtElementType::U2:
+    case metadata::RtElementType::Char:
+        interp::EvalStackOp::set_return(ret, static_cast<uint32_t>(truncate_float_to_int<uint16_t>(value)));
+        RET_VOID_OK();
+    case metadata::RtElementType::I4:
+        interp::EvalStackOp::set_return(ret, truncate_float_to_int<int32_t>(value));
+        RET_VOID_OK();
+    case metadata::RtElementType::U4:
+        interp::EvalStackOp::set_return(ret, truncate_float_to_int<uint32_t>(value));
+        RET_VOID_OK();
+    case metadata::RtElementType::I8:
+        interp::EvalStackOp::set_return(ret, truncate_float_to_int<int64_t>(value));
+        RET_VOID_OK();
+    case metadata::RtElementType::U8:
+        interp::EvalStackOp::set_return(ret, truncate_float_to_int<uint64_t>(value));
+        RET_VOID_OK();
+    case metadata::RtElementType::I:
+        interp::EvalStackOp::set_return(ret, truncate_float_to_int<intptr_t>(value));
+        RET_VOID_OK();
+    case metadata::RtElementType::U:
+        interp::EvalStackOp::set_return(ret, truncate_float_to_int<uintptr_t>(value));
+        RET_VOID_OK();
+    default:
+        RET_ERR(RtErr::NotSupported);
+    }
+}
+
+static RtResultVoid double_convert_to_integer_native_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method,
+                                                             const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
+{
+    double value = interp::EvalStackOp::get_param<double>(params, 0);
+    return convert_float_to_integer_native_common(method, value, ret);
+}
+
+static RtResultVoid single_convert_to_integer_native_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method,
+                                                             const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
+{
+    float value = interp::EvalStackOp::get_param<float>(params, 0);
+    return convert_float_to_integer_native_common(method, static_cast<double>(value), ret);
+}
+
 const vm::IntrinsicRegistry* Adapter::resolve_intrinsic(const metadata::RtMethodInfo* method)
 {
     if (!method || !method->parent->image->is_corlib())
         return nullptr;
+    if (vm::Method::is_static(method) && method->parameter_count == 1 && std::strcmp(method->name, "ConvertToIntegerNative") == 0 &&
+        method->generic_method != nullptr && method->generic_method->generic_context.method_inst != nullptr &&
+        method->generic_method->generic_context.method_inst->generic_arg_count == 1 && std::strcmp(method->parent->namespaze, "System") == 0)
+    {
+        if (std::strcmp(method->parent->name, "Double") == 0)
+        {
+            static const vm::IntrinsicRegistry double_conv{nullptr, double_convert_to_integer_native_invoker};
+            return &double_conv;
+        }
+        if (std::strcmp(method->parent->name, "Single") == 0)
+        {
+            static const vm::IntrinsicRegistry single_conv{nullptr, single_convert_to_integer_native_invoker};
+            return &single_conv;
+        }
+    }
     const auto* owner = method->parent;
     while (owner->declaring_class)
         owner = owner->declaring_class;

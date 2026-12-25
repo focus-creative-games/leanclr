@@ -470,6 +470,17 @@ static RtResultVoid is_reference_or_contains_references_invoker(metadata::RtMana
     RET_VOID_OK();
 }
 
+/// @intrinsic: System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeSupported / get_IsDynamicCodeCompiled
+static RtResultVoid runtime_feature_return_false_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
+                                                         interp::RtStackObject* ret) noexcept
+{
+    // LeanCLR is an interpreter without JIT/Reflection.Emit dynamic IL compilation.
+    // Reporting false directs .NET BCL (System.Text.Json, MethodBaseInvoker, etc.) to
+    // use their reflection/interpreter paths instead of DynamicMethod.
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(0));
+    RET_VOID_OK();
+}
+
 static vm::IntrinsicEntry s_intrinsic_entries_system_runtime_compilerservices_runtimehelpers[] = {
     {"System.Runtime.CompilerServices.RuntimeHelpers::PrepareMethod(System.RuntimeMethodHandle)",
      reinterpret_cast<vm::IntrinsicFunction>(SystemRuntimeCompilerServicesRuntimeHelpers::prepare_method), prepare_method_invoker},
@@ -505,6 +516,8 @@ static vm::IntrinsicEntry s_intrinsic_entries_system_runtime_compilerservices_ru
      (vm::IntrinsicFunction)&SystemRuntimeCompilerServicesRuntimeHelpers::is_bitwise_equatable, is_bitwise_equatable_invoker},
     {"System.Runtime.CompilerServices.RuntimeHelpers::IsReferenceOrContainsReferences<>()",
      (vm::IntrinsicFunction)&SystemRuntimeCompilerServicesRuntimeHelpers::is_reference_or_contains_references, is_reference_or_contains_references_invoker},
+    {"System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeSupported()", nullptr, runtime_feature_return_false_invoker},
+    {"System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeCompiled()", nullptr, runtime_feature_return_false_invoker},
 };
 
 utils::Span<vm::IntrinsicEntry> SystemRuntimeCompilerServicesRuntimeHelpers::get_intrinsic_entries() noexcept
