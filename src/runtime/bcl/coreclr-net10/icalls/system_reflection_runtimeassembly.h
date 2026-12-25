@@ -58,6 +58,9 @@ class SystemReflectionRuntimeAssembly
 
     // Get files internal
     static RtResult<vm::RtObject*> get_files_internal(vm::RtReflectionAssembly* ref_ass, vm::RtString* path, bool get_resource_modules) noexcept;
+
+    // Get whether the assembly is dynamic (always false for static/interpreter-loaded RuntimeAssembly)
+    static RtResult<bool> get_is_dynamic(void* assembly_handle) noexcept;
 };
 
 } // namespace icalls

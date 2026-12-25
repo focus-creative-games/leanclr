@@ -305,6 +305,22 @@ static RtResultVoid get_files_internal_invoker(metadata::RtManagedMethodPointer,
     RET_VOID_OK();
 }
 
+RtResult<bool> SystemReflectionRuntimeAssembly::get_is_dynamic(void* assembly_handle) noexcept
+{
+    (void)assembly_handle;
+    RET_OK(false);
+}
+
+/// @icall: System.Reflection.RuntimeAssembly::GetIsDynamic(System.IntPtr)
+static RtResultVoid get_is_dynamic_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                           interp::RtStackObject* ret) noexcept
+{
+    auto assembly_handle = EvalStackOp::get_param<void*>(params, 0);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, result, SystemReflectionRuntimeAssembly::get_is_dynamic(assembly_handle));
+    EvalStackOp::set_return(ret, static_cast<int32_t>(result));
+    RET_VOID_OK();
+}
+
 static vm::InternalCallEntry s_internal_call_entries_system_reflection_runtimeassembly[] = {
     {"System.Reflection.RuntimeAssembly::GetManifestResourceInternal",
      (vm::InternalCallFunction)&SystemReflectionRuntimeAssembly::get_manifest_resource_internal, get_manifest_resource_internal_invoker},
@@ -343,6 +359,10 @@ static vm::InternalCallEntry s_net10_internal_call_entries_system_reflection_run
      (vm::InternalCallFunction)&SystemReflectionRuntimeAssembly::get_manifest_module_internal, get_manifest_module_internal_invoker},
     {"System.Reflection.RuntimeAssembly::GetTokenInternal(System.Reflection.RuntimeAssembly)",
      (vm::InternalCallFunction)&SystemReflectionRuntimeAssembly::get_token_internal, get_token_internal_invoker},
+    {"System.Reflection.RuntimeAssembly::GetIsDynamic(System.IntPtr)", (vm::InternalCallFunction)&SystemReflectionRuntimeAssembly::get_is_dynamic,
+     get_is_dynamic_invoker},
+    {"System.Reflection.RuntimeAssembly::GetIsDynamic", (vm::InternalCallFunction)&SystemReflectionRuntimeAssembly::get_is_dynamic,
+     get_is_dynamic_invoker},
 };
 
 utils::Span<vm::InternalCallEntry> SystemReflectionRuntimeAssembly::get_net10_internal_call_entries() noexcept

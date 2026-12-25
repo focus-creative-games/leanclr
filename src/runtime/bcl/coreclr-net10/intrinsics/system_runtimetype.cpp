@@ -646,6 +646,18 @@ static RtResultVoid get_properties_invoker(metadata::RtManagedMethodPointer, con
     RET_VOID_OK();
 }
 
+/// @intrinsic: System.RuntimeType::GetCustomAttributes(System.Boolean)
+static RtResultVoid get_custom_attributes_all_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                      interp::RtStackObject* ret) noexcept
+{
+    auto runtime_type = interp::EvalStackOp::get_param<vm::RtReflectionRuntimeType*>(params, 0);
+    bool inherit = interp::EvalStackOp::get_param<bool>(params, 1);
+
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtArray*, attributes, SystemRuntimeType::get_custom_attributes(runtime_type, nullptr, inherit));
+    interp::EvalStackOp::set_return(ret, attributes);
+    RET_VOID_OK();
+}
+
 /// @intrinsic: System.RuntimeType::GetCustomAttributes(System.Type,System.Boolean)
 static RtResultVoid get_custom_attributes_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                   interp::RtStackObject* ret) noexcept
@@ -774,6 +786,8 @@ static vm::IntrinsicEntry s_intrinsic_entries_system_runtimetype[] = {
     {"System.RuntimeType::GetField(System.String,System.Reflection.BindingFlags)", (vm::IntrinsicFunction)&SystemRuntimeType::get_field, get_field_invoker},
     {"System.RuntimeType::GetMethods(System.Reflection.BindingFlags)", (vm::IntrinsicFunction)&SystemRuntimeType::get_methods, get_methods_invoker},
     {"System.RuntimeType::GetProperties(System.Reflection.BindingFlags)", (vm::IntrinsicFunction)&SystemRuntimeType::get_properties, get_properties_invoker},
+    {"System.RuntimeType::GetCustomAttributes(System.Boolean)", (vm::IntrinsicFunction)&SystemRuntimeType::get_custom_attributes,
+     get_custom_attributes_all_invoker},
     {"System.RuntimeType::GetCustomAttributes(System.Type,System.Boolean)", (vm::IntrinsicFunction)&SystemRuntimeType::get_custom_attributes,
      get_custom_attributes_invoker},
     {"System.RuntimeType::get_BaseType", (vm::IntrinsicFunction)&SystemRuntimeType::get_parent_type, get_parent_type_invoker},

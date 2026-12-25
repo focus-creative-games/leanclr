@@ -6,6 +6,8 @@
 
 #include "interp/eval_stack_op.h"
 #include "interp/interp_defs.h"
+#include "vm/class.h"
+#include "vm/object.h"
 
 namespace leanclr
 {
@@ -104,6 +106,17 @@ RtResult<int32_t> SystemRuntimeCompilerServicesUnsafe::size_of(const metadata::R
     RET_OK(static_cast<int32_t>(value_size));
 }
 
+RtResultVoid SystemRuntimeCompilerServicesUnsafe::copy(const metadata::RtMethodInfo* method, const interp::RtStackObject* params) noexcept
+{
+    void* destination = interp::EvalStackOp::get_param<void*>(params, 0);
+    void* source = interp::EvalStackOp::get_param<void*>(params, 1);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(size_t, value_size, get_first_generic_arg_size(method));
+    if (value_size > 0)
+    {
+        std::memmove(destination, source, value_size);
+    }
+    RET_VOID_OK();
+}
 RtResultVoid SystemRuntimeCompilerServicesUnsafe::copy_block(void* destination, const void* source, uint32_t byte_count) noexcept
 {
     if (byte_count == 0)
@@ -114,6 +127,17 @@ RtResultVoid SystemRuntimeCompilerServicesUnsafe::copy_block(void* destination, 
     RET_VOID_OK();
 }
 
+RtResultVoid SystemRuntimeCompilerServicesUnsafe::init_block(const interp::RtStackObject* params) noexcept
+{
+    void* start_address = interp::EvalStackOp::get_param<void*>(params, 0);
+    uint8_t value = static_cast<uint8_t>(interp::EvalStackOp::get_param<uint32_t>(params, 1));
+    uint32_t byte_count = interp::EvalStackOp::get_param<uint32_t>(params, 2);
+    if (byte_count > 0)
+    {
+        std::memset(start_address, static_cast<int>(value), byte_count);
+    }
+    RET_VOID_OK();
+}
 RtResultVoid SystemRuntimeCompilerServicesUnsafe::read_unaligned(const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
                                                                  interp::RtStackObject* ret) noexcept
 {
@@ -222,6 +246,16 @@ RtResultVoid SystemRuntimeCompilerServicesUnsafe::add(const metadata::RtMethodIn
     RET_VOID_OK();
 }
 
+RtResultVoid SystemRuntimeCompilerServicesUnsafe::subtract(const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
+                                                           interp::RtStackObject* ret) noexcept
+{
+    void* source = interp::EvalStackOp::get_param<void*>(params, 0);
+    intptr_t element_offset = get_integer_offset_param(method, params, 1);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(size_t, element_size, get_first_generic_arg_size(method));
+    const uintptr_t byte_delta = static_cast<uintptr_t>(element_offset) * static_cast<uintptr_t>(element_size);
+    interp::EvalStackOp::set_return(ret, reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(source) - byte_delta));
+    RET_VOID_OK();
+}
 RtResultVoid SystemRuntimeCompilerServicesUnsafe::add_byte_offset(const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
                                                                   interp::RtStackObject* ret) noexcept
 {
@@ -246,6 +280,22 @@ RtResultVoid SystemRuntimeCompilerServicesUnsafe::skip_init(const interp::RtStac
     RET_VOID_OK();
 }
 
+RtResultVoid SystemRuntimeCompilerServicesUnsafe::unbox(const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
+                                                        interp::RtStackObject* ret) noexcept
+{
+    if (method == nullptr || method->generic_method == nullptr || method->generic_method->generic_context.method_inst == nullptr ||
+        method->generic_method->generic_context.method_inst->generic_arg_count < 1)
+    {
+        RET_ERR(RtErr::ExecutionEngine);
+    }
+
+    vm::RtObject* box = interp::EvalStackOp::get_param<vm::RtObject*>(params, 0);
+    const metadata::RtTypeSig* target_type_sig = method->generic_method->generic_context.method_inst->generic_args[0];
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, target_klass, vm::Class::get_class_from_typesig(target_type_sig));
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const void*, data_ptr, vm::Object::unbox_ex(box, target_klass));
+    interp::EvalStackOp::set_return(ret, const_cast<void*>(data_ptr));
+    RET_VOID_OK();
+}
 RtResultVoid SystemRuntimeCompilerServicesUnsafe::bit_cast(const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
                                                            interp::RtStackObject* ret) noexcept
 {
@@ -347,6 +397,12 @@ static RtResultVoid size_of_invoker(metadata::RtManagedMethodPointer, const meta
     RET_VOID_OK();
 }
 
+static RtResultVoid copy_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
+                                 interp::RtStackObject*) noexcept
+{
+    RET_ERR_ON_FAIL(SystemRuntimeCompilerServicesUnsafe::copy(method, params));
+    RET_VOID_OK();
+}
 static RtResultVoid copy_block_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                        interp::RtStackObject*) noexcept
 {
@@ -356,6 +412,12 @@ static RtResultVoid copy_block_invoker(metadata::RtManagedMethodPointer, const m
     RET_VOID_OK();
 }
 
+static RtResultVoid init_block_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                       interp::RtStackObject*) noexcept
+{
+    RET_ERR_ON_FAIL(SystemRuntimeCompilerServicesUnsafe::init_block(params));
+    RET_VOID_OK();
+}
 static RtResultVoid read_unaligned_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
                                            interp::RtStackObject* ret) noexcept
 {
@@ -377,6 +439,12 @@ static RtResultVoid add_invoker(metadata::RtManagedMethodPointer, const metadata
     RET_VOID_OK();
 }
 
+static RtResultVoid subtract_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
+                                     interp::RtStackObject* ret) noexcept
+{
+    RET_ERR_ON_FAIL(SystemRuntimeCompilerServicesUnsafe::subtract(method, params, ret));
+    RET_VOID_OK();
+}
 static RtResultVoid add_byte_offset_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
                                             interp::RtStackObject* ret) noexcept
 {
@@ -398,6 +466,12 @@ static RtResultVoid skip_init_invoker(metadata::RtManagedMethodPointer, const me
     RET_VOID_OK();
 }
 
+static RtResultVoid unbox_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* params,
+                                  interp::RtStackObject* ret) noexcept
+{
+    RET_ERR_ON_FAIL(SystemRuntimeCompilerServicesUnsafe::unbox(method, params, ret));
+    RET_VOID_OK();
+}
 static vm::IntrinsicEntry s_intrinsic_entries_system_runtime_compilerservices_unsafe[] = {
     {"System.Runtime.CompilerServices.Unsafe::AsPointer<>", (vm::IntrinsicFunction)&SystemRuntimeCompilerServicesUnsafe::as_pointer, as_pointer_invoker},
     {"System.Runtime.CompilerServices.Unsafe::AsRef<>", (vm::IntrinsicFunction)&SystemRuntimeCompilerServicesUnsafe::as_pointer, as_pointer_invoker},
@@ -410,12 +484,19 @@ static vm::IntrinsicEntry s_intrinsic_entries_system_runtime_compilerservices_un
     {"System.Runtime.CompilerServices.Unsafe::IsAddressGreaterThan<>", (vm::IntrinsicFunction)&SystemRuntimeCompilerServicesUnsafe::is_address_greater_than,
      is_address_greater_than_invoker},
     {"System.Runtime.CompilerServices.Unsafe::SizeOf<>", (vm::IntrinsicFunction)&SystemRuntimeCompilerServicesUnsafe::size_of, size_of_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::Copy<>", nullptr, copy_invoker},
     {"System.Runtime.CompilerServices.Unsafe::CopyBlock(System.Void*,System.Void*,System.UInt32)", nullptr, copy_block_invoker},
     {"System.Runtime.CompilerServices.Unsafe::CopyBlock(System.Byte&,System.Byte&,System.UInt32)", nullptr, copy_block_invoker},
     {"System.Runtime.CompilerServices.Unsafe::CopyBlock", nullptr, copy_block_invoker},
     {"System.Runtime.CompilerServices.Unsafe::CopyBlockUnaligned(System.Void*,System.Void*,System.UInt32)", nullptr, copy_block_invoker},
     {"System.Runtime.CompilerServices.Unsafe::CopyBlockUnaligned(System.Byte&,System.Byte&,System.UInt32)", nullptr, copy_block_invoker},
     {"System.Runtime.CompilerServices.Unsafe::CopyBlockUnaligned", nullptr, copy_block_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::InitBlock(System.Void*,System.Byte,System.UInt32)", nullptr, init_block_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::InitBlock(System.Byte&,System.Byte,System.UInt32)", nullptr, init_block_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::InitBlock", nullptr, init_block_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::InitBlockUnaligned(System.Void*,System.Byte,System.UInt32)", nullptr, init_block_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::InitBlockUnaligned(System.Byte&,System.Byte,System.UInt32)", nullptr, init_block_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::InitBlockUnaligned", nullptr, init_block_invoker},
     {"System.Runtime.CompilerServices.Unsafe::ReadUnaligned<>(System.Void*)", nullptr, read_unaligned_invoker},
     {"System.Runtime.CompilerServices.Unsafe::ReadUnaligned<>(System.Byte&)", nullptr, read_unaligned_invoker},
     {"System.Runtime.CompilerServices.Unsafe::ReadUnaligned<>", nullptr, read_unaligned_invoker},
@@ -423,10 +504,12 @@ static vm::IntrinsicEntry s_intrinsic_entries_system_runtime_compilerservices_un
     {"System.Runtime.CompilerServices.Unsafe::WriteUnaligned<>(System.Byte&,T)", nullptr, write_unaligned_invoker},
     {"System.Runtime.CompilerServices.Unsafe::WriteUnaligned<>", nullptr, write_unaligned_invoker},
     {"System.Runtime.CompilerServices.Unsafe::Add<>", nullptr, add_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::Subtract<>", nullptr, subtract_invoker},
     {"System.Runtime.CompilerServices.Unsafe::AddByteOffset<>", nullptr, add_byte_offset_invoker},
     {"System.Runtime.CompilerServices.Unsafe::SubtractByteOffset<>", nullptr, subtract_byte_offset_invoker},
     {"System.Runtime.CompilerServices.Unsafe::SkipInit<>", nullptr, skip_init_invoker},
     {"System.Runtime.CompilerServices.Unsafe::SkipInit", nullptr, skip_init_invoker},
+    {"System.Runtime.CompilerServices.Unsafe::Unbox<>", nullptr, unbox_invoker},
     {"System.Runtime.CompilerServices.Unsafe::BitCast<,>", nullptr, bit_cast_invoker},
 };
 
