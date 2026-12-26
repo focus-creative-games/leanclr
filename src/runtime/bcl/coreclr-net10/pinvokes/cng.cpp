@@ -1,4 +1,5 @@
 #include "coreclr_qcall.h"
+#include "native_call.h"
 #include "vm/pinvoke.h"
 #include "interp/eval_stack_op.h"
 #include "3rd/bearssl/inc/bearssl_hmac.h"
@@ -6,6 +7,7 @@
 #include <cstring>
 #include <new>
 #include <utility>
+#include <type_traits>
 #if defined(LEANCLR_EXECUTION_FULL)
 #include <mutex>
 #endif
@@ -340,37 +342,125 @@ Status destroy_hash(Handle h)
     CNG_LOCK;
     return hashes.destroy(h);
 }
-template <auto F>
-struct Call;
 
-template <typename... A, Status (*F)(A...)>
-struct Call<F>
+Status set_property(Handle h, Text name, const Byte* input, int n, int flags)
 {
-    template <size_t... I>
-    static Status invoke(const interp::RtStackObject* args, std::index_sequence<I...>)
-    {
-        return F(interp::EvalStackOp::get_param<A>(args, I)...);
-    }
+    if (flags || !input || n < 0)
+        return invalid;
+    if (!equals(name, "ChainingMode"))
+        return unsupported;
+    constexpr char16_t cbc[] = u"ChainingModeCBC", ecb[] = u"ChainingModeECB";
+    if (n != sizeof(cbc) && n != sizeof(cbc) - 2)
+        return invalid;
+    bool use_ecb = std::memcmp(input, ecb, n) == 0;
+    if (!use_ecb && std::memcmp(input, cbc, n) != 0)
+        return unsupported;
+    CNG_LOCK;
+    auto* a = providers.get(h);
+    if (!a || !a->aes)
+        return bad_handle;
+    a->ecb = use_ecb;
+    return 0;
+}
 
-    static RtResultVoid run(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo* method, const interp::RtStackObject* args,
-                            interp::RtStackObject* ret) noexcept
+Status generate_key(Handle h, Handle* out, void* object, int capacity, const Byte* input, int n, int flags)
+{
+    if (!out || !input || (n != 16 && n != 24 && n != 32) || flags || object || capacity)
+        return invalid;
+    CNG_LOCK;
+    auto alg = resolve(h);
+    if (!alg.aes)
+        return unsupported;
+    auto* key = keys.create(out);
+    if (!key)
+        return no_memory;
+    key->size = n;
+    key->ecb = alg.ecb;
+    std::memcpy(key->bytes, input, n);
+    return 0;
+}
+
+Status import_key(Handle h, Handle wrapping, Text type, Handle* out, void* object, int capacity, const Byte* input, int n, int flags)
+{
+    if (wrapping || !equals(type, "KeyDataBlob"))
+        return unsupported;
+    if (!input || n < 12)
+        return invalid;
+    uint32_t header[3];
+    std::memcpy(header, input, sizeof(header));
+    if (header[0] != 0x4d42444b || header[1] != 1 || header[2] != uint32_t(n - 12))
+        return invalid;
+    return generate_key(h, out, object, capacity, input + 12, n - 12, flags);
+}
+
+Status destroy_key(Handle h)
+{
+    CNG_LOCK;
+    return keys.destroy(h);
+}
+
+template <bool Encrypt>
+Status transform(Handle h, const Byte* input, int n, void* padding, Byte* iv, int iv_size, Byte* output, int capacity, int* written, int flags)
+{
+    // The managed symmetric cipher handles padding before or after this call.
+    if (padding || flags)
+        return unsupported;
+    if (!written || n < 0 || n % 16 || capacity < 0 || (!input && n))
+        return invalid;
+    Key key{};
     {
-        auto result = method->parameter_count == sizeof...(A) ? invoke(args, std::index_sequence_for<A...>{}) : invalid;
-        interp::EvalStackOp::set_return(ret, result);
-        RET_VOID_OK();
+        CNG_LOCK;
+        auto* found = keys.get(h);
+        if (!found)
+            return bad_handle;
+        key = *found;
     }
-};
+    if (key.ecb ? iv_size != 0 : (!iv || iv_size != 16))
+        return invalid;
+    *written = n;
+    if (!output || !n)
+        return 0;
+    if (capacity < n)
+        return small;
+    if (input != output)
+        std::memmove(output, input, n);
+    using Context = std::conditional_t<Encrypt, br_aes_ct_cbcenc_keys, br_aes_ct_cbcdec_keys>;
+    Context ctx;
+    if constexpr (Encrypt)
+        br_aes_ct_cbcenc_init(&ctx, key.bytes, key.size);
+    else
+        br_aes_ct_cbcdec_init(&ctx, key.bytes, key.size);
+    // One CBC block with an all-zero IV gives the ECB transform.
+    int batch = key.ecb ? 16 : n;
+    for (int i = 0; i < n; i += batch)
+    {
+        Byte zero[16] = {};
+        auto* chain = key.ecb ? zero : iv;
+        if constexpr (Encrypt)
+            br_aes_ct_cbcenc_run(&ctx, chain, output + i, batch);
+        else
+            br_aes_ct_cbcdec_run(&ctx, chain, output + i, batch);
+    }
+    erase(&ctx, sizeof(ctx));
+    return 0;
+}
 } // namespace
 
 void register_cng_imports() noexcept
 {
-    vm::PInvokes::register_pinvoke("@bcrypt!BCryptOpenAlgorithmProvider#4", nullptr, Call<open_provider>::run);
-    vm::PInvokes::register_pinvoke("@bcrypt!BCryptCloseAlgorithmProvider#2", nullptr, Call<close_provider>::run);
-    vm::PInvokes::register_pinvoke("@bcrypt!BCryptGetProperty#6", nullptr, Call<get_property>::run);
-    vm::PInvokes::register_pinvoke("@bcrypt!BCryptHash#7", nullptr, Call<one_shot>::run);
-    vm::PInvokes::register_pinvoke("@bcrypt!BCryptCreateHash#7", nullptr, Call<create_hash>::run);
-    vm::PInvokes::register_pinvoke("@bcrypt!BCryptHashData#4", nullptr, Call<update_hash>::run);
-    vm::PInvokes::register_pinvoke("@bcrypt!BCryptFinishHash#4", nullptr, Call<finish_hash>::run);
-    vm::PInvokes::register_pinvoke("@bcrypt!BCryptDestroyHash#1", nullptr, Call<destroy_hash>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptSetProperty#5", nullptr, NativeCall<set_property>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptGenerateSymmetricKey#7", nullptr, NativeCall<generate_key>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptImportKey#9", nullptr, NativeCall<import_key>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptDestroyKey#1", nullptr, NativeCall<destroy_key>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptEncrypt#10", nullptr, NativeCall<transform<true>>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptDecrypt#10", nullptr, NativeCall<transform<false>>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptOpenAlgorithmProvider#4", nullptr, NativeCall<open_provider>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptCloseAlgorithmProvider#2", nullptr, NativeCall<close_provider>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptGetProperty#6", nullptr, NativeCall<get_property>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptHash#7", nullptr, NativeCall<one_shot>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptCreateHash#7", nullptr, NativeCall<create_hash>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptHashData#4", nullptr, NativeCall<update_hash>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptFinishHash#4", nullptr, NativeCall<finish_hash>::run);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptDestroyHash#1", nullptr, NativeCall<destroy_hash>::run);
 }
 } // namespace leanclr::pinvokes

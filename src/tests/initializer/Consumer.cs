@@ -262,4 +262,28 @@ public static class Consumer
         mac.AppendData(abc);
         Hex(mac.GetHashAndReset(),Convert.ToHexString(HMACSHA256.HashData(abc,abc)));
     }
+
+    public static void TestAes()
+    {
+        using var aes=Aes.Create();
+        aes.Key=Convert.FromHexString("2B7E151628AED2A6ABF7158809CF4F3C");
+        var iv=Convert.FromHexString("000102030405060708090A0B0C0D0E0F");
+        const string plain="6BC1BEE22E409F96E93D7E117393172AAE2D8A571E03AC9C9EB76FAC45AF8E51";
+        var input=Convert.FromHexString(plain);
+        var cbc=aes.EncryptCbc(input,iv,PaddingMode.None);
+        Hex(cbc,"7649ABAC8119B246CEE98E9B12E9197D5086CB9B507219EE95DB113A917678B2");
+        Hex(aes.DecryptCbc(cbc,iv,PaddingMode.None),plain);
+        var ecb=aes.EncryptEcb(input,PaddingMode.None);
+        Hex(ecb,"3AD77BB40D7A3660A89ECAF32466EF97F5D3D58503B9699DE785895A96FDBAAF");
+        Hex(aes.DecryptEcb(ecb,PaddingMode.None),plain);
+        foreach (int n in new[]{16,24,32})
+        {
+            aes.Key=new byte[n];
+            aes.IV=iv;
+            using var enc=aes.CreateEncryptor();
+            var padded=enc.TransformFinalBlock(input,0,19);
+            using var dec=aes.CreateDecryptor();
+            Hex(dec.TransformFinalBlock(padded,0,padded.Length),plain.Substring(0,38));
+        }
+    }
 }
