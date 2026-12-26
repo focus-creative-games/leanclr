@@ -157,6 +157,7 @@ const char* Adapter::import_library(const char* name) noexcept
 void Adapter::register_pinvokes()
 {
     pinvokes::register_coreclr_qcall_pinvokes();
+    pinvokes::register_cng_imports();
 }
 
 TraceFlags trace_flags{};

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
@@ -235,5 +236,30 @@ public static class Consumer
         var a = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
         var b = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
         if (Guid.NewGuid()==Guid.Empty || a.AsSpan().SequenceEqual(b)) throw new Exception("entropy");
+    }
+
+    private static void Hex(byte[] value, string expected)
+    {
+        if (Convert.ToHexString(value)!=expected) throw new Exception("hash mismatch");
+    }
+    public static void TestHashes()
+    {
+        byte[] abc = {97,98,99};
+        const string sha="BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+        Hex(MD5.HashData(abc),"900150983CD24FB0D6963F7D28E17F72");
+        Hex(SHA1.HashData(abc),"A9993E364706816ABA3E25717850C26C9CD0D89D");
+        Hex(SHA256.HashData(abc),sha);
+        Hex(SHA384.HashData(abc),"CB00753F45A35E8BB5A03D699AC65007272C32AB0EDED1631A8B605A43FF5BED8086072BA1E7CC2358BAECA134C825A7");
+        Hex(SHA512.HashData(abc),"DDAF35A193617ABACC417349AE20413112E6FA4E89A97EA20A9EEEE64B55D39A2192992A274FC1A836BA3C23A3FEEBBD454D4423643CE80E2A9AC94FA54CA49F");
+        Hex(HMACSHA256.HashData(Array.Empty<byte>(),Array.Empty<byte>()),"B613679A0814D9EC772F95D778C35FC5FF1697C493715653C6C712144292C5AD");
+        using var h=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        h.AppendData(abc,0,1);
+        h.AppendData(abc,1,2);
+        Hex(h.GetHashAndReset(),sha);
+        h.AppendData(abc);
+        Hex(h.GetHashAndReset(),sha);
+        using var mac=IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256,abc);
+        mac.AppendData(abc);
+        Hex(mac.GetHashAndReset(),Convert.ToHexString(HMACSHA256.HashData(abc,abc)));
     }
 }
