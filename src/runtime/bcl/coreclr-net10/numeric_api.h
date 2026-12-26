@@ -42,6 +42,24 @@ namespace leanclr::intrinsics
 // MultiplyAddEstimate permits the same fused result as FusedMultiplyAdd.
 using icalls::fused_multiply_add;
 
+template <class T>
+inline T round_even(T value) noexcept
+{
+    if (!std::isfinite(value))
+        return value;
+    T integer;
+    const T fraction = std::abs(std::modf(value, &integer));
+    if (fraction > T{0.5} || (fraction == T{0.5} && std::fmod(integer, T{2}) != 0))
+        return integer + std::copysign(T{1}, value);
+    return integer;
+}
+
+template <class T>
+inline RtResult<T> scale_b(T value, int32_t exponent) noexcept
+{
+    RET_OK(std::scalbn(value, exponent));
+}
+
 // Native conversions use the target's truncation semantics. Never cast an
 // out-of-range floating value: it is undefined in C++ and can trap on Wasm.
 template <typename To, typename From>

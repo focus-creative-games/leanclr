@@ -145,4 +145,15 @@ public static class Consumer
         catch (ArgumentException) { return; }
         throw new Exception("Invalid reverse range");
     }
+
+    public static void TestMath()
+    {
+        if (Math.Round(2.5) != 2 || Math.Round(-3.5) != -4 || MathF.Round(-2.5f) != -2 ||
+            !double.IsNegative(Math.Round(-0.5)) || !float.IsNegative(MathF.Round(-0.25f)) ||
+            !double.IsNaN(Math.Round(double.NaN)) || MathF.Round(float.PositiveInfinity) != float.PositiveInfinity ||
+            Math.ScaleB(1.25, 3) != 10 || MathF.ScaleB(1, -149) != float.Epsilon ||
+            Math.Log2(8) != 3 || MathF.FusedMultiplyAdd(2, 3, -1) != 5 ||
+            Math.SinCos(0).Cos != 1 || MathF.SinCos(0).Sin != 0)
+            throw new Exception("Scalar math");
+    }
 }

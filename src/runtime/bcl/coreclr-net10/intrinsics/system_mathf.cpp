@@ -1,3 +1,4 @@
+#include "bcl/coreclr-net10/numeric_api.h"
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "system_mathf.h"
 
@@ -12,7 +13,7 @@ namespace intrinsics
 
 RtResult<float> SystemMathF::round(float value) noexcept
 {
-    RET_OK(static_cast<float>(std::round(static_cast<double>(value))));
+    RET_OK(intrinsics::round_even(value));
 }
 
 /// @intrinsic: System.MathF::Round(System.Single)

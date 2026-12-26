@@ -143,6 +143,8 @@ void Adapter::register_intrinsics()
                                        ScalarInvoker<icalls::fused_multiply_add<float>>::run);
     vm::Intrinsics::register_intrinsic("System.MathF::ReciprocalEstimate(System.Single)", nullptr, ScalarInvoker<intrinsics::reciprocal<float>>::run);
     vm::Intrinsics::register_intrinsic("System.MathF::ReciprocalSqrtEstimate(System.Single)", nullptr, ScalarInvoker<intrinsics::reciprocal_sqrt<float>>::run);
+    vm::Intrinsics::register_intrinsic("System.Math::ScaleB(System.Double,System.Int32)", nullptr, ScalarInvoker<intrinsics::scale_b<double>>::run);
+    vm::Intrinsics::register_intrinsic("System.MathF::ScaleB(System.Single,System.Int32)", nullptr, ScalarInvoker<intrinsics::scale_b<float>>::run);
     utils::Vector<vm::IntrinsicEntry> intrinsicEntries;
     intrinsics::IntrinsicStubs::get_intrinsic_entries(intrinsicEntries);
     for (auto entry : intrinsicEntries)
