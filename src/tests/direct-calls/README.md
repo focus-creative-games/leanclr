@@ -16,3 +16,7 @@ Run `python scripts/test/direct-calls.py` for Mono. For CoreCLR append
 including private methods. The check verifies each generated C++ call target
 and links against the runtime. Synthetic calls are never executed because
 they can have host side effects. Use runtime tests for behavior.
+
+The same build runs the separate Consumer and Registration fixtures through
+the interpreter and a required AOT entry. These exercise cross-assembly
+module initialization without invoking any synthetic probe.
