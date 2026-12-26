@@ -9,7 +9,9 @@ TARGET = ROOT / 'src/leanaot/LeanAOT/runtime-apis/coreclr-net10/runtime-implemen
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--check', action='store_true')
 args = parser.parse_args()
-methods = set()
+# Resolved by closed generic context in Adapter::resolve_intrinsic, not a literal
+# registration table. Never emit the JIT's recursive primitive placeholder.
+methods = {'System.Double::ConvertToIntegerNative<>', 'System.Single::ConvertToIntegerNative<>'}
 for source in sorted((ROOT / 'src/runtime/bcl/coreclr-net10').rglob('*.cpp')):
     # Join adjacent C++ string literals (including split signatures).
     for expression in re.findall(r'(?:"(?:\\.|[^"\\])*"\s*)+', source.read_text(encoding='utf-8-sig')):

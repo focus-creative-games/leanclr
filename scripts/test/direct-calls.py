@@ -88,6 +88,7 @@ if __name__ == '__main__':
     import argparse
     import tempfile
     import subprocess
+    import sys
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', type=Path, help='Directory containing System.Private.CoreLib.dll')
@@ -103,6 +104,7 @@ if __name__ == '__main__':
         raise SystemExit(0)
 
     if CORE:
+        subprocess.run([sys.executable, 'scripts/dotnet10/runtime-bindings.py', '--check'], cwd=ROOT, check=True)
         if not args.runtime:
             parser.error('CoreCLR checks require --runtime')
         runtime = args.runtime.resolve()
@@ -144,6 +146,9 @@ if __name__ == '__main__':
     run('dotnet', 'out/dotnet/LeanAOT/Release/net8.0/LeanAOT.dll', *profile,
         '-d', output, '-d', runtime, '-a', 'DirectCalls', '-a', 'Consumer', '-a', 'Registration', '-o', generated)
     verify_calls(output, targets, entries)
+    consumer = ''.join(path.read_text(encoding='utf-8-sig') for path in generated.glob('Consumer.method_body_part*.cpp'))
+    if consumer.count('invoke_runtime_api(&leanclr::intrinsics::convert_to_integer_native<') < 12:
+        raise ValueError('Missing direct AOT conversion calls')
 
     build = build_root / 'build'
     config = ['-DLEANCLR_BCL_ADAPTER=CORECLR_NET10'] if CORE else []
@@ -154,7 +159,7 @@ if __name__ == '__main__':
     run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', 'direct-interp', '--parallel', '4')
     for target in ('direct-interp', 'direct-calls'):
         runner = build / ('Release/' + target + '.exe' if os.name == 'nt' else target)
-        for entry in ['TestInitializer', 'TestArrays']:
+        for entry in ['TestInitializer', 'TestConversions', 'TestArrays']:
             print(target, entry, flush=True)
             subprocess.run([runner, '-l', output, '-l', runtime, '-e', 'Consumer::' + entry, 'Consumer'],
                            cwd=ROOT, check=True, timeout=30)

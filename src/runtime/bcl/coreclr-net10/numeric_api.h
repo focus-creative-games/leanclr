@@ -1,6 +1,8 @@
 #pragma once
 #include "core/rt_base.h"
 #include <cmath>
+#include <limits>
+#include <type_traits>
 
 namespace leanclr::icalls
 {
@@ -39,6 +41,27 @@ namespace leanclr::intrinsics
 {
 // MultiplyAddEstimate permits the same fused result as FusedMultiplyAdd.
 using icalls::fused_multiply_add;
+
+// Native conversions use the target's truncation semantics. Never cast an
+// out-of-range floating value: it is undefined in C++ and can trap on Wasm.
+template <typename To, typename From>
+inline RtResult<To> convert_to_integer_native(From value) noexcept
+{
+    // Small integers narrow the low bits of an Int32 conversion.
+    using Wide = std::conditional_t<(sizeof(To) < sizeof(int32_t)), int32_t, To>;
+    constexpr From lower = static_cast<From>(std::numeric_limits<Wide>::min());
+    constexpr From upper = static_cast<From>(std::numeric_limits<Wide>::max() / 2 + 1) * 2;
+    if (value >= lower && value < upper)
+        RET_OK(static_cast<To>(static_cast<Wide>(value)));
+#if defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || defined(__i386__)
+    // CVTTSS2SI / CVTTSD2SI return the signed indefinite value on overflow.
+    if constexpr (std::is_signed_v<Wide>)
+        RET_OK(static_cast<To>(std::numeric_limits<Wide>::min()));
+#endif
+    if (!(value > 0))
+        RET_OK(value == value ? static_cast<To>(std::numeric_limits<Wide>::min()) : To{0});
+    RET_OK(static_cast<To>(std::numeric_limits<Wide>::max()));
+}
 
 template <typename T>
 inline RtResult<T> reciprocal(T x) noexcept
