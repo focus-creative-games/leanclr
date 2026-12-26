@@ -28,6 +28,7 @@
 #include "metadata/metadata_cache.h"
 #include "metadata/module_def.h"
 #include "metadata/aot_module.h"
+#include "diagnostics/recorder.h"
 #include "alloc/general_allocation.h"
 #include "alloc/scoped_buffer.h"
 #include "alloc/metadata_allocation.h"
@@ -533,6 +534,9 @@ void Runtime::shutdown()
 #if defined(LEANCLR_EXECUTION_FULL)
     if (runtime_state == State::Running && !Thread::drain_workers())
         return;
+#endif
+#if LEANCLR_DIAGNOSTICS
+    diagnostics::shutdown();
 #endif
     Environment::shutdown();
     runtime_state = State::Stopped;

@@ -10,6 +10,14 @@ static GcPressureConfig s_config = {};
 static GcPressureState s_state = {};
 static int64_t s_used_size = 0;
 static int64_t s_total_allocated_bytes = 0;
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_DIAGNOSTICS
+static thread_local int64_t s_diagnostic_thread_bytes;
+
+int64_t GcPressure::get_diagnostic_thread_bytes()
+{
+    return s_diagnostic_thread_bytes;
+}
+#endif
 
 static int64_t add_saturated(int64_t current, uint64_t bytes)
 {
@@ -33,6 +41,9 @@ void GcPressure::on_alloc(size_t bytes)
 {
     s_state.bytes_allocated_since_last_gc = add_saturated(s_state.bytes_allocated_since_last_gc, bytes);
     s_total_allocated_bytes = add_saturated(s_total_allocated_bytes, bytes);
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_DIAGNOSTICS
+    s_diagnostic_thread_bytes = add_saturated(s_diagnostic_thread_bytes, bytes);
+#endif
     if (s_state.objects_allocated_since_last_gc < INT32_MAX)
         s_state.objects_allocated_since_last_gc++;
 }

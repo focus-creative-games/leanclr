@@ -12,6 +12,7 @@
 #endif
 
 #include "export.h"
+#include "diagnostics.h"
 
 typedef struct LeanclrTypeSig LeanclrTypeSig;
 typedef struct LeanclrAssembly LeanclrAssembly;

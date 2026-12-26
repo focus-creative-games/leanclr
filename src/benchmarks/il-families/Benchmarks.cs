@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 
 // Deliberately compatible with Framework CSC: the identical IL runs on all four engines.
-public static class Benchmarks
+public static partial class Benchmarks
 {
     public struct Quad { public uint A, B, C, D; }
     public class Box { public uint Value; public virtual uint Apply(uint x) { return x * 1664525u + 1013904223u; } }

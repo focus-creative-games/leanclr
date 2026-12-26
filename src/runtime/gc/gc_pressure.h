@@ -34,6 +34,9 @@ class GcPressure
     static int64_t get_effective_pressure();
     static int64_t get_bytes_allocated_since_last_gc();
     static int64_t get_total_allocated_bytes();
+#if defined(LEANCLR_EXECUTION_FULL) && LEANCLR_DIAGNOSTICS
+    static int64_t get_diagnostic_thread_bytes();
+#endif
     static void set_used_size(int64_t used);
     static bool should_collect(bool force);
 #if defined(LEANCLR_EXECUTION_FULL)

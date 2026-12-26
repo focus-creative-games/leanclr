@@ -2,6 +2,7 @@
 #include "vm/calli.h"
 #include "vm/execution.h"
 #include "vm/rt_thread.h"
+#include "diagnostics/recorder.h"
 #include "aot_result.h"
 #include "interface_dispatch.h"
 
@@ -351,6 +352,23 @@ class MachineState;
 
 namespace codegen
 {
+#if LEANCLR_DIAG_METHODS
+// Compile-time idle specialization. No ticket, session lookup or exit work.
+struct InactiveAotScope
+{
+    InactiveAotScope(const diagnostics::Body&, const metadata::RtMethodInfo*) noexcept
+    {
+    }
+
+    void success() const noexcept
+    {
+    }
+
+    void site(uint32_t) const noexcept
+    {
+    }
+};
+#endif
 
 // Runtime API bindings know the managed signature and the native function
 // declaration. Convert argument values instead of calling a native function

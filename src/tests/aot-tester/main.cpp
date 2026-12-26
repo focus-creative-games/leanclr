@@ -20,6 +20,7 @@
 #include "vm/settings.h"
 #include "vm/type.h"
 #include "vm/rt_exception.h"
+#include "vm/rt_string.h"
 #if LEANCLR_BCL_CORECLR_NET10
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "vm/pinvoke.h"
@@ -130,22 +131,26 @@ static int report_error(const std::string& err_message, RtErr err)
 
     // Print the fixed message chain before invoking managed stack-trace code,
     // which can itself fail when diagnosing an incomplete runtime binding.
+#if defined(LEANCLR_BCL_CORECLR_NET10)
+    vm::Exception::format_exception(ex, sb);
+    std::cerr.write(sb.get_const_chars(), static_cast<std::streamsize>(sb.length()));
+    std::cerr << std::endl;
+#else
     auto* detail = ex;
     for (unsigned depth = 0; detail && depth < 16; ++depth, detail = detail->inner_exception)
     {
         sb.clear();
-        metadata::MetadataName::append_klass_full_name_without_generic_params(sb, detail->klass, metadata::TypeNameFormat::IL).is_ok();
-        sb.append_cstr(": ");
-        if (detail->message)
-            sb.append_utf16_str(&detail->message->first_char, detail->message->length);
-        sb.sure_null_terminator_but_not_append();
-        std::cerr << sb.get_const_chars() << std::endl;
+        vm::Exception::format_exception(detail, sb);
+        std::cerr.write(sb.get_const_chars(), static_cast<std::streamsize>(sb.length()));
+        std::cerr << std::endl;
     }
+#endif
 
-    const metadata::RtPropertyInfo* prop = vm::Class::get_property_for_name(ex->klass, "StackTrace", true);
-    if (!prop)
+    auto* exception_object = reinterpret_cast<vm::RtObject*>(ex);
+    const metadata::RtPropertyInfo* prop = vm::Class::get_property_for_name(exception_object->klass, "StackTrace", true);
+    if (!prop || !prop->get_method)
         return -1;
-    auto ret = vm::Runtime::invoke_with_run_cctor(prop->get_method, ex, nullptr);
+    auto ret = vm::Runtime::invoke_with_run_cctor(prop->get_method, exception_object, nullptr);
     if (ret.is_err())
     {
         std::cerr << "Failed to get exception stack trace" << std::endl;
@@ -154,9 +159,11 @@ static int report_error(const std::string& err_message, RtErr err)
     sb.clear();
     vm::RtString* stack_trace_str = reinterpret_cast<vm::RtString*>(ret.unwrap());
     if (stack_trace_str)
-        sb.append_utf16_str(&stack_trace_str->first_char, stack_trace_str->length);
-    sb.sure_null_terminator_but_not_append();
-    std::cerr << sb.get_const_chars() << std::endl << std::endl;
+    {
+        sb.append_utf16_str(vm::String::get_chars_ptr(stack_trace_str), static_cast<size_t>(vm::String::get_length(stack_trace_str)));
+        std::cerr.write(sb.get_const_chars(), static_cast<std::streamsize>(sb.length()));
+    }
+    std::cerr << std::endl << std::endl;
 
     return -1;
 }
