@@ -286,4 +286,30 @@ public static class Consumer
             Hex(dec.TransformFinalBlock(padded,0,padded.Length),plain.Substring(0,38));
         }
     }
+
+    [System.Runtime.InteropServices.DllImport("BCrypt", EntryPoint="BCryptGenerateSymmetricKey")]
+    private static extern unsafe uint Generate(nuint alg, nuint* key, void* buffer, int capacity, byte* secret, int size, int flags);
+    [System.Runtime.InteropServices.DllImport("bcrypt.DLL", EntryPoint="BCryptEncrypt")]
+    private static extern unsafe uint Encrypt(nuint key, byte* input, int size, void* padding, byte* iv, int ivSize, byte* output, int capacity, int* written, int flags);
+    [System.Runtime.InteropServices.DllImport("bcrypt.dll", EntryPoint="BCryptDestroyKey")]
+    private static extern uint Destroy(nuint key);
+
+    public static unsafe void TestCryptoBounds()
+    {
+        nuint key=0;
+        int written=0;
+        byte* bytes=stackalloc byte[32];
+        Unsafe.InitBlock(bytes,0,32);
+        if (Generate(0x1b1,&key,null,0,bytes,15,0)==0 || key!=0 ||
+            Generate(0x1b1,&key,null,0,bytes,16,0)!=0 || key==0)
+            throw new Exception("key validation");
+        if (Encrypt(key,bytes,16,null,null,0,null,0,&written,0)!=0 || written!=16 ||
+            Encrypt(key,bytes,16,null,null,0,bytes+16,15,&written,0)!=0xc0000023 || bytes[16]!=0 ||
+            Encrypt(key,bytes,15,null,null,0,bytes+16,16,&written,0)==0 ||
+            Encrypt(key,bytes,16,null,null,0,bytes+16,16,&written,0)!=0 || bytes[16]!=0x66)
+            throw new Exception("output bounds");
+        if (Destroy(key)!=0 || Destroy(key)==0 ||
+            Encrypt(key,bytes,16,null,null,0,bytes+16,16,&written,0)==0)
+            throw new Exception("released key");
+    }
 }

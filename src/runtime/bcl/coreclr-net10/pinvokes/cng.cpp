@@ -5,7 +5,7 @@
 #include "3rd/bearssl/inc/bearssl_hmac.h"
 #include "3rd/bearssl/inc/bearssl_block.h"
 #include <cstring>
-#include <new>
+#include "alloc/general_allocation.h"
 #include <utility>
 #include <type_traits>
 #if defined(LEANCLR_EXECUTION_FULL)
@@ -47,6 +47,7 @@ struct Algorithm
     bool keyed = false;
     bool aes = false;
     bool ecb = false;
+    bool reusable = false;
 };
 
 struct Hash
@@ -144,7 +145,10 @@ struct Handles
 
     T* create(Handle* out)
     {
-        auto* n = new (std::nothrow) Node{};
+        // Never recycle a consumed ID on 32-bit targets.
+        if (next_id < 0x10000)
+            return nullptr;
+        auto* n = alloc::GeneralAllocation::new_any<Node>();
         if (!n)
             return nullptr;
         n->next = head;
@@ -163,7 +167,7 @@ struct Handles
             {
                 Node* n = *p;
                 *p = n->next;
-                delete n;
+                alloc::GeneralAllocation::delete_any(n);
                 return 0;
             }
         }
@@ -215,7 +219,7 @@ Status open_provider(Handle* out, Text name, Text provider, uint32_t flags)
     Algorithm alg;
     for (auto& d : digests)
         if (equals(name, d.name))
-            alg = {d.vtable, !!(flags & 8)};
+            alg = {d.vtable, !!(flags & 8), false, false, !!(flags & 0x20)};
     if (equals(name, "AES") && !flags)
         alg.aes = true;
     if (!alg.digest && !alg.aes)
@@ -303,11 +307,13 @@ Status create_hash(Handle h, Handle* out, void* object, int capacity, const Byte
         return invalid;
     CNG_LOCK;
     auto alg = resolve(h);
+    if (!alg.digest)
+        return unsupported;
     Handle id;
     auto* hash = hashes.create(&id);
     if (!hash)
         return no_memory;
-    if (auto error = init_hash(*hash, alg, key, n, flags != 0))
+    if (auto error = init_hash(*hash, alg, key, n, alg.reusable || flags != 0))
     {
         hashes.destroy(id);
         return error;
