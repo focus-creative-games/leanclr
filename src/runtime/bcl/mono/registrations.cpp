@@ -26,6 +26,11 @@ const vm::IntrinsicRegistry* Adapter::resolve_intrinsic(const metadata::RtMethod
     return nullptr;
 }
 
+const char* Adapter::import_library(const char*) noexcept
+{
+    return nullptr;
+}
+
 void Adapter::register_pinvokes()
 {
 }

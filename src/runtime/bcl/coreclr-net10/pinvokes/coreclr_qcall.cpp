@@ -6141,8 +6141,19 @@ RtResultVoid runtime_method_handle_invoke_method_invoker(metadata::RtManagedMeth
 
 } // namespace
 
+static RtResultVoid delegate_equal_handles(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                           interp::RtStackObject* ret) noexcept
+{
+    auto left = interp::EvalStackOp::get_param<vm::RtDelegate**>(params, 0);
+    auto right = interp::EvalStackOp::get_param<vm::RtDelegate**>(params, 1);
+    auto* target = left && *left ? vm::Delegate::get_target_method(*left) : nullptr;
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(target && right && *right && target == vm::Delegate::get_target_method(*right)));
+    RET_VOID_OK();
+}
+
 void register_coreclr_qcall_pinvokes() noexcept
 {
+    vm::PInvokes::register_pinvoke("@qcall!Delegate_InternalEqualMethodHandles#2", nullptr, delegate_equal_handles);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::GetCurrentThread(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
                                    get_current_thread_invoker);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::GetCurrentThread", nullptr, get_current_thread_invoker);

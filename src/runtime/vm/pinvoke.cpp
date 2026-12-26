@@ -1,5 +1,6 @@
 #include "host_invokers.h"
 #include "pinvoke.h"
+#include <cstdio>
 #include "bcl/adapter.h"
 
 #include "method.h"
@@ -98,6 +99,38 @@ RtResult<const PInvokeRegistry*> PInvokes::get_pinvoke_by_method(const metadata:
         }
     }
 
+    // LibraryImport helpers have compiler-generated names and changing suffixes.
+    // Prefer explicit managed bindings above. Never strip a name and retry across DLLs.
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(std::optional<metadata::RowImplMap>, row, Method::get_imp_map_info(method));
+    if (row)
+    {
+        auto* image = method->parent->image;
+        auto scope = image->get_cli_image().read_module_ref(row->import_scope);
+        if (scope)
+        {
+            DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const char*, dll, image->get_string(scope->name));
+            if (const char* library = bcl::Adapter::import_library(dll))
+            {
+                DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const char*, entry, image->get_string(row->import_name));
+                sb.clear();
+                sb.append_char('@');
+                sb.append_cstr(library);
+                sb.append_char('!');
+                sb.append_cstr(entry);
+                sb.append_char('#');
+                char arity[12];
+                std::snprintf(arity, sizeof(arity), "%u", static_cast<unsigned>(method->parameter_count));
+                sb.append_cstr(arity);
+                sb.append_char('\0');
+                auto it = get_g_internalcall_map().find(sb.get_const_chars());
+                if (it != get_g_internalcall_map().end())
+                {
+                    RET_ERR_ON_FAIL(HostInvokers::bind(method, it->first, it->second.invoker));
+                    RET_OK(&it->second);
+                }
+            }
+        }
+    }
     RET_OK(nullptr);
 }
 
