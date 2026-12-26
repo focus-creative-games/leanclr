@@ -13,6 +13,7 @@ class SystemArray
     static utils::Span<vm::InternalCallEntry> get_internal_call_entries() noexcept;
 
     // System.Array icalls
+    static RtResult<uint8_t> get_cor_element_type(vm::RtArray* arr) noexcept;
     static RtResult<int32_t> get_rank(vm::RtArray* arr) noexcept;
     static RtResult<int32_t> get_length(vm::RtArray* arr, int32_t dimension) noexcept;
     static RtResult<int32_t> get_lower_bound(vm::RtArray* arr, int32_t dimension) noexcept;

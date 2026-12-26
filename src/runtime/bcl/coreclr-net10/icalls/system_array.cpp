@@ -13,6 +13,33 @@ namespace leanclr
 namespace icalls
 {
 
+/// @icall: System.Array::GetCorElementTypeOfElementType()
+RtResult<uint8_t> SystemArray::get_cor_element_type(vm::RtArray* arr) noexcept
+{
+    if (!arr)
+        RET_ERR(RtErr::NullReference);
+    using metadata::RtElementType;
+    const auto* element = vm::Array::get_array_element_class(arr);
+    auto type = vm::Class::get_element_type(element);
+    // CoreLib dispatches array operations on the normalized storage type.
+    if (vm::Class::is_enum_type(element))
+        type = vm::Class::get_enum_element_type(element);
+    else if (type == RtElementType::GenericInst)
+        type = vm::Class::is_value_type(element) ? RtElementType::ValueType : RtElementType::Class;
+    else if (type == RtElementType::Object || type == RtElementType::String)
+        type = RtElementType::Class;
+    RET_OK(static_cast<uint8_t>(type));
+}
+
+static RtResultVoid get_array_cor_element_type_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                                       interp::RtStackObject* ret) noexcept
+{
+    auto* arr = EvalStackOp::get_param<vm::RtArray*>(params, 0);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(uint8_t, type, SystemArray::get_cor_element_type(arr));
+    EvalStackOp::set_return(ret, type);
+    RET_VOID_OK();
+}
+
 /// @icall: System.Array::GetRank
 RtResult<int32_t> SystemArray::get_rank(vm::RtArray* arr) noexcept
 {
@@ -348,6 +375,7 @@ static RtResultVoid clear_internal_invoker(metadata::RtManagedMethodPointer, con
 
 // Internal call registry
 static vm::InternalCallEntry s_internal_call_entries_system_array[] = {
+    {"System.Array::GetCorElementTypeOfElementType()", (vm::InternalCallFunction)&SystemArray::get_cor_element_type, get_array_cor_element_type_invoker},
     {"System.Array::GetRank", (vm::InternalCallFunction)&SystemArray::get_rank, get_rank_invoker},
     {"System.Array::GetLength", (vm::InternalCallFunction)&SystemArray::get_length, get_length_invoker_icalls_system_array},
     {"System.Array::GetLowerBound", (vm::InternalCallFunction)&SystemArray::get_lower_bound, get_lower_bound_invoker},
