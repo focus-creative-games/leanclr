@@ -26,6 +26,7 @@ class Adapter
     static void register_internal_calls();
     static void register_intrinsics();
     static void register_pinvokes();
+    static const char* import_library(const char* name) noexcept;
     static const vm::IntrinsicRegistry* resolve_intrinsic(const metadata::RtMethodInfo* method);
 };
 } // namespace bcl

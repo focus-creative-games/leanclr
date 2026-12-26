@@ -4,6 +4,7 @@
 #include "runtime_features.h"
 #include "trace_flags.h"
 #include <cstdlib>
+#include <string_view>
 #include "pinvokes/coreclr_qcall.h"
 #include "icalls/internal_call_stubs.h"
 #include "intrinsics/intrinsic_stubs.h"
@@ -125,6 +126,32 @@ const vm::IntrinsicRegistry* Adapter::resolve_intrinsic(const metadata::RtMethod
         method->return_type->ele_type == metadata::RtElementType::Boolean)
         return &unavailable;
     return &unsupported;
+}
+
+// Only opt in libraries with explicit native entry point registrations.
+const char* Adapter::import_library(const char* name) noexcept
+{
+    char lower[96];
+    size_t n = 0;
+    for (; name[n]; ++n)
+    {
+        if (n == sizeof(lower))
+            return nullptr;
+        char ch = name[n];
+        lower[n] = (ch >= 'A' && ch <= 'Z') ? ch + ('a' - 'A') : ch;
+    }
+    std::string_view dll(lower, n);
+    if (n >= 4 && dll.substr(n - 4) == ".dll")
+        dll.remove_suffix(4);
+    if (dll == "qcall")
+        return "qcall";
+    if (dll == "bcrypt")
+        return "bcrypt";
+    if (dll == "kernel32" || dll.find("api-ms-win-core-") == 0)
+        return "kernel32";
+    if (dll == "advapi32" || dll.find("api-ms-win-security-") == 0)
+        return "advapi32";
+    return nullptr;
 }
 
 void Adapter::register_pinvokes()

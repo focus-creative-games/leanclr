@@ -207,4 +207,14 @@ public static class Consumer
         values.AsSpan().Reverse();
         if (list[0] != 7 || values[0] != 3) throw new Exception("Reverse");
     }
+
+    private static void Identity<T>() {}
+    private sealed class Receiver { public void Run() {} }
+    public static void TestDelegateIdentity()
+    {
+        var target = new Receiver();
+        Action a = target.Run, b = target.Run, c = new Receiver().Run;
+        Action x = Identity<int>, y = Identity<int>, z = Identity<long>;
+        if (!a.Equals(b) || a.Equals(c) || !x.Equals(y) || x.Equals(z)) throw new Exception("delegate equality");
+    }
 }
