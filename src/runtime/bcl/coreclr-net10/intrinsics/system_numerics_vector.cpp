@@ -11,6 +11,16 @@ namespace intrinsics
 {
 namespace
 {
+template <class T>
+RtResultVoid create128_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                               interp::RtStackObject* ret) noexcept
+{
+    T lanes[16 / sizeof(T)];
+    for (size_t i = 0; i < 16 / sizeof(T); ++i)
+        lanes[i] = interp::EvalStackOp::get_param<T>(args, i);
+    std::memcpy(ret, lanes, sizeof(lanes));
+    RET_VOID_OK();
+}
 
 RtResult<const metadata::RtTypeSig*> get_vector_element_type(const metadata::RtMethodInfo* method) noexcept
 {
@@ -127,6 +137,9 @@ static vm::IntrinsicEntry s_intrinsic_entries_system_numerics_vector[] = {
      get_is_hardware_accelerated_invoker},
     {"System.Runtime.Intrinsics.Vector64::get_IsHardwareAccelerated()", (vm::IntrinsicFunction)&SystemNumericsVector::get_is_hardware_accelerated,
      get_is_hardware_accelerated_invoker},
+    {"System.Runtime.Intrinsics.Vector128::Create(System.Single,System.Single,System.Single,System.Single)", nullptr, create128_invoker<float>},
+    {"System.Runtime.Intrinsics.Vector128::Create(System.Double,System.Double)", nullptr, create128_invoker<double>},
+    {"System.Runtime.Intrinsics.Vector128::Create(System.Int32,System.Int32,System.Int32,System.Int32)", nullptr, create128_invoker<int32_t>},
     {"System.Runtime.Intrinsics.Vector128::get_IsHardwareAccelerated()", (vm::IntrinsicFunction)&SystemNumericsVector::get_is_hardware_accelerated,
      get_is_hardware_accelerated_invoker},
     {"System.Runtime.Intrinsics.Vector128::get_IsHardwareAccelerated", (vm::IntrinsicFunction)&SystemNumericsVector::get_is_hardware_accelerated,
