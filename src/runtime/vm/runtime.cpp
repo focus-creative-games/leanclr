@@ -581,14 +581,26 @@ static RtResultVoid run_initializer(const metadata::RtClass* type, bool run_modu
     // Recursive access on the single runtime thread observes partial initialization.
     if (klass->cctor_status != metadata::RtCCtorStatus::NotInited)
         RET_VOID_OK();
-    RET_ERR_ON_FAIL(Class::initialize_all(klass));
-    Class::set_cctor_initing(klass);
+    // A module initializer can access this very type. Claim ownership only after
+    // the module has run and recheck the state before invoking the type initializer.
     if (run_module)
     {
         auto module = Runtime::run_module_static_constructor(klass->image);
         if (module.is_err())
-            return fail_initializer(klass, module.unwrap_err());
+        {
+            // The module already cached its exception. Do not wrap it a second time.
+            if (klass->cctor_status != metadata::RtCCtorStatus::Failed)
+            {
+                get_s_initializer_failures()[klass] = {module.unwrap_err(), Exception::get_current_exception()};
+                klass->cctor_status = metadata::RtCCtorStatus::Failed;
+            }
+            RET_ERR(module.unwrap_err());
+        }
+        if (klass->cctor_status != metadata::RtCCtorStatus::NotInited)
+            return run_initializer(klass, false);
     }
+    RET_ERR_ON_FAIL(Class::initialize_all(klass));
+    Class::set_cctor_initing(klass);
     const auto* cctor = Class::get_static_constructor(klass);
     if (cctor)
     {
