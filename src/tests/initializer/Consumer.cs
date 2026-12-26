@@ -184,4 +184,27 @@ public static class Consumer
         if (typeof(int).MakeByRefType().GetCustomAttributes(typeof(MarkAttribute), false).GetType() != typeof(MarkAttribute[]))
             throw new Exception("Byref attribute type");
     }
+
+    public static unsafe void TestUnsafe()
+    {
+        long[] values = { 3, 5, 7 };
+        ref long last = ref values[2];
+        if (Unsafe.Subtract(ref last, 1) != 5 || Unsafe.Subtract(ref last, (nuint)2) != 3 ||
+            Unsafe.Subtract(ref values[0], (nint)(-1)) != 5) throw new Exception("Subtract");
+        int from = 1234, to = 0, temp = 0;
+        Unsafe.Copy(&temp, ref from);
+        Unsafe.Copy(ref to, &temp);
+        if (to != from) throw new Exception("Copy");
+        Unsafe.InitBlock(&to, 0x33, 4);
+        Unsafe.InitBlockUnaligned(ref Unsafe.As<int, byte>(ref to), 0x77, 1);
+        if (to != 0x33333377) throw new Exception("InitBlock");
+        object box = 41;
+        Unsafe.Unbox<int>(box)++;
+        if ((int)box != 42) throw new Exception("Unbox");
+        var list = new System.Collections.Generic.List<long>(values);
+        list.Reverse();
+        Array.Reverse(values);
+        values.AsSpan().Reverse();
+        if (list[0] != 7 || values[0] != 3) throw new Exception("Reverse");
+    }
 }

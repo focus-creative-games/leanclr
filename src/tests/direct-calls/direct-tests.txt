@@ -215,3 +215,7 @@ System.Runtime.Intrinsics.Vector128::Create(System.Int32,System.Int32,System.Int
 System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeSupported()
 System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeCompiled()
 System.Reflection.RuntimeAssembly::GetIsDynamic(System.IntPtr)
+System.Runtime.CompilerServices.Unsafe::InitBlock(System.Void*,System.Byte,System.UInt32)
+System.Runtime.CompilerServices.Unsafe::InitBlock(System.Byte&,System.Byte,System.UInt32)
+System.Runtime.CompilerServices.Unsafe::InitBlockUnaligned(System.Void*,System.Byte,System.UInt32)
+System.Runtime.CompilerServices.Unsafe::InitBlockUnaligned(System.Byte&,System.Byte,System.UInt32)

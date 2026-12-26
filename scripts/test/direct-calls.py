@@ -138,7 +138,7 @@ if __name__ == '__main__':
     version, path = sdk.split(' [', 1)
     compiler = Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll'
     refs = ['System.Private.CoreLib', 'System.Runtime', 'System.Threading', 'System.Collections', 'System.Linq'] if CORE else ['mscorlib']
-    flags = ['/noconfig', '/nostdlib', '/nologo', '/target:library', '/optimize+']
+    flags = ['/unsafe', '/noconfig', '/nostdlib', '/nologo', '/target:library', '/optimize+']
     if not CORE:
         flags.append('/define:MONO')
     for assembly in ('Registration', 'Consumer'):
@@ -150,6 +150,9 @@ if __name__ == '__main__':
         '-d', output, '-d', runtime, '-a', 'DirectCalls', '-a', 'Consumer', '-a', 'Registration', '-o', generated)
     verify_calls(output, targets, entries)
     consumer = ''.join(path.read_text(encoding='utf-8-sig') for path in generated.glob('Consumer.method_body_part*.cpp'))
+    for op in ('copy_value', 'subtract'):
+        if f'SystemRuntimeCompilerServicesUnsafe::{op}<' not in consumer:
+            raise ValueError(f'Missing direct Unsafe {op} lowering')
     if consumer.count('invoke_runtime_api(&leanclr::intrinsics::convert_to_integer_native<') < 12:
         raise ValueError('Missing direct AOT conversion calls')
 
@@ -162,7 +165,7 @@ if __name__ == '__main__':
     run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', 'direct-interp', '--parallel', '4')
     for target in ('direct-interp', 'direct-calls'):
         runner = build / ('Release/' + target + '.exe' if os.name == 'nt' else target)
-        for entry in ['TestInitializer', 'TestReflection', 'TestVectors', 'TestMath', 'TestReverse', 'TestTrace', 'TestAttributes', 'TestConversions', 'TestArrays']:
+        for entry in ['TestInitializer', 'TestUnsafe', 'TestReflection', 'TestVectors', 'TestMath', 'TestReverse', 'TestTrace', 'TestAttributes', 'TestConversions', 'TestArrays']:
             print(target, entry, flush=True)
             subprocess.run([runner, '-l', output, '-l', runtime, '-e', 'Consumer::' + entry, 'Consumer'],
                            cwd=ROOT, check=True, timeout=30)

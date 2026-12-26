@@ -89,6 +89,30 @@ namespace LeanAOT.ToCpp
             
             
             var runtimeApiCatalog = GlobalServices.Inst.RuntimeApiCatalog;
+            if (runtimeApiCatalog.ProfileName == "coreclr-net10" && declaringType.FullName == "System.Runtime.CompilerServices.Unsafe" &&
+                methodDetail.Method is MethodSpec spec && spec.GenericInstMethodSig.GenericArguments.Count == 1)
+            {
+                var type = spec.GenericInstMethodSig.GenericArguments[0];
+                if (!type.ContainsGenericParameter && methodName == "Unbox")
+                {
+                    // The generic argument may have no TypeRef token in the caller.
+                    _forwardDeclaration.AddInclude("bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h");
+                    EmitAssignOrThrow(inst, retVar, $"leanclr::intrinsics::SystemRuntimeCompilerServicesUnsafe::unbox({methodVarNameProvider()}, {GetEvalVariableName(args[0])})");
+                    return true;
+                }
+                if (!type.ContainsGenericParameter && args.Count == 2 && (methodName == "Copy" || methodName == "Subtract"))
+                {
+                    var op = methodName == "Copy" ? "copy_value" : "subtract";
+                    var element = MethodGenerationUtil.GetExactTypeName(type);
+                    EmitCallICallOrIntrinsic(inst, methodDetail, new RuntimeApiEntry
+                    {
+                        MethodKind = MethodKind.Intrinsic,
+                        Header = "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h",
+                        Func = $"SystemRuntimeCompilerServicesUnsafe::{op}<{element}>",
+                    }, args, retVar);
+                    return true;
+                }
+            }
             if (methodName == "ConvertToIntegerNative" && runtimeApiCatalog.ProfileName == "coreclr-net10" &&
                 methodDef.IsStatic && methodDef.GenericParameters.Count == 1 && methodDef.MethodSig.Params.Count == 1 &&
                 methodDef.MethodSig.RetType.ElementType == ElementType.MVar &&

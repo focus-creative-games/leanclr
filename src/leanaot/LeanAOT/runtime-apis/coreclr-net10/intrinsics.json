@@ -1,5 +1,25 @@
 [
   {
+    "name": "System.Runtime.CompilerServices.Unsafe::InitBlockUnaligned(System.Byte&,System.Byte,System.UInt32)",
+    "func": "SystemRuntimeCompilerServicesUnsafe::init_block",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.Unsafe::InitBlockUnaligned(System.Void*,System.Byte,System.UInt32)",
+    "func": "SystemRuntimeCompilerServicesUnsafe::init_block",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.Unsafe::InitBlock(System.Byte&,System.Byte,System.UInt32)",
+    "func": "SystemRuntimeCompilerServicesUnsafe::init_block",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.Unsafe::InitBlock(System.Void*,System.Byte,System.UInt32)",
+    "func": "SystemRuntimeCompilerServicesUnsafe::init_block",
+    "header": "bcl/coreclr-net10/intrinsics/system_runtime_compilerservices_unsafe.h"
+  },
+  {
     "name": "System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeCompiled()",
     "func": "dynamic_code_available",
     "header": "bcl/coreclr-net10/runtime_features.h"
