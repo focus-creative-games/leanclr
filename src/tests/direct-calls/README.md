@@ -19,3 +19,7 @@ they can have host side effects. Use runtime tests for behavior.
 
 For Unix-only Mono signatures use `unix-tests.txt` and run
 `python scripts/test/direct-calls.py --mono-unix <Linux Mono BCL directory>`.
+
+The same build runs the separate Consumer and Registration fixtures through
+the interpreter and a required AOT entry. These exercise cross-assembly
+module initialization without invoking any synthetic probe.

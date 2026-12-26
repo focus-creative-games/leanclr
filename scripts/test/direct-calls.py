@@ -1,5 +1,6 @@
 """Compare built-in registration names with LeanAOT bindings before compiling probes."""
 import json
+import os
 from pathlib import Path
 import re
 
@@ -129,9 +130,21 @@ if __name__ == '__main__':
     run('dotnet', 'run', '--project', 'src/tests/direct-calls/DirectCallsFixture.csproj', '-c', 'Release',
         '--', runtime, output, *modules)
     run('dotnet', 'build', 'src/leanaot/LeanAOT/LeanAOT.csproj', '-c', 'Release')
+    # Exercise a real cross-assembly first access, separately from synthetic probes.
+    sdk = subprocess.check_output(['dotnet', '--list-sdks'], text=True).splitlines()[-1]
+    version, path = sdk.split(' [', 1)
+    compiler = Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll'
+    refs = ['System.Private.CoreLib', 'System.Runtime', 'System.Threading'] if CORE else ['mscorlib']
+    flags = ['/noconfig', '/nostdlib', '/nologo', '/target:library', '/optimize+']
+    if not CORE:
+        flags.append('/define:MONO')
+    for assembly in ('Registration', 'Consumer'):
+        run('dotnet', compiler, *flags, *(f'/r:{runtime}/{lib}.dll' for lib in refs),
+            f'/out:{output}/{assembly}.dll', f'src/tests/initializer/{assembly}.cs')
+        flags.append(f'/r:{output}/{assembly}.dll')
     profile = ['--leanaot-runtime-api-profile', 'coreclr-net10'] if CORE else []
     run('dotnet', 'out/dotnet/LeanAOT/Release/net8.0/LeanAOT.dll', *profile,
-        '-d', output, '-d', runtime, '-a', 'DirectCalls', '-o', generated)
+        '-d', output, '-d', runtime, '-a', 'DirectCalls', '-a', 'Consumer', '-a', 'Registration', '-o', generated)
     verify_calls(output, targets, entries)
 
     build = build_root / 'build'
@@ -140,5 +153,11 @@ if __name__ == '__main__':
         config.append('-DLEANCLR_EXECUTION_PROFILE=FULL')
     run('cmake', '-S', 'src/tests/direct-calls', '-B', build, '-DCMAKE_BUILD_TYPE=Release',
         f'-DPROBES={generated.as_posix()}', *config)
-    run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', '--parallel', '4')
+    run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', 'direct-interp', '--parallel', '4')
+    for target in ('direct-interp', 'direct-calls'):
+        runner = build / ('Release/' + target + '.exe' if os.name == 'nt' else target)
+        for entry in ['TestInitializer']:
+            print(target, entry, flush=True)
+            subprocess.run([runner, '-l', output, '-l', runtime, '-e', 'Consumer::' + entry, 'Consumer'],
+                           cwd=ROOT, check=True, timeout=30)
     workspace.cleanup()
