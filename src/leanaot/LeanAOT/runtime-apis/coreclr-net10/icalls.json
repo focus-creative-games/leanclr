@@ -1,5 +1,10 @@
 [
   {
+    "name": "System.Reflection.RuntimeAssembly::GetIsDynamic(System.IntPtr)",
+    "func": "assembly_is_dynamic",
+    "header": "bcl/coreclr-net10/runtime_features.h"
+  },
+  {
     "name": "System.Array::GetCorElementTypeOfElementType()",
     "func": "SystemArray::get_cor_element_type",
     "header": "bcl/coreclr-net10/icalls/system_array.h"

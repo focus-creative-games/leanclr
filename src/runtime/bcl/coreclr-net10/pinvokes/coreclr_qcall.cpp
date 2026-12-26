@@ -1038,6 +1038,10 @@ static RtResult<bool> is_ca_visible_from_decorated_type(void* attr_qcall_type_ha
         RET_OK(false);
     }
 
+    // CoreLib can pass EmptyHandle for a default constructor. Keep type
+    // visibility checks even when there is no constructor handle to inspect.
+    if (!attr_ctor)
+        RET_OK(true);
     return is_method_visible_from_source(attr_ctor, source_klass, source_module);
 }
 
@@ -6189,7 +6193,9 @@ RtResultVoid runtime_method_handle_is_ca_visible_from_decorated_type_invoker(met
     auto source_qcall_module = qcall2.qcall_type_handle;
     auto source_native_module = reinterpret_cast<void*>(qcall2.native_handle);
 
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, attr_ctor, vm::Reflection::get_method_info_from_handle_arg(attr_ctor_arg));
+    const metadata::RtMethodInfo* attr_ctor = nullptr;
+    if (attr_ctor_arg)
+        UNWRAP_OR_RET_ERR_ON_FAIL(attr_ctor, vm::Reflection::get_method_info_from_handle_arg(attr_ctor_arg));
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, visible,
                                             is_ca_visible_from_decorated_type(attr_qcall_type_handle, attr_native_handle, attr_ctor, source_qcall_type_handle,
                                                                               source_native_handle, source_qcall_module, source_native_module));

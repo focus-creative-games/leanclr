@@ -1,5 +1,15 @@
 [
   {
+    "name": "System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeCompiled()",
+    "func": "dynamic_code_available",
+    "header": "bcl/coreclr-net10/runtime_features.h"
+  },
+  {
+    "name": "System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeSupported()",
+    "func": "dynamic_code_available",
+    "header": "bcl/coreclr-net10/runtime_features.h"
+  },
+  {
     "name": "System.Runtime.Intrinsics.Vector128::Create(System.Int32,System.Int32,System.Int32,System.Int32)",
     "func": "SystemNumericsVector::create128<{returnType}, int32_t, int32_t, int32_t, int32_t>",
     "header": "bcl/coreclr-net10/intrinsics/system_numerics_vector.h"
