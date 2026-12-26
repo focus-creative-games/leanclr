@@ -1,5 +1,15 @@
 [
   {
+    "name": "System.MathF::ScaleB(System.Single,System.Int32)",
+    "func": "scale_b<float>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
+    "name": "System.Math::ScaleB(System.Double,System.Int32)",
+    "func": "scale_b<double>",
+    "header": "bcl/coreclr-net10/numeric_api.h"
+  },
+  {
     "name": "System.SpanHelpers::Reverse(System.Int64&,System.UIntPtr)",
     "func": "SystemSpan::reverse<8>",
     "header": "bcl/coreclr-net10/intrinsics/system_span.h"

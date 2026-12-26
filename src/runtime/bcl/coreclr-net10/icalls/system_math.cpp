@@ -1,3 +1,4 @@
+#include "bcl/coreclr-net10/numeric_api.h"
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "system_math.h"
 
@@ -10,7 +11,7 @@ namespace icalls
 
 RtResult<double> SystemMath::round(double value) noexcept
 {
-    RET_OK(std::round(value));
+    RET_OK(intrinsics::round_even(value));
 }
 
 /// @icall: System.Math::Round(System.Double)
