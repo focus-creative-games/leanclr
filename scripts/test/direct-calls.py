@@ -165,7 +165,7 @@ if __name__ == '__main__':
     run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', 'direct-interp', '--parallel', '4')
     for target in ('direct-interp', 'direct-calls'):
         runner = build / ('Release/' + target + '.exe' if os.name == 'nt' else target)
-        for entry in ['TestInitializer', 'TestDelegateIdentity', 'TestUnsafe', 'TestReflection', 'TestVectors', 'TestMath', 'TestReverse', 'TestTrace', 'TestAttributes', 'TestConversions', 'TestArrays']:
+        for entry in ['TestInitializer', 'TestClock', 'TestDelegateIdentity', 'TestUnsafe', 'TestReflection', 'TestVectors', 'TestMath', 'TestReverse', 'TestTrace', 'TestAttributes', 'TestConversions', 'TestArrays']:
             print(target, entry, flush=True)
             subprocess.run([runner, '-l', output, '-l', runtime, '-e', 'Consumer::' + entry, 'Consumer'],
                            cwd=ROOT, check=True, timeout=30)

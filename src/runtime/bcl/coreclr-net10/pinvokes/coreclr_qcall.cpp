@@ -34,6 +34,8 @@
 #include "vm/class.h"
 #include "vm/customattribute.h"
 #include "vm/delegate.h"
+#include <chrono>
+#include <ctime>
 #include "vm/environment.h"
 #include "vm/field.h"
 #include "vm/gc.h"
@@ -2621,41 +2623,31 @@ static void LEANCLR_PINVOKE_CALL_WINAPI kernel32_set_last_error_native(uint32_t 
 RtResultVoid kernel32_query_performance_frequency_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                           interp::RtStackObject* ret) noexcept
 {
+    auto* output = interp::EvalStackOp::get_param<int64_t*>(params, 0);
 #if LEANCLR_PLATFORM_WIN
-
-    int64_t* frequency = interp::EvalStackOp::get_param<int64_t*>(params, 0);
-#if LEANCLR_PLATFORM_WIN
-    int32_t result = platform::Kernel32::query_performance_frequency(frequency) ? 1 : 0;
+    bool ok = platform::Kernel32::query_performance_frequency(output);
 #else
-    (void)frequency;
-    int32_t result = 0;
+    bool ok = output != nullptr;
+    if (ok)
+        *output = 1000000000;
 #endif
-    interp::EvalStackOp::set_return(ret, result);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(ok));
     RET_VOID_OK();
-
-#else
-    RET_ERR(RtErr::NotSupported);
-#endif
 }
 
 RtResultVoid kernel32_query_performance_counter_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                         interp::RtStackObject* ret) noexcept
 {
+    auto* output = interp::EvalStackOp::get_param<int64_t*>(params, 0);
 #if LEANCLR_PLATFORM_WIN
-
-    int64_t* counter = interp::EvalStackOp::get_param<int64_t*>(params, 0);
-#if LEANCLR_PLATFORM_WIN
-    int32_t result = platform::Kernel32::query_performance_counter(counter) ? 1 : 0;
+    bool ok = platform::Kernel32::query_performance_counter(output);
 #else
-    (void)counter;
-    int32_t result = 0;
+    bool ok = output != nullptr;
+    if (ok)
+        *output = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 #endif
-    interp::EvalStackOp::set_return(ret, result);
+    interp::EvalStackOp::set_return(ret, static_cast<int32_t>(ok));
     RET_VOID_OK();
-
-#else
-    RET_ERR(RtErr::NotSupported);
-#endif
 }
 
 RtResultVoid kernel32_get_console_cp_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*,
@@ -6141,6 +6133,64 @@ RtResultVoid runtime_method_handle_invoke_method_invoker(metadata::RtManagedMeth
 
 } // namespace
 
+namespace
+{
+template <int Result>
+RtResultVoid import_status(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject*, interp::RtStackObject* ret) noexcept
+{
+    interp::EvalStackOp::set_return(ret, int32_t(Result));
+    RET_VOID_OK();
+}
+
+RtResultVoid import_error_mode(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                               interp::RtStackObject* ret) noexcept
+{
+    const auto mode = interp::EvalStackOp::get_param<uint32_t>(params, 0);
+    auto* out = interp::EvalStackOp::get_param<uint32_t*>(params, 1);
+#if defined(LEANCLR_PLATFORM_WIN) || defined(LEANCLR_EXECUTION_FULL)
+    uint32_t previous = 0;
+    bool ok = platform::Kernel32::set_thread_error_mode(mode, previous);
+#else
+    static thread_local uint32_t current = 0;
+    uint32_t previous = current;
+    bool ok = (mode & ~uint32_t(0x8003)) == 0;
+    if (ok)
+        current = mode;
+#endif
+    if (ok && out)
+        *out = previous;
+    interp::EvalStackOp::set_return(ret, int32_t(ok));
+    RET_VOID_OK();
+}
+
+template <bool Dynamic>
+RtResultVoid import_zone(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                         interp::RtStackObject* ret) noexcept
+{
+    auto* out = interp::EvalStackOp::get_param<void*>(params, 0);
+    uint32_t result = UINT32_MAX;
+#if defined(LEANCLR_PLATFORM_WIN) || (defined(__linux__) && defined(LEANCLR_EXECUTION_FULL))
+    result = Dynamic ? platform::Kernel32::get_dynamic_time_zone_information(out) : platform::Kernel32::get_time_zone_information(out);
+#else
+    // The portable profile exposes the current offset as a fixed zone.
+    time_t now = time(nullptr);
+    struct tm local{}, utc{};
+    if (out && localtime_r(&now, &local) && gmtime_r(&now, &utc))
+    {
+        int days = utc.tm_yday - local.tm_yday;
+        if (utc.tm_year != local.tm_year)
+            days = utc.tm_year > local.tm_year ? 1 : -1;
+        int32_t bias = (days * 24 + utc.tm_hour - local.tm_hour) * 60 + utc.tm_min - local.tm_min;
+        std::memset(out, 0, Dynamic ? 432 : 172);
+        std::memcpy(out, &bias, sizeof(bias));
+        result = 0;
+    }
+#endif
+    interp::EvalStackOp::set_return(ret, result);
+    RET_VOID_OK();
+}
+} // namespace
+
 static RtResultVoid delegate_equal_handles(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                            interp::RtStackObject* ret) noexcept
 {
@@ -6153,6 +6203,22 @@ static RtResultVoid delegate_equal_handles(metadata::RtManagedMethodPointer, con
 
 void register_coreclr_qcall_pinvokes() noexcept
 {
+    vm::PInvokes::register_pinvoke("@kernel32!SetThreadErrorMode#2", nullptr, import_error_mode);
+    vm::PInvokes::register_pinvoke("@kernel32!GetDynamicTimeZoneInformation#1", nullptr, import_zone<true>);
+    vm::PInvokes::register_pinvoke("@kernel32!GetTimeZoneInformation#1", nullptr, import_zone<false>);
+    vm::PInvokes::register_pinvoke("@kernel32!QueryPerformanceCounter#1", nullptr, kernel32_query_performance_counter_invoker);
+    vm::PInvokes::register_pinvoke("@kernel32!QueryPerformanceFrequency#1", nullptr, kernel32_query_performance_frequency_invoker);
+    vm::PInvokes::register_pinvoke("@advapi32!RegOpenKeyEx#5", nullptr, import_status<2>);
+    vm::PInvokes::register_pinvoke("@advapi32!RegOpenKeyExW#5", nullptr, import_status<2>);
+    vm::PInvokes::register_pinvoke("@advapi32!RegQueryValueEx#6", nullptr, import_status<2>);
+    vm::PInvokes::register_pinvoke("@advapi32!RegQueryValueExW#6", nullptr, import_status<2>);
+    vm::PInvokes::register_pinvoke("@advapi32!RegEnumKeyEx#8", nullptr, import_status<259>);
+    vm::PInvokes::register_pinvoke("@advapi32!RegEnumKeyExW#8", nullptr, import_status<259>);
+    vm::PInvokes::register_pinvoke("@advapi32!RegEnumValue#8", nullptr, import_status<259>);
+    vm::PInvokes::register_pinvoke("@advapi32!RegEnumValueW#8", nullptr, import_status<259>);
+    vm::PInvokes::register_pinvoke("@advapi32!RegCloseKey#1", nullptr, import_status<0>);
+    // No user language preferences in the minimal profile. Use CoreLib's fallback.
+    vm::PInvokes::register_pinvoke("@kernel32!GetUserPreferredUILanguages#4", nullptr, import_status<0>);
     vm::PInvokes::register_pinvoke("@qcall!Delegate_InternalEqualMethodHandles#2", nullptr, delegate_equal_handles);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::GetCurrentThread(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
                                    get_current_thread_invoker);
