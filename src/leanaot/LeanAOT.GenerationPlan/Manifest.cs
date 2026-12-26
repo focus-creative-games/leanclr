@@ -121,6 +121,8 @@ namespace LeanAOT.GenerationPlan
                             TryAddMethodPlan(methodPlans, methodsInAotPlan, method);
                             continue;
                         }
+                        if (method.IsPinvokeImpl && args.ShouldSkipUnsupportedRuntimeMethod?.Invoke(method) == true)
+                            continue;
                         if (method.IsPinvokeImpl || method.IsInternalCall)
                         {
                             // aot or intrinsic methods must be aot

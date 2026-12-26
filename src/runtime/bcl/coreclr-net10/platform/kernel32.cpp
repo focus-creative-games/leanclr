@@ -1,6 +1,7 @@
 #include <ctime>
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "kernel32.h"
+#include <chrono>
 #if defined(LEANCLR_EXECUTION_FULL)
 #include "event_wait.h"
 #include "completion_port.h"
@@ -1036,7 +1037,7 @@ uint64_t Kernel32::get_tick_count64()
 #ifdef LEANCLR_PLATFORM_WIN
     return static_cast<uint64_t>(::GetTickCount64());
 #else
-    int64_t milliseconds = os::Time::get_current_time_nanos() / 1000000;
+    int64_t milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
     return milliseconds > 0 ? static_cast<uint64_t>(milliseconds) : 0;
 #endif
 }

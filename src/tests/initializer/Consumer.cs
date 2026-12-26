@@ -217,4 +217,16 @@ public static class Consumer
         Action x = Identity<int>, y = Identity<int>, z = Identity<long>;
         if (!a.Equals(b) || a.Equals(c) || !x.Equals(y) || x.Equals(z)) throw new Exception("delegate equality");
     }
+
+    [System.Runtime.InteropServices.DllImport("KeRnEl32.DLL", EntryPoint="QueryPerformanceFrequency")]
+    static extern unsafe int ReadFrequency(long* value);
+    [System.Runtime.InteropServices.DllImport("api-ms-win-core-profile-l1-1-0", EntryPoint="QueryPerformanceCounter")]
+    static extern unsafe int ReadCounter(long* value);
+    public static unsafe void TestClock()
+    {
+        long freq, a, b;
+        if (ReadFrequency(&freq)==0 || freq<=0 || ReadCounter(&a)==0 || ReadCounter(&b)==0 || b<a)
+            throw new Exception("performance counter");
+        if (DateTime.Now.Year < 2020) throw new Exception("local clock");
+    }
 }

@@ -728,7 +728,7 @@ internal class Program
             PgoIncludeIndex = pgoIncludeIndex,
             MaxGenericInstances = il2CppOptions.MaxGenericInstances,
             MaxGenericDepth = il2CppOptions.MaxGenericDepth,
-            ShouldSkipUnsupportedRuntimeMethod = method => ShouldSkipUnsupportedRuntimeIntrinsic(method, runtimeApiCatalog),
+            ShouldSkipUnsupportedRuntimeMethod = method => UsesRuntimeImport(method, runtimeApiCatalog) || ShouldSkipUnsupportedRuntimeIntrinsic(method, runtimeApiCatalog),
             RuntimeMethodFallbackReason = method => runtimeApiCatalog.IsRuntimeImplemented(method) ? "runtime-native-binding" : null,
         };
         var manifest = new Manifest(manifestArgs);
@@ -797,6 +797,28 @@ internal class Program
             }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
 
         Il2CppCompatibilityOutputs.EmitIfRequested(globalServices.Config, manifest, dllSearchPaths, aotAssemblyNames, metaService);
+    }
+
+    // These imports are provided as VM invokers, not native function pointers.
+    private static bool UsesRuntimeImport(MethodDef method, RuntimeApiCatalog catalog)
+    {
+        if (!method.IsPinvokeImpl || method.ImplMap == null || catalog.ProfileName != "coreclr-net10")
+            return false;
+        string dll = method.ImplMap.Module.Name.String;
+        string entry = method.ImplMap.Name.String;
+        if (catalog.IsStaticLinked(dll, entry))
+            return false;
+        if (dll.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+            dll = dll.Substring(0, dll.Length - 4);
+        if (dll.Equals("kernel32", StringComparison.OrdinalIgnoreCase) || dll.StartsWith("api-ms-win-core-", StringComparison.OrdinalIgnoreCase))
+            return entry is "QueryPerformanceCounter" or "QueryPerformanceFrequency" or "SetThreadErrorMode" or "GetTimeZoneInformation" or "GetDynamicTimeZoneInformation";
+        if (dll.Equals("bcrypt", StringComparison.OrdinalIgnoreCase))
+            return entry is "BCryptGenRandom" or "BCryptHash" or "BCryptCreateHash" or "BCryptHashData" or "BCryptFinishHash" or "BCryptDestroyHash"
+                or "BCryptOpenAlgorithmProvider" or "BCryptCloseAlgorithmProvider" or "BCryptSetProperty" or "BCryptGetProperty"
+                or "BCryptGenerateSymmetricKey" or "BCryptImportKey" or "BCryptDestroyKey" or "BCryptEncrypt" or "BCryptDecrypt";
+        if (dll.Equals("advapi32", StringComparison.OrdinalIgnoreCase) || dll.StartsWith("api-ms-win-security-", StringComparison.OrdinalIgnoreCase))
+            return entry is "RegOpenKeyEx" or "RegOpenKeyExW" or "RegQueryValueEx" or "RegQueryValueExW" or "RegEnumKeyEx" or "RegEnumKeyExW" or "RegEnumValue" or "RegEnumValueW" or "RegCloseKey";
+        return dll.Equals("QCall", StringComparison.OrdinalIgnoreCase) && entry == "Delegate_InternalEqualMethodHandles";
     }
 
     private static bool ShouldSkipUnsupportedRuntimeIntrinsic(MethodDef method, RuntimeApiCatalog runtimeApiCatalog)
