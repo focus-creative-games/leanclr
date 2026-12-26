@@ -1,5 +1,10 @@
 [
   {
+    "name": "System.Array::get_NativeLength()",
+    "func": "SystemArray::get_native_length",
+    "header": "bcl/coreclr-net10/intrinsics/system_array.h"
+  },
+  {
     "name": "System.Array::Copy(System.Array,System.Array,System.Int32)",
     "func": "SystemArray::copy_simple",
     "header": "bcl/coreclr-net10/intrinsics/system_array.h"

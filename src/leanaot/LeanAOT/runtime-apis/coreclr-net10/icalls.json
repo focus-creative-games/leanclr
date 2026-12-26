@@ -1,5 +1,10 @@
 [
   {
+    "name": "System.Array::GetUpperBound(System.Int32)",
+    "func": "SystemArray::get_upper_bound",
+    "header": "bcl/coreclr-net10/icalls/system_array.h"
+  },
+  {
     "name": "Interop/BCrypt::BCryptGenRandom(System.IntPtr,System.Byte*,System.Int32,System.Int32)",
     "func": "Interop::bcrypt_gen_random",
     "header": "bcl/coreclr-net10/icalls/interop.h"

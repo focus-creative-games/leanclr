@@ -132,7 +132,7 @@ if __name__ == '__main__':
     sdk = subprocess.check_output(['dotnet', '--list-sdks'], text=True).splitlines()[-1]
     version, path = sdk.split(' [', 1)
     compiler = Path(path.rstrip(']')) / version / 'Roslyn/bincore/csc.dll'
-    refs = ['System.Private.CoreLib', 'System.Runtime', 'System.Threading'] if CORE else ['mscorlib']
+    refs = ['System.Private.CoreLib', 'System.Runtime', 'System.Threading', 'System.Collections', 'System.Linq'] if CORE else ['mscorlib']
     flags = ['/noconfig', '/nostdlib', '/nologo', '/target:library', '/optimize+']
     if not CORE:
         flags.append('/define:MONO')
@@ -154,7 +154,7 @@ if __name__ == '__main__':
     run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', 'direct-interp', '--parallel', '4')
     for target in ('direct-interp', 'direct-calls'):
         runner = build / ('Release/' + target + '.exe' if os.name == 'nt' else target)
-        for entry in ['TestInitializer']:
+        for entry in ['TestInitializer', 'TestArrays']:
             print(target, entry, flush=True)
             subprocess.run([runner, '-l', output, '-l', runtime, '-e', 'Consumer::' + entry, 'Consumer'],
                            cwd=ROOT, check=True, timeout=30)

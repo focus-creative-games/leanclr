@@ -200,3 +200,5 @@ System.Threading.Monitor::TryEnter_FastPath_WithTimeout(System.Object,System.Int
 System.Threading.Thread::FastPollGC()
 System.Type::get_IsEnum()
 System.ValueType::GetHashCode()
+System.Array::get_NativeLength()
+System.Array::GetUpperBound(System.Int32)

@@ -65,6 +65,26 @@ static RtResultVoid get_lower_bound_invoker(metadata::RtManagedMethodPointer, co
     RET_VOID_OK();
 }
 
+/// @icall: System.Array::GetUpperBound(System.Int32)
+RtResult<int32_t> SystemArray::get_upper_bound(vm::RtArray* arr, int32_t dimension) noexcept
+{
+    if (!arr)
+        RET_ERR(RtErr::NullReference);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, length, get_length(arr, dimension));
+    const int64_t lower = arr->bounds ? arr->bounds[dimension].lower_bound : 0;
+    RET_OK(static_cast<int32_t>(lower + length - 1));
+}
+
+static RtResultVoid get_upper_bound_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
+                                            interp::RtStackObject* ret) noexcept
+{
+    auto arr = EvalStackOp::get_param<vm::RtArray*>(params, 0);
+    int32_t dimension = EvalStackOp::get_param<int32_t>(params, 1);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, upper_bound, SystemArray::get_upper_bound(arr, dimension));
+    EvalStackOp::set_return(ret, upper_bound);
+    RET_VOID_OK();
+}
+
 /// @icall: System.Array::GetValue(System.Int32[])
 RtResult<vm::RtObject*> SystemArray::get_value(vm::RtArray* arr, vm::RtArray* indices) noexcept
 {
@@ -331,6 +351,7 @@ static vm::InternalCallEntry s_internal_call_entries_system_array[] = {
     {"System.Array::GetRank", (vm::InternalCallFunction)&SystemArray::get_rank, get_rank_invoker},
     {"System.Array::GetLength", (vm::InternalCallFunction)&SystemArray::get_length, get_length_invoker_icalls_system_array},
     {"System.Array::GetLowerBound", (vm::InternalCallFunction)&SystemArray::get_lower_bound, get_lower_bound_invoker},
+    {"System.Array::GetUpperBound(System.Int32)", (vm::InternalCallFunction)&SystemArray::get_upper_bound, get_upper_bound_invoker},
     {"System.Array::GetValue(System.Int32[])", (vm::InternalCallFunction)&SystemArray::get_value, get_array_value_invoker},
     {"System.Array::SetValue(System.Object,System.Int32[])", (vm::InternalCallFunction)&SystemArray::set_value, set_value_invoker},
     {"System.Array::GetValueImpl", (vm::InternalCallFunction)&SystemArray::get_value_impl, get_value_impl_invoker},

@@ -22,6 +22,13 @@ RtResult<int64_t> SystemArray::get_long_length(vm::RtArray* arr) noexcept
     RET_OK(static_cast<int64_t>(vm::Array::get_array_length(arr)));
 }
 
+RtResult<uintptr_t> SystemArray::get_native_length(vm::RtArray* arr) noexcept
+{
+    if (!arr)
+        RET_ERR(RtErr::NullReference);
+    RET_OK(static_cast<uintptr_t>(vm::Array::get_array_length(arr)));
+}
+
 RtResult<intptr_t> SystemArray::get_flattened_index(vm::RtArray* arr, vm::RtReadOnlySpan<int32_t> indices) noexcept
 {
     if (arr == nullptr)
@@ -292,6 +299,17 @@ static RtResultVoid get_long_length_invoker(metadata::RtManagedMethodPointer met
     RET_VOID_OK();
 }
 
+/// @intrinsic: System.Array::get_NativeLength
+static RtResultVoid get_native_length_invoker(metadata::RtManagedMethodPointer methodPtr, const metadata::RtMethodInfo* method,
+                                              const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
+{
+    vm::RtArray* arr = interp::EvalStackOp::get_param<vm::RtArray*>(params, 0);
+
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(uintptr_t, length, SystemArray::get_native_length(arr));
+    interp::EvalStackOp::set_return(ret, length);
+    RET_VOID_OK();
+}
+
 /// @intrinsic: System.Array::GetGenericValueImpl<>
 static RtResultVoid get_generic_value_impl_invoker(metadata::RtManagedMethodPointer methodPtr, const metadata::RtMethodInfo* method,
                                                    const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
@@ -387,6 +405,7 @@ static vm::IntrinsicEntry s_intrinsic_entries_system_array[] = {
     {"System.Array::get_Length()", (vm::IntrinsicFunction)&SystemArray::get_length, get_length_invoker_intrinsics_system_array},
     {"System.Array::get_Length", (vm::IntrinsicFunction)&SystemArray::get_length, get_length_invoker_intrinsics_system_array},
     {"System.Array::get_LongLength()", (vm::IntrinsicFunction)&SystemArray::get_long_length, get_long_length_invoker},
+    {"System.Array::get_NativeLength()", (vm::IntrinsicFunction)&SystemArray::get_native_length, get_native_length_invoker},
     {"System.Array::get_LongLength", (vm::IntrinsicFunction)&SystemArray::get_long_length, get_long_length_invoker},
     {"System.Array::GetGenericValueImpl<>", (vm::IntrinsicFunction)&SystemArray::get_generic_value_impl, get_generic_value_impl_invoker},
     {"System.Array::SetGenericValueImpl<>", (vm::IntrinsicFunction)&SystemArray::set_generic_value_impl, set_generic_value_impl_invoker},
