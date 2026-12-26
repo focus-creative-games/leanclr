@@ -6423,6 +6423,7 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("@advapi32!RegEnumValue#8", nullptr, import_status<259>);
     vm::PInvokes::register_pinvoke("@advapi32!RegEnumValueW#8", nullptr, import_status<259>);
     vm::PInvokes::register_pinvoke("@advapi32!RegCloseKey#1", nullptr, import_status<0>);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptGenRandom#4", nullptr, bcrypt_gen_random_invoker);
     vm::PInvokes::register_pinvoke("@qcall!Delegate_InternalEqualMethodHandles#2", nullptr, delegate_equal_handles);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::GetCurrentThread(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
                                    get_current_thread_invoker);

@@ -229,4 +229,11 @@ public static class Consumer
             throw new Exception("performance counter");
         if (DateTime.Now.Year < 2020) throw new Exception("local clock");
     }
+
+    public static void TestRandom()
+    {
+        var a = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        var b = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        if (Guid.NewGuid()==Guid.Empty || a.AsSpan().SequenceEqual(b)) throw new Exception("entropy");
+    }
 }
