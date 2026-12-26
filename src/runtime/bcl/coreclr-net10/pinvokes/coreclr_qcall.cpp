@@ -1,6 +1,7 @@
 #include "bcl/coreclr-net10/trace_flags.h"
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "coreclr_qcall.h"
+#include "native_call.h"
 #include "bcl/coreclr-net10/assembly_load_context.h"
 #include "intrinsics/system_runtime_compilerservices_runtimehelpers.h"
 
@@ -6223,6 +6224,10 @@ void register_coreclr_qcall_pinvokes() noexcept
     // No user language preferences in the minimal profile. Use CoreLib's fallback.
     vm::PInvokes::register_pinvoke("@kernel32!GetUserPreferredUILanguages#4", nullptr, import_status<0>);
     vm::PInvokes::register_pinvoke("@bcrypt!BCryptGenRandom#4", nullptr, bcrypt_gen_random_invoker);
+    vm::PInvokes::register_pinvoke("Interop/Ucrtbase::malloc", nullptr, NativeCall<alloc::GeneralAllocation::malloc>::run);
+    vm::PInvokes::register_pinvoke("Interop/Ucrtbase::free", nullptr, NativeCall<alloc::GeneralAllocation::free>::run);
+    vm::PInvokes::register_pinvoke("Interop/Ucrtbase::realloc", nullptr, NativeCall<alloc::GeneralAllocation::realloc>::run);
+    vm::PInvokes::register_pinvoke("Interop/Ucrtbase::calloc", nullptr, NativeCall<alloc::GeneralAllocation::calloc>::run);
     vm::PInvokes::register_pinvoke("@qcall!Delegate_InternalEqualMethodHandles#2", nullptr, delegate_equal_handles);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::GetCurrentThread(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
                                    get_current_thread_invoker);
