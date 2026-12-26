@@ -66,6 +66,12 @@ else()
 endif()
 if(LEANCLR_BCL_ADAPTER STREQUAL "CORECLR_NET10")
     file(GLOB_RECURSE bcl_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/bcl/coreclr-net10/*.cpp")
+    set(bearssl_root "${CMAKE_CURRENT_LIST_DIR}/3rd/bearssl")
+    file(GLOB_RECURSE bearssl_sources CONFIGURE_DEPENDS "${bearssl_root}/src/*.c")
+    set_source_files_properties(${bearssl_sources} PROPERTIES
+        INCLUDE_DIRECTORIES "${bearssl_root}/inc;${bearssl_root}/src"
+        COMPILE_DEFINITIONS "BR_LE_UNALIGNED=0;BR_BE_UNALIGNED=0")
+    list(APPEND bcl_sources ${bearssl_sources})
 else()
 file(GLOB_RECURSE bcl_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/bcl/mono/*.cpp")
 # These source-compatible binding paths implement the selected BCL adapter.
