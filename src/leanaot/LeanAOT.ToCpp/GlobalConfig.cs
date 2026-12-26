@@ -19,6 +19,16 @@ namespace LeanAOT.ToCpp
         public bool PackedInt32AotReturns { get; set; }
         public bool StatusOutAotReturns { get; set; }
         public bool ShareReferenceGenerics { get; set; }
+        public bool DisableBoxNullFolding { get; set; }
+        public bool DisableTypeOfFusion { get; set; }
+        public int DiagnosticsLevel { get; set; }
+        public string DiagnosticsFilter { get; set; }
+        public int DiagnosticBodies { get; internal set; }
+        public int DiagnosticSplitBodies { get; internal set; }
+        public bool CompactDiagnostics { get; set; }
+        public int DiagnosticSites { get; internal set; }
+        public int DiagnosticOmitted { get; internal set; }
+        public InstructionOptimizationStats InstructionOptimizations { get; } = new();
 
         public bool InterfaceCallCache { get; set; }
         public int InterfaceCallCacheEntries { get; set; } = 1;

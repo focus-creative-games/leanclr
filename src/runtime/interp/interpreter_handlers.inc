@@ -424,8 +424,8 @@ LEANCLR_CASE_BEGIN_LITE(CallVirtInterp)
     else
     {
         RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-        HANDLE_RAISE_RUNTIME_ERROR_VOID(
-            CAST_AS_NOEXCEP_INVOKE_METHOD_POINTER(actual_method->invoke_method_ptr)(actual_method->virtual_method_ptr, actual_method, frame_base, frame_base));
+        HANDLE_RAISE_RUNTIME_ERROR_VOID(DIAG_INVOKE(actual_method, CAST_AS_NOEXCEP_INVOKE_METHOD_POINTER(actual_method->invoke_method_ptr)(
+                                                                       actual_method->virtual_method_ptr, actual_method, frame_base, frame_base)));
         ip = reinterpret_cast<const uint8_t*>(ir + 1);
     }
 }
@@ -441,7 +441,8 @@ LEANCLR_CASE_BEGIN_LITE(CallIntrinsic)
         TRY_RUN_CLASS_STATIC_CCTOR(target_method->parent);
     }
     RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(
+        DIAG_INVOKE(target_method, target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base)));
     ip = reinterpret_cast<const uint8_t*>(ir + 1);
 }
 LEANCLR_CASE_END_LITE()
@@ -1294,7 +1295,8 @@ LEANCLR_CASE_BEGIN_LITE(CallInternalCall)
         TRY_RUN_CLASS_STATIC_CCTOR(target_method->parent);
     }
     RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(
+        DIAG_INVOKE(target_method, target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base)));
     ip = reinterpret_cast<const uint8_t*>(ir + 1);
 }
 LEANCLR_CASE_END_LITE()
@@ -1323,7 +1325,7 @@ LEANCLR_CASE_BEGIN(NewObjIntrinsic)
     TRY_RUN_CLASS_STATIC_CCTOR(target_method->parent);
     vm::InternalCallInvoker invoker = vm::Intrinsics::get_intrinsic_invoker_by_id_unchecked(ir->invoker_idx);
     RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(invoker(target_method->method_ptr, target_method, frame_base, frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(DIAG_INVOKE(target_method, invoker(target_method->method_ptr, target_method, frame_base, frame_base)));
 }
 LEANCLR_CASE_END()
 
@@ -4548,7 +4550,8 @@ LEANCLR_CASE_BEGIN_LITE(CallPInvoke)
         TRY_RUN_CLASS_STATIC_CCTOR(target_method->parent);
     }
     RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(
+        DIAG_INVOKE(target_method, target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base)));
     ip = reinterpret_cast<const uint8_t*>(ir + 1);
 }
 LEANCLR_CASE_END_LITE()
@@ -4563,7 +4566,8 @@ LEANCLR_CASE_BEGIN_LITE(CallAot)
         TRY_RUN_CLASS_STATIC_CCTOR(target_method->parent);
     }
     RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(
+        DIAG_INVOKE(target_method, target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base)));
     ip = reinterpret_cast<const uint8_t*>(ir + 1);
 }
 LEANCLR_CASE_END_LITE()
@@ -4578,7 +4582,8 @@ LEANCLR_CASE_BEGIN_LITE(CallRuntimeImplemented)
         TRY_RUN_CLASS_STATIC_CCTOR(target_method->parent);
     }
     RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(
+        DIAG_INVOKE(target_method, target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base)));
     ip = reinterpret_cast<const uint8_t*>(ir + 1);
 }
 LEANCLR_CASE_END_LITE()
@@ -4605,7 +4610,8 @@ LEANCLR_CASE_BEGIN_LITE(CalliInterp)
     else
     {
         RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-        HANDLE_RAISE_RUNTIME_ERROR_VOID(target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base));
+        HANDLE_RAISE_RUNTIME_ERROR_VOID(
+            DIAG_INVOKE(target_method, target_method->invoke_method_ptr(target_method->method_ptr, target_method, frame_base, frame_base)));
         ip = reinterpret_cast<const uint8_t*>(ir + 1);
     }
 }
@@ -4620,7 +4626,7 @@ LEANCLR_CASE_BEGIN_LITE(CalliNative)
 #endif
     void* target = get_stack_value_at<void*>(eval_stack_base, ir->method_idx);
     RtStackObject* args = eval_stack_base + ir->frame_base;
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(vm::Calli::invoke_native(bridge, target, args, args));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(DIAG_INVOKE(nullptr, vm::Calli::invoke_native(bridge, target, args, args)));
     ip = reinterpret_cast<const uint8_t*>(ir + 1);
 }
 LEANCLR_CASE_END_LITE()
@@ -4641,7 +4647,7 @@ LEANCLR_CASE_BEGIN(NewObjInternalCall)
     TRY_RUN_CLASS_STATIC_CCTOR(target_method->parent);
     vm::InternalCallInvoker invoker = vm::InternalCalls::get_internal_call_invoker_by_id_unchecked(ir->invoker_idx);
     RtStackObject* frame_base = eval_stack_base + ir->frame_base;
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(invoker(target_method->method_ptr, target_method, frame_base, frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(DIAG_INVOKE(target_method, invoker(target_method->method_ptr, target_method, frame_base, frame_base)));
 }
 LEANCLR_CASE_END()
 
@@ -4656,7 +4662,7 @@ LEANCLR_CASE_BEGIN(NewObjAot)
     std::memmove(frame_base + 1, frame_base, static_cast<size_t>(ir->total_params_stack_object_size) * sizeof(RtStackObject));
     frame_base->obj = obj;
     auto invoker = CAST_AS_NOEXCEP_INVOKE_METHOD_POINTER(ctor->invoke_method_ptr);
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(invoker(ctor->method_ptr, ctor, frame_base, frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(DIAG_INVOKE(ctor, invoker(ctor->method_ptr, ctor, frame_base, frame_base)));
 }
 LEANCLR_CASE_END()
 
@@ -4673,7 +4679,7 @@ LEANCLR_CASE_BEGIN(NewValueTypeAot)
     final_frame_base->ptr = original_frame_base;
     std::memset(original_frame_base, 0, value_stack_objects * sizeof(RtStackObject));
     auto invoker = CAST_AS_NOEXCEP_INVOKE_METHOD_POINTER(ctor->invoke_method_ptr);
-    HANDLE_RAISE_RUNTIME_ERROR_VOID(invoker(ctor->method_ptr, ctor, final_frame_base, final_frame_base));
+    HANDLE_RAISE_RUNTIME_ERROR_VOID(DIAG_INVOKE(ctor, invoker(ctor->method_ptr, ctor, final_frame_base, final_frame_base)));
 }
 LEANCLR_CASE_END()
 
