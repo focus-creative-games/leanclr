@@ -16,6 +16,7 @@ class SystemArray
     static RtResult<int32_t> get_rank(vm::RtArray* arr) noexcept;
     static RtResult<int32_t> get_length(vm::RtArray* arr, int32_t dimension) noexcept;
     static RtResult<int32_t> get_lower_bound(vm::RtArray* arr, int32_t dimension) noexcept;
+    static RtResult<int32_t> get_upper_bound(vm::RtArray* arr, int32_t dimension) noexcept;
     static RtResult<vm::RtObject*> get_value(vm::RtArray* arr, vm::RtArray* indices) noexcept;
     static RtResultVoid set_value(vm::RtArray* arr, vm::RtObject* value, vm::RtArray* indices) noexcept;
     static RtResult<vm::RtObject*> get_value_impl(vm::RtArray* arr, int32_t global_index) noexcept;
