@@ -1,4 +1,6 @@
 using System;
+using System.Reflection;
+using System.Threading.Tasks;
 using System.Collections;
 using System.Linq;
 
@@ -53,5 +55,44 @@ public static class Consumer
             double.ConvertToIntegerNative<nint>(-9.5) != -9 ||
             float.ConvertToIntegerNative<nuint>(3.5f) != 3)
             throw new Exception("Native conversion");
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    public struct LayoutSample { public int Field; }
+
+    sealed class GenericMarkAttribute<T> : Attribute { }
+
+    [GenericMark<int>]
+    public static void GenericMarked() { }
+
+    sealed class MarkAttribute : Attribute { }
+
+    [Mark]
+    public static void Marked() { }
+
+    static async Task CheckAsyncTrace()
+    {
+        await Task.CompletedTask;
+        try { throw new InvalidOperationException("original error"); }
+        catch (InvalidOperationException error)
+        {
+            if (!error.ToString().Contains("original error"))
+                throw new Exception("Missing original exception");
+        }
+    }
+
+    public static void TestAttributes()
+    {
+        MethodInfo method = typeof(Consumer).GetMethod(nameof(Marked));
+        if (method.GetCustomAttributes(typeof(MarkAttribute), false).GetType() != typeof(MarkAttribute[]) ||
+            method.GetCustomAttributes<MarkAttribute>().Count() != 1 ||
+            typeof(Consumer).GetMethod(nameof(TestAttributes)).GetCustomAttributes(typeof(MarkAttribute), false).GetType() != typeof(MarkAttribute[]))
+            throw new Exception("Incorrect attribute array");
+        var layout = typeof(LayoutSample).GetCustomAttributes(typeof(System.Runtime.InteropServices.StructLayoutAttribute), false);
+        if (layout is not System.Runtime.InteropServices.StructLayoutAttribute[] || layout.Length != 1)
+            throw new Exception("Incorrect pseudo attribute array");
+        if (typeof(Consumer).GetMethod(nameof(GenericMarked)).GetCustomAttributes<GenericMarkAttribute<int>>().Count() != 1)
+            throw new Exception("Incorrect generic attribute array");
+        CheckAsyncTrace().GetAwaiter().GetResult();
     }
 }
