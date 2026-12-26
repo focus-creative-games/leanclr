@@ -502,8 +502,7 @@ RtResultVoid sys_utimes_invoker(metadata::RtManagedMethodPointer, const metadata
 #if LEANCLR_PLATFORM_WIN
 RtResult<uint32_t> Interop::bcrypt_gen_random(intptr_t algo_handle, uint8_t* buffer, int32_t length, int32_t flags) noexcept
 {
-    platform::Bcrypt::gen_random(algo_handle, buffer, length, flags);
-    RET_OK(0);
+    RET_OK(platform::Bcrypt::gen_random(algo_handle, buffer, length, flags));
 }
 
 /// @icall: Interop/BCrypt::BCryptGenRandom(System.IntPtr,System.Byte*,System.Int32,System.Int32)

@@ -3012,7 +3012,11 @@ RtResultVoid ole32_co_create_guid_invoker(metadata::RtManagedMethodPointer, cons
         RET_VOID_OK();
     }
 
-    platform::Bcrypt::gen_random(0, guid, 16, 0);
+    if (platform::Bcrypt::gen_random(0, guid, 16, 2) != 0)
+    {
+        interp::EvalStackOp::set_return(ret, static_cast<int32_t>(0x80004005u));
+        RET_VOID_OK();
+    }
     guid[7] = static_cast<uint8_t>((guid[7] & 0x0Fu) | 0x40u); // version 4
     guid[8] = static_cast<uint8_t>((guid[8] & 0x3Fu) | 0x80u); // RFC 4122 variant
     interp::EvalStackOp::set_return(ret, static_cast<int32_t>(0));
@@ -4353,8 +4357,7 @@ RtResultVoid bcrypt_gen_random_invoker(metadata::RtManagedMethodPointer, const m
     int32_t length = interp::EvalStackOp::get_param<int32_t>(params, 2);
     int32_t flags = interp::EvalStackOp::get_param<int32_t>(params, 3);
 
-    platform::Bcrypt::gen_random(algo_handle, buffer, length, flags);
-    interp::EvalStackOp::set_return(ret, static_cast<uint32_t>(0));
+    interp::EvalStackOp::set_return(ret, platform::Bcrypt::gen_random(algo_handle, buffer, length, flags));
     RET_VOID_OK();
 }
 
@@ -6219,6 +6222,7 @@ void register_coreclr_qcall_pinvokes() noexcept
     vm::PInvokes::register_pinvoke("@advapi32!RegCloseKey#1", nullptr, import_status<0>);
     // No user language preferences in the minimal profile. Use CoreLib's fallback.
     vm::PInvokes::register_pinvoke("@kernel32!GetUserPreferredUILanguages#4", nullptr, import_status<0>);
+    vm::PInvokes::register_pinvoke("@bcrypt!BCryptGenRandom#4", nullptr, bcrypt_gen_random_invoker);
     vm::PInvokes::register_pinvoke("@qcall!Delegate_InternalEqualMethodHandles#2", nullptr, delegate_equal_handles);
     vm::PInvokes::register_pinvoke("System.Threading.Thread::GetCurrentThread(System.Runtime.CompilerServices.ObjectHandleOnStack)", nullptr,
                                    get_current_thread_invoker);

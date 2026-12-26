@@ -1121,7 +1121,7 @@ uint8_t* RtSys::str_error_r(int32_t error, uint8_t* buffer, int32_t buffer_size)
 
 void RtSys::get_non_cryptographically_secure_random_bytes(uint8_t* buffer, int32_t length)
 {
-    platform::Bcrypt::gen_random(0, buffer, length, 0);
+    platform::Bcrypt::gen_random(0, buffer, length, 2);
 }
 
 int32_t RtSys::copy_file(vm::RtObject* source, vm::RtObject* destination)
