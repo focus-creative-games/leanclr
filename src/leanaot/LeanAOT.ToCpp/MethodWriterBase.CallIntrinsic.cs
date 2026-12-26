@@ -89,6 +89,24 @@ namespace LeanAOT.ToCpp
             
             
             var runtimeApiCatalog = GlobalServices.Inst.RuntimeApiCatalog;
+            if (methodName == "ConvertToIntegerNative" && runtimeApiCatalog.ProfileName == "coreclr-net10" &&
+                methodDef.IsStatic && methodDef.GenericParameters.Count == 1 && methodDef.MethodSig.Params.Count == 1 &&
+                methodDef.MethodSig.RetType.ElementType == ElementType.MVar &&
+                declaringType.FullName is "System.Double" or "System.Single" &&
+                methodDef.MethodSig.Params[0].FullName == declaringType.FullName &&
+                methodDetail.RetType.ElementType is ElementType.I1 or ElementType.U1 or ElementType.I2 or ElementType.U2 or
+                    ElementType.Char or ElementType.I4 or ElementType.U4 or ElementType.I8 or ElementType.U8 or ElementType.I or ElementType.U)
+            {
+                string source = declaringType.FullName == "System.Double" ? "double" : "float";
+                string target = MethodGenerationUtil.GetExactTypeName(methodDetail.RetType);
+                EmitCallICallOrIntrinsic(inst, methodDetail, new RuntimeApiEntry
+                {
+                    MethodKind = MethodKind.Intrinsic,
+                    Header = "bcl/coreclr-net10/numeric_api.h",
+                    Func = $"convert_to_integer_native<{target}, {source}>",
+                }, args, retVar);
+                return true;
+            }
             if (runtimeApiCatalog.TryGetIcallOrIntrinsic(methodDef, out var entry, out var _methodKind))
             {
                 EmitCallICallOrIntrinsic(inst, methodDetail, entry, args, retVar);

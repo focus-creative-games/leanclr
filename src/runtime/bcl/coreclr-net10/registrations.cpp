@@ -7,6 +7,7 @@
 #include "vm/internal_calls.h"
 #include "vm/intrinsics.h"
 #include "vm/method.h"
+#include "vm/class.h"
 #include "metadata/module_def.h"
 #include "intrinsics/system_numerics_vector.h"
 
@@ -50,11 +51,62 @@ static RtResultVoid hardware_not_supported(metadata::RtManagedMethodPointer, con
     RET_ERR(RtErr::NotSupported);
 }
 
+template <typename To, typename From>
+static const vm::IntrinsicRegistry* native_conversion() noexcept
+{
+    constexpr auto fn = intrinsics::convert_to_integer_native<To, From>;
+    static const vm::IntrinsicRegistry entry{reinterpret_cast<vm::IntrinsicFunction>(fn), ScalarInvoker<fn>::run};
+    return &entry;
+}
+
+template <typename From>
+static const vm::IntrinsicRegistry* resolve_native_conversion(metadata::RtElementType target) noexcept
+{
+    using metadata::RtElementType;
+    switch (target)
+    {
+    case RtElementType::I1:
+        return native_conversion<int8_t, From>();
+    case RtElementType::U1:
+        return native_conversion<uint8_t, From>();
+    case RtElementType::I2:
+        return native_conversion<int16_t, From>();
+    case RtElementType::Char:
+    case RtElementType::U2:
+        return native_conversion<uint16_t, From>();
+    case RtElementType::I4:
+        return native_conversion<int32_t, From>();
+    case RtElementType::U4:
+        return native_conversion<uint32_t, From>();
+    case RtElementType::I8:
+        return native_conversion<int64_t, From>();
+    case RtElementType::U8:
+        return native_conversion<uint64_t, From>();
+    case RtElementType::I:
+        return native_conversion<intptr_t, From>();
+    case RtElementType::U:
+        return native_conversion<uintptr_t, From>();
+    default:
+        return nullptr; // Preserve the managed INumberBase fallback.
+    }
+}
+
 const vm::IntrinsicRegistry* Adapter::resolve_intrinsic(const metadata::RtMethodInfo* method)
 {
     if (!method || !method->parent->image->is_corlib())
         return nullptr;
     const auto* owner = method->parent;
+    if (method->generic_method && method->parameter_count == 1 && vm::Method::is_static(method) && std::strcmp(method->name, "ConvertToIntegerNative") == 0)
+    {
+        const auto* inst = method->generic_method->generic_context.method_inst;
+        if (!inst || inst->generic_arg_count != 1 || method->return_type->ele_type != inst->generic_args[0]->ele_type)
+            return nullptr;
+        const auto& types = vm::Class::get_corlib_types();
+        if (owner == types.cls_double && method->parameters[0]->ele_type == metadata::RtElementType::R8)
+            return resolve_native_conversion<double>(method->return_type->ele_type);
+        if (owner == types.cls_single && method->parameters[0]->ele_type == metadata::RtElementType::R4)
+            return resolve_native_conversion<float>(method->return_type->ele_type);
+    }
     while (owner->declaring_class)
         owner = owner->declaring_class;
     const char* ns = owner->namespaze;
