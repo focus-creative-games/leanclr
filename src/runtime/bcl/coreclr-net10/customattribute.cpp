@@ -1119,11 +1119,14 @@ RtResult<bool> CustomAttribute::has_attribute(RtObject* obj, const metadata::RtC
 RtResult<RtArray*> CustomAttribute::get_customattributes_on_target_token(metadata::RtModuleDef* mod, metadata::EncodedTokenId target_token,
                                                                          const metadata::RtClass* attr_klass)
 {
-    const CorLibTypes& types = Class::get_corlib_types();
+    // CoreLib casts even an empty result to the requested attribute array
+    // (notably StateMachineAttribute[] when formatting async stack traces).
+    const auto* element_class =
+        attr_klass && Class::is_reference_type(attr_klass) && !Class::is_generic(attr_klass) ? attr_klass : Class::get_corlib_types().cls_attribute;
 
     if (target_token == 0)
     {
-        return LEANCLR_NEW_EMPTY_SZARRAY_BY_ELE_KLASS_INTERNAL(types.cls_attribute, "CustomAttribute::get_customattributes_on_target_token");
+        return LEANCLR_NEW_EMPTY_SZARRAY_BY_ELE_KLASS_INTERNAL(element_class, "CustomAttribute::get_customattributes_on_target_token");
     }
 
     if (attr_klass)
@@ -1152,7 +1155,7 @@ RtResult<RtArray*> CustomAttribute::get_customattributes_on_target_token(metadat
 
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
         RtArray*, ca_arr,
-        LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(types.cls_attribute, (int32_t)ca_buf.size(), "CustomAttribute::get_customattributes_on_target_token"));
+        LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(element_class, (int32_t)ca_buf.size(), "CustomAttribute::get_customattributes_on_target_token"));
 
     for (size_t i = 0; i < ca_buf.size(); ++i)
     {
@@ -1235,10 +1238,9 @@ static RtResult<RtObject*> create_struct_layout_pseudo_attribute(const metadata:
 
 static RtResult<RtArray*> append_custom_attribute(RtArray* normal_attrs, RtObject* pseudo_attr)
 {
-    const CorLibTypes& types = Class::get_corlib_types();
-    int32_t normal_count = normal_attrs != nullptr ? Array::get_array_length(normal_attrs) : 0;
+    int32_t normal_count = Array::get_array_length(normal_attrs);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(
-        RtArray*, result, LEANCLR_NEW_SZARRAY_FROM_ELE_KLASS_INTERNAL(types.cls_attribute, normal_count + 1, "CustomAttribute::append_custom_attribute"));
+        RtArray*, result, LEANCLR_NEW_SZARRAY_FROM_ARRAY_KLASS_INTERNAL(normal_attrs->klass, normal_count + 1, "CustomAttribute::append_custom_attribute"));
     for (int32_t i = 0; i < normal_count; ++i)
     {
         Array::set_array_data_at<RtObject*>(result, i, Array::get_array_data_at<RtObject*>(normal_attrs, i));
