@@ -1,3 +1,4 @@
+#include "bcl/coreclr-net10/trace_flags.h"
 #include "managed_layouts.h"
 #include "vm/reflection.h"
 #include "vm/settings.h"
@@ -1066,7 +1067,7 @@ RtResult<const metadata::RtTypeSig*> Reflection::get_type_sig_from_reflection_ty
     auto raw_obj = reinterpret_cast<RtObject*>(const_cast<RtReflectionType*>(type_obj));
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(RtObject*, normalized_obj, normalize_coreclr_reflection_object(raw_obj));
     auto normalized_type = reinterpret_cast<const RtReflectionType*>(normalized_obj);
-    if (std::getenv("LEANCLR_REFLECTION_TRACE") != nullptr)
+    if (leanclr::bcl::trace_flags.reflection)
     {
         auto traced_type = get_type_sig_from_net10_type_handle(normalized_type->type_handle);
         auto klass_ret = traced_type.is_ok() ? Class::get_class_from_typesig(traced_type.unwrap()) : RtResult<metadata::RtClass*>(traced_type.unwrap_err());

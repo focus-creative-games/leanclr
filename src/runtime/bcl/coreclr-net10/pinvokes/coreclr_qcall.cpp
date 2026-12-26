@@ -1,3 +1,4 @@
+#include "bcl/coreclr-net10/trace_flags.h"
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "coreclr_qcall.h"
 #include "winsock.h"
@@ -5846,7 +5847,7 @@ RtResult<const metadata::RtMethodInfo*> try_get_target_method_from_dynamic_resol
 
         DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, token_obj, get_dynamic_scope_token_object(scope, token));
         DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtMethodInfo*, method, get_method_from_dynamic_scope_token_object(token_obj));
-        if (std::getenv("LEANCLR_DYNAMIC_TRACE") != nullptr)
+        if (leanclr::bcl::trace_flags.dynamic)
         {
             std::fprintf(stderr, "leanclr-dynamic: op=0x%02x token=0x%08x method=%s.%s::%s param_count=%u\n", op, token, method->parent->namespaze,
                          method->parent->name, method->name, method->parameter_count);

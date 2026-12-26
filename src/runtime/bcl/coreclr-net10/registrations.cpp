@@ -1,6 +1,8 @@
 #include "bcl/adapter.h"
 #include "numeric_invokers.h"
 #include "numeric_api.h"
+#include "trace_flags.h"
+#include <cstdlib>
 #include "pinvokes/coreclr_qcall.h"
 #include "icalls/internal_call_stubs.h"
 #include "intrinsics/intrinsic_stubs.h"
@@ -127,8 +129,12 @@ void Adapter::register_pinvokes()
     pinvokes::register_coreclr_qcall_pinvokes();
 }
 
+TraceFlags trace_flags{};
+
 void Adapter::register_intrinsics()
 {
+    trace_flags = {std::getenv("LEANCLR_REFLECTION_TRACE") != nullptr, std::getenv("LEANCLR_DYNAMIC_TRACE") != nullptr,
+                   std::getenv("LEANCLR_EXCEPTION_TRACE") != nullptr, std::getenv("LEANCLR_RUNTIMETYPE_TRACE") != nullptr};
     vm::Intrinsics::register_intrinsic("System.Double::MultiplyAddEstimate(System.Double,System.Double,System.Double)", nullptr,
                                        ScalarInvoker<icalls::fused_multiply_add<double>>::run);
     vm::Intrinsics::register_intrinsic("System.Math::ReciprocalEstimate(System.Double)", nullptr, ScalarInvoker<intrinsics::reciprocal<double>>::run);

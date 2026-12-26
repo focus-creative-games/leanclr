@@ -104,6 +104,9 @@ if __name__ == '__main__':
         raise SystemExit(0)
 
     if CORE:
+        for source in (RUNTIME / 'bcl/coreclr-net10').rglob('*.cpp'):
+            if source.name != 'registrations.cpp' and re.search(r'getenv\s*\(\s*"LEANCLR_\w+_TRACE"', source.read_text(encoding='utf-8-sig')):
+                raise ValueError(f'Trace flags must be read at runtime startup: {source}')
         subprocess.run([sys.executable, 'scripts/dotnet10/runtime-bindings.py', '--check'], cwd=ROOT, check=True)
         if not args.runtime:
             parser.error('CoreCLR checks require --runtime')
@@ -159,8 +162,21 @@ if __name__ == '__main__':
     run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', 'direct-interp', '--parallel', '4')
     for target in ('direct-interp', 'direct-calls'):
         runner = build / ('Release/' + target + '.exe' if os.name == 'nt' else target)
-        for entry in ['TestInitializer', 'TestAttributes', 'TestConversions', 'TestArrays']:
+        for entry in ['TestInitializer', 'TestTrace', 'TestAttributes', 'TestConversions', 'TestArrays']:
             print(target, entry, flush=True)
             subprocess.run([runner, '-l', output, '-l', runtime, '-e', 'Consumer::' + entry, 'Consumer'],
                            cwd=ROOT, check=True, timeout=30)
+        # Check diagnostic behavior in a fresh process, independent of host flags.
+        command = [runner, '-l', output, '-l', runtime, '-e', 'Consumer::TestTrace', 'Consumer']
+        for enabled in (False, True):
+            env = os.environ.copy()
+            for flag in ('LEANCLR_REFLECTION_TRACE', 'LEANCLR_DYNAMIC_TRACE'):
+                env.pop(flag, None)
+                if enabled:
+                    env[flag] = '1'
+            result = subprocess.run(command, cwd=ROOT, check=True, timeout=30, env=env, stderr=subprocess.PIPE)
+            if (b'leanclr-type-equals:' in result.stderr) != enabled:
+                raise ValueError(f'{target}: incorrect reflection trace state')
+            if target == 'direct-interp' and (b'leanclr-delegate:' in result.stderr) != enabled:
+                raise ValueError(f'{target}: incorrect delegate trace state')
     workspace.cleanup()

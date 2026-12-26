@@ -95,4 +95,19 @@ public static class Consumer
             throw new Exception("Incorrect generic attribute array");
         CheckAsyncTrace().GetAwaiter().GetResult();
     }
+
+    static int Increment(int x) => x + 1;
+    static bool IsFloat<T>() => typeof(T) == typeof(float);
+
+    public static void TestTrace()
+    {
+        Func<int, int> step = Increment;
+        int value = 0;
+        for (int i = 0; i < 8; ++i)
+        {
+            if (IsFloat<int>() || !IsFloat<float>()) throw new Exception("Type comparison");
+            value = step(value);
+        }
+        if (value != 8) throw new Exception("Delegate dispatch");
+    }
 }
