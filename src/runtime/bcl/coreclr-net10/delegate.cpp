@@ -1,3 +1,4 @@
+#include "bcl/coreclr-net10/trace_flags.h"
 #include "managed_layouts.h"
 #include "vm/delegate.h"
 #include "vm/rt_managed_types.h"
@@ -316,7 +317,7 @@ RtResultVoid Delegate::invoke_delegate_invoker(metadata::RtManagedMethodPointer 
             interp::RtStackObject thunk_args[2] = {};
             interp::EvalStackOp::set_param(thunk_args, 0, target_obj);
             interp::EvalStackOp::set_param(thunk_args, 1, reinterpret_cast<RtObject*>(arg_array));
-            if (std::getenv("LEANCLR_DYNAMIC_TRACE") != nullptr)
+            if (leanclr::bcl::trace_flags.dynamic)
             {
                 std::fprintf(stderr, "leanclr-delegate: object-array-thunk invoke=%s.%s::%s delegate_params=%d target=%s.%s::%s args=%p array=%p\n",
                              method->parent->namespaze, method->parent->name, method->name, delegate_param_count, target_method->parent->namespaze,
@@ -372,7 +373,7 @@ RtResultVoid Delegate::invoke_delegate_invoker(metadata::RtManagedMethodPointer 
         default:
             RET_ASSERT_ERR(RtErr::ExecutionEngine);
         }
-        if (std::getenv("LEANCLR_DYNAMIC_TRACE") != nullptr)
+        if (leanclr::bcl::trace_flags.dynamic)
         {
             std::fprintf(stderr,
                          "leanclr-delegate: invoke=%s.%s::%s delegate_params=%d target=%s.%s::%s target_params=%u final_args=%p arg0=%p arg1=%p arg2=%p\n",

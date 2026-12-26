@@ -1,3 +1,4 @@
+#include "bcl/coreclr-net10/trace_flags.h"
 #include "managed_layouts.h"
 #include "vm/rt_exception.h"
 #include "vm/class.h"
@@ -76,7 +77,7 @@ static metadata::RtClass* get_exception_klass_of_runtime_error(RtErr err)
 
 RtException* Exception::raise_error_as_exception(RtErr err, interp::InterpFrame* frame, const void* ip)
 {
-    if (std::getenv("LEANCLR_EXCEPTION_TRACE") != nullptr)
+    if (leanclr::bcl::trace_flags.exception)
     {
         const metadata::RtMethodInfo* method = frame != nullptr ? frame->method : nullptr;
         const char* ns = method != nullptr && method->parent != nullptr && method->parent->namespaze != nullptr ? method->parent->namespaze : "";
@@ -90,7 +91,7 @@ RtException* Exception::raise_error_as_exception(RtErr err, interp::InterpFrame*
         std::fprintf(stderr, "leanclr-exception: err=%d method=%s.%s::%s ir=%lld ip=%p\n", static_cast<int>(err), ns, type_name, method_name,
                      static_cast<long long>(ir_offset), ip);
     }
-    if (err == RtErr::BadImageFormat && std::getenv("LEANCLR_REFLECTION_TRACE") != nullptr)
+    if (err == RtErr::BadImageFormat && leanclr::bcl::trace_flags.reflection)
     {
         const metadata::RtMethodInfo* method = frame != nullptr ? frame->method : nullptr;
         const char* type_name = method != nullptr && method->parent != nullptr && method->parent->name != nullptr ? method->parent->name : "<null>";

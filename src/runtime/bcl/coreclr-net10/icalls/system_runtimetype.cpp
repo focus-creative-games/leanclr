@@ -1,3 +1,4 @@
+#include "bcl/coreclr-net10/trace_flags.h"
 #include "bcl/coreclr-net10/managed_layouts.h"
 #include "system_runtimetype.h"
 #include "icall_base.h"
@@ -75,7 +76,7 @@ static bool matches_member_name(const char* member_name, const char* search_name
 
 RtResult<vm::RtReflectionType*> SystemRuntimeType::make_array_type(vm::RtReflectionRuntimeType* runtime_type, int32_t rank) noexcept
 {
-    bool trace = std::getenv("LEANCLR_RUNTIMETYPE_TRACE") != nullptr;
+    bool trace = leanclr::bcl::trace_flags.runtime_type;
     if (trace)
     {
         std::fprintf(stderr, "make_array_type: enter runtime_type=%p rank=%d\n", runtime_type, rank);
