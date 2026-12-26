@@ -10,6 +10,21 @@ namespace intrinsics
 class SystemRuntimeCompilerServicesUnsafe
 {
   public:
+    static RtResult<const void*> unbox(const metadata::RtMethodInfo* method, vm::RtObject* object) noexcept;
+
+    template <typename T>
+    static RtResult<void*> subtract(void* source, uintptr_t offset) noexcept
+    {
+        RET_OK(reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(source) - offset * sizeof(T)));
+    }
+
+    template <typename T>
+    static RtResultVoid copy_value(void* destination, const void* source) noexcept
+    {
+        return copy_block(destination, source, sizeof(T));
+    }
+
+    static RtResultVoid init_block(void* destination, uint8_t value, uint32_t count) noexcept;
     static RtResult<void*> as_pointer(void* location) noexcept;
     static RtResult<void*> as(void* source) noexcept;
     static RtResult<intptr_t> byte_offset(void* origin, void* target) noexcept;
