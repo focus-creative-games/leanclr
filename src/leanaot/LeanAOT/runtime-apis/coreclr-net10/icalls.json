@@ -1,5 +1,10 @@
 [
   {
+    "name": "System.Array::GetCorElementTypeOfElementType()",
+    "func": "SystemArray::get_cor_element_type",
+    "header": "bcl/coreclr-net10/icalls/system_array.h"
+  },
+  {
     "name": "System.Array::GetUpperBound(System.Int32)",
     "func": "SystemArray::get_upper_bound",
     "header": "bcl/coreclr-net10/icalls/system_array.h"

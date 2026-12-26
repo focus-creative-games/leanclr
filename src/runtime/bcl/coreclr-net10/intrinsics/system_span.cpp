@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "system_span.h"
+#include "bcl/coreclr-net10/numeric_invokers.h"
 #include "system_readonlyspan.h"
 #include "interp/interp_defs.h"
 #include "interp/eval_stack_op.h"
@@ -42,6 +43,31 @@ RtResult<int32_t> SystemSpan::index_of_null_byte(const uint8_t* pointer) noexcep
     }
 
     RET_OK(static_cast<int32_t>(std::strlen(reinterpret_cast<const char*>(pointer))));
+}
+
+// These four CoreLib overloads operate on scalar storage only. Using memcpy
+// keeps unaligned spans valid and preserves floating-point bit patterns.
+template <size_t Width>
+RtResultVoid SystemSpan::reverse(void* buffer, uintptr_t length) noexcept
+{
+    if (length < 2)
+        RET_VOID_OK();
+    if (!buffer)
+        RET_ERR(RtErr::NullReference);
+    if (length > SIZE_MAX / Width)
+        RET_ERR(RtErr::ArgumentOutOfRange);
+    auto* left = static_cast<uint8_t*>(buffer);
+    auto* right = left + (length - 1) * Width;
+    while (left < right)
+    {
+        uint8_t temp[Width];
+        std::memcpy(temp, left, Width);
+        std::memcpy(left, right, Width);
+        std::memcpy(right, temp, Width);
+        left += Width;
+        right -= Width;
+    }
+    RET_VOID_OK();
 }
 
 RtResult<int32_t> SystemSpan::sequence_equal(const uint8_t* first, const uint8_t* second, size_t length) noexcept
@@ -163,6 +189,14 @@ static vm::IntrinsicEntry s_intrinsic_entries_system_span[] = {
     {"System.ReadOnlySpan`1::get_Item", (vm::IntrinsicFunction)&SystemSpan::get_item, get_item_invoker},
     {"System.SpanHelpers::IndexOfNullByte(System.Byte*)", (vm::IntrinsicFunction)&SystemSpan::index_of_null_byte, index_of_null_byte_invoker},
     {"System.SpanHelpers::IndexOfNullByte", (vm::IntrinsicFunction)&SystemSpan::index_of_null_byte, index_of_null_byte_invoker},
+    {"System.SpanHelpers::Reverse(System.Byte&,System.UIntPtr)", (vm::IntrinsicFunction)&SystemSpan::reverse<1>,
+     bcl::ScalarInvoker<SystemSpan::reverse<1>>::run},
+    {"System.SpanHelpers::Reverse(System.Char&,System.UIntPtr)", (vm::IntrinsicFunction)&SystemSpan::reverse<2>,
+     bcl::ScalarInvoker<SystemSpan::reverse<2>>::run},
+    {"System.SpanHelpers::Reverse(System.Int32&,System.UIntPtr)", (vm::IntrinsicFunction)&SystemSpan::reverse<4>,
+     bcl::ScalarInvoker<SystemSpan::reverse<4>>::run},
+    {"System.SpanHelpers::Reverse(System.Int64&,System.UIntPtr)", (vm::IntrinsicFunction)&SystemSpan::reverse<8>,
+     bcl::ScalarInvoker<SystemSpan::reverse<8>>::run},
     {"System.SpanHelpers::SequenceEqual(System.Byte&,System.Byte&,System.UIntPtr)", (vm::IntrinsicFunction)&SystemSpan::sequence_equal, sequence_equal_invoker},
 };
 

@@ -110,4 +110,39 @@ public static class Consumer
         }
         if (value != 8) throw new Exception("Delegate dispatch");
     }
+
+    enum Code : short { One, Two }
+
+    public static void TestReverse()
+    {
+        object[] mixed = { "a", 1, "b" };
+        Array.Reverse((Array)mixed);
+        if ((string)mixed[0] != "b" || (int)mixed[1] != 1 || (string)mixed[2] != "a")
+            throw new Exception("Reference reverse");
+        int[] numbers = { 1, 2, 3, 4 };
+        Array.Reverse((Array)numbers, 1, 2);
+        if (numbers[0] != 1 || numbers[1] != 3 || numbers[2] != 2 || numbers[3] != 4)
+            throw new Exception("Partial reverse");
+        Code[] codes = { Code.One, Code.Two };
+        Array.Reverse((Array)codes);
+        if (codes[0] != Code.Two || codes[1] != Code.One) throw new Exception("Enum reverse");
+        LayoutSample[] records = { new LayoutSample { Field = 7 }, new LayoutSample { Field = 9 } };
+        Array.Reverse((Array)records);
+        if (records[0].Field != 9 || records[1].Field != 7) throw new Exception("Struct reverse");
+        byte[] bytes = { 1, 2, 3 };
+        long[] wide = { long.MinValue, 0, long.MaxValue };
+        Array.Reverse((Array)bytes);
+        Array.Reverse((Array)wide);
+        if (bytes[0] != 3 || bytes[2] != 1 || wide[0] != long.MaxValue || wide[2] != long.MinValue)
+            throw new Exception("Scalar reverse");
+        Array.Reverse((Array)new int[0]);
+        CheckInvalidRange(numbers);
+    }
+
+    static void CheckInvalidRange(int[] numbers)
+    {
+        try { Array.Reverse((Array)numbers, 2, 3); }
+        catch (ArgumentException) { return; }
+        throw new Exception("Invalid reverse range");
+    }
 }

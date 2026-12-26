@@ -1,5 +1,25 @@
 [
   {
+    "name": "System.SpanHelpers::Reverse(System.Int64&,System.UIntPtr)",
+    "func": "SystemSpan::reverse<8>",
+    "header": "bcl/coreclr-net10/intrinsics/system_span.h"
+  },
+  {
+    "name": "System.SpanHelpers::Reverse(System.Int32&,System.UIntPtr)",
+    "func": "SystemSpan::reverse<4>",
+    "header": "bcl/coreclr-net10/intrinsics/system_span.h"
+  },
+  {
+    "name": "System.SpanHelpers::Reverse(System.Char&,System.UIntPtr)",
+    "func": "SystemSpan::reverse<2>",
+    "header": "bcl/coreclr-net10/intrinsics/system_span.h"
+  },
+  {
+    "name": "System.SpanHelpers::Reverse(System.Byte&,System.UIntPtr)",
+    "func": "SystemSpan::reverse<1>",
+    "header": "bcl/coreclr-net10/intrinsics/system_span.h"
+  },
+  {
     "name": "System.Array::get_NativeLength()",
     "func": "SystemArray::get_native_length",
     "header": "bcl/coreclr-net10/intrinsics/system_array.h"
