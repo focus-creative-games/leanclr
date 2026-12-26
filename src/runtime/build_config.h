@@ -1,5 +1,13 @@
 #pragma once
 
+#ifndef LEANCLR_DIAGNOSTICS
+#define LEANCLR_DIAGNOSTICS 0
+#endif
+#ifndef LEANCLR_BASIC_STACK
+#define LEANCLR_BASIC_STACK 0
+#endif
+#define LEANCLR_DIAG_METHODS (LEANCLR_DIAGNOSTICS == 2 || (LEANCLR_DIAGNOSTICS == 1 && LEANCLR_BASIC_STACK))
+
 // Non-CMake integrations must obey the same minimum as the exported CMake
 // usage requirement. MSVC may retain the historical __cplusplus value.
 #if defined(__cplusplus)

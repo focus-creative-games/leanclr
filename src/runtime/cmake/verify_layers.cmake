@@ -1,6 +1,6 @@
 # Run at configure time and in CTest; no Python dependency for embedders.
 function(leanclr_verify_layers root)
-    set(core_dirs alloc codegen core gc interp log metadata misc profile public public_impl utils vm)
+    set(core_dirs alloc codegen core diagnostics gc interp log metadata misc profile public public_impl utils vm)
     set(core_files "${root}/bcl/adapter.h")
     foreach(dir ${core_dirs})
         file(GLOB_RECURSE files "${root}/${dir}/*.cpp" "${root}/${dir}/*.h" "${root}/${dir}/*.inc")

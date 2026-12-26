@@ -134,6 +134,12 @@ internal class Program
         [Option("leanaot-disable-typeof-fusion", HelpText = "Keep calls to Type.GetTypeFromHandle.")]
         public bool DisableTypeOfFusion { get; set; }
 
+        [Option("leanaot-diagnostics", Default = "off", HelpText = "Generated method probes: off, stack (BASIC with LEANCLR_BASIC_STACK or FULL), full (FULL). Independent of PGO.")]
+        public string Diagnostics { get; set; }
+
+        [Option("leanaot-diagnostics-filter", HelpText = "Only instrument bodies whose assembly!signature contains this ordinal substring.")]
+        public string DiagnosticsFilter { get; set; }
+
         [Option("leanaot-interface-call-cache", HelpText = "Opt-in bounded stack-local target caches for interface callsites in loops.")]
         public bool InterfaceCallCache { get; set; }
 
@@ -571,6 +577,16 @@ internal class Program
         config.ShareReferenceGenerics = options.ShareReferenceGenerics;
         config.DisableBoxNullFolding = options.DisableBoxNullFolding;
         config.DisableTypeOfFusion = options.DisableTypeOfFusion;
+        config.DiagnosticsLevel = (options.Diagnostics ?? "off").ToLowerInvariant() switch
+        {
+            "off" => 0,
+            "stack" => 1,
+            "full" => 2,
+            _ => throw new ArgumentException("--leanaot-diagnostics must be off, stack or full")
+        };
+        config.DiagnosticsFilter = options.DiagnosticsFilter;
+        if (config.DiagnosticsLevel == 0 && !string.IsNullOrEmpty(config.DiagnosticsFilter))
+            throw new ArgumentException("--leanaot-diagnostics-filter requires stack or full probes");
         config.InterfaceCallCache = options.InterfaceCallCache;
         config.InterfaceCallCacheEntries = options.InterfaceCallCacheEntries;
         config.ProfiledInterfaceCaches = options.ProfiledInterfaceCaches;
@@ -755,6 +771,17 @@ internal class Program
             {
                 schema = 1,
                 instruction_optimizations = globalServices.Config.InstructionOptimizations,
+                diagnostics = new
+                {
+                    level = globalServices.Config.DiagnosticsLevel,
+                    filter = globalServices.Config.DiagnosticsFilter,
+                    bodies = globalServices.Config.DiagnosticBodies,
+                    sites = globalServices.Config.DiagnosticSites,
+                    omitted = globalServices.Config.DiagnosticOmitted,
+                    coverage = globalServices.Config.DiagnosticBodies + globalServices.Config.DiagnosticOmitted == 0
+                        ? (double?)null
+                        : (double)globalServices.Config.DiagnosticBodies / (globalServices.Config.DiagnosticBodies + globalServices.Config.DiagnosticOmitted),
+                },
                 max_instances = manifestArgs.MaxGenericInstances,
                 max_depth = manifestArgs.MaxGenericDepth,
                 return_protocol = globalServices.Config.LightweightAotReturns ? "lightweight-void-reference" : "result",

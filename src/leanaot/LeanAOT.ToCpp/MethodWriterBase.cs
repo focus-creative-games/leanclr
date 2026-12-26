@@ -269,6 +269,7 @@ namespace LeanAOT.ToCpp
             _headWriter.AddLine($"// Method: {_method.FullName}");
             _headWriter.AddLine(_method.GenerateMethodDeclaring());
             _headWriter.AddLine("{");
+            WriteDiagnosticScope();
         }
 
         private void WriteLocalDeclarations(bool initLocals)
@@ -365,6 +366,7 @@ namespace LeanAOT.ToCpp
 
             _tailWriter.IncreaseIndent();
             _tailWriter.AddLine($"{GetHanleReturnValueLabelName()}:");
+            if (_diagnosticScope) _tailWriter.AddLine("___diag.success();");
             if (!_method.IsVoidReturn)
             {
                 _tailWriter.AddLine(_method.UsesStatusOut ? $"*__aot_ret = {GetRetVariableName()}; return leanclr::RtErr::None;" : $"{VmFunctionNames.RET_VALUE}({GetRetVariableName()});");
@@ -3397,6 +3399,11 @@ namespace LeanAOT.ToCpp
                     _bodyWriter.AddLine($"// {instComment}");
                     if (ExceptionHandoff) _bodyWriter.AddLine($"___eh_ip = {inst.Offset};");
                     WriteRootSnapshot(inst);
+                    if (_diagnosticScope && _globalConfig.DiagnosticsLevel == 2 && inst.OpCode.FlowControl == FlowControl.Call)
+                    {
+                        _bodyWriter.AddLine($"___diag.site({inst.Offset}u);");
+                        _globalConfig.DiagnosticSites++;
+                    }
                     switch (inst.OpCode.Code)
                     {
                     case Code.Nop: break;

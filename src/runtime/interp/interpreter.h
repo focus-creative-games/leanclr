@@ -18,9 +18,18 @@ class Interpreter
     static RtResult<const RtStackObject*> resume_exception(const metadata::RtMethodInfo* method, const RtStackObject* snapshot, size_t slots,
                                                            uint32_t il_offset, core::RtErr error, bool explicit_throw = false);
 
+#if LEANCLR_DIAG_METHODS
+    static RtResult<const RtStackObject*> resume_profiled(const metadata::RtMethodInfo* method, const RtStackObject* snapshot, size_t slots, uint32_t il_offset,
+                                                          core::RtErr error, bool explicit_throw, uint64_t ticket);
+#endif
   private:
     static RtResult<const RtStackObject*> execute_impl(const metadata::RtMethodInfo* method, const RtStackObject* params, size_t snapshot_slots,
-                                                       uint32_t il_offset, core::RtErr error, bool explicit_throw);
+                                                       uint32_t il_offset, core::RtErr error, bool explicit_throw
+#if LEANCLR_DIAG_METHODS
+                                                       ,
+                                                       uint64_t ticket = 0
+#endif
+    );
 };
 } // namespace interp
 } // namespace leanclr

@@ -21,6 +21,11 @@ namespace LeanAOT.ToCpp
         public bool ShareReferenceGenerics { get; set; }
         public bool DisableBoxNullFolding { get; set; }
         public bool DisableTypeOfFusion { get; set; }
+        public int DiagnosticsLevel { get; set; }
+        public string DiagnosticsFilter { get; set; }
+        public int DiagnosticBodies { get; internal set; }
+        public int DiagnosticSites { get; internal set; }
+        public int DiagnosticOmitted { get; internal set; }
         public InstructionOptimizationStats InstructionOptimizations { get; } = new();
 
         public bool InterfaceCallCache { get; set; }

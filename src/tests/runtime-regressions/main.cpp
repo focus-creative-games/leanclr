@@ -15,6 +15,7 @@
 #include "vm/rt_array.h"
 #include "vm/gc.h"
 #include "vm/gchandle.h"
+#include "public/diagnostics.h"
 #include "utils/binary_reader.h"
 #include "metadata/cli_image.h"
 #include "metadata/pe_image_reader.h"
@@ -328,6 +329,11 @@ static void weak_finalizers()
     check(initialized.is_ok(), "initialize finalizer fixture");
     auto* revive_field = vm::Class::get_field_for_name(type.unwrap(), "Revive", false);
     auto* root_field = vm::Class::get_field_for_name(type.unwrap(), "Resurrected", false);
+#if LEANCLR_DIAGNOSTICS
+    LeanclrDiagConfig config{sizeof(LeanclrDiagConfig), LEANCLR_DIAG_VERSION, leanclr_diag_get_capabilities()};
+    uint32_t session;
+    check(!leanclr_diag_start(&config, &session), "start finalizer diagnostics");
+#endif
     for (int mode = 0; mode < 4; ++mode)
     {
         bool revive = mode == 1;
@@ -359,6 +365,14 @@ static void weak_finalizers()
         vm::GCHandle::free_handle(short_handle);
         vm::GCHandle::free_handle(long_handle);
     }
+#if LEANCLR_DIAGNOSTICS
+    LeanclrDiagCounters stats{};
+    check(!leanclr_diag_stop(session) && !leanclr_diag_get_counters(session, &stats), "stop finalizer diagnostics");
+    check(stats.collections == 12 && stats.allocated_bytes > 0 && !stats.partial && !stats.depth, "GC and allocation totals survive finalization");
+    if (config.mode >= LEANCLR_DIAG_STACK)
+        check(stats.calls > 0 && stats.completed == stats.calls, "balanced finalizer calls");
+    check(!leanclr_diag_release(session), "release finalizer diagnostics");
+#endif
 }
 
 static void allocation_failures()

@@ -27,6 +27,7 @@
 #include "metadata/metadata_cache.h"
 #include "metadata/module_def.h"
 #include "metadata/aot_module.h"
+#include "diagnostics/recorder.h"
 #include "alloc/general_allocation.h"
 #include "alloc/scoped_buffer.h"
 #include "alloc/metadata_allocation.h"
@@ -504,6 +505,9 @@ void Runtime::shutdown()
     // A reentrant shutdown during startup must not invalidate the init stack.
     if (runtime_state == State::Initializing || runtime_state == State::Stopped)
         return;
+#if LEANCLR_DIAGNOSTICS
+    diagnostics::shutdown();
+#endif
     Environment::shutdown();
     runtime_state = State::Stopped;
 }

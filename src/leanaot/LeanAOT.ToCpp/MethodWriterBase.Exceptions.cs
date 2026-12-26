@@ -41,8 +41,11 @@ namespace LeanAOT.ToCpp
             _tailWriter.AddLine($"leanclr::interp::RtStackObject __eh_snapshot[__eh_offset_{values.Count} ? __eh_offset_{values.Count} : 1] = {{}};");
             for (int i = 0; i < values.Count; ++i)
                 _tailWriter.AddLine($"leanclr::codegen::expand_argument_to_eval_stack({values[i].name}, __eh_snapshot + __eh_offset_{i});");
-            _tailWriter.AddLine($"auto __eh_result = leanclr::interp::Interpreter::resume_exception({CurrentMethodReference}, __eh_snapshot, __eh_offset_{values.Count}, ___eh_ip, ___ret_err, ___eh_explicit_throw);");
+            string resume = _diagnosticScope ? "resume_profiled" : "resume_exception";
+            string ticket = _diagnosticScope ? ", ___diag.ticket()" : "";
+            _tailWriter.AddLine($"auto __eh_result = leanclr::interp::Interpreter::{resume}({CurrentMethodReference}, __eh_snapshot, __eh_offset_{values.Count}, ___eh_ip, ___ret_err, ___eh_explicit_throw{ticket});");
             _tailWriter.AddLine("if (__eh_result.is_err()) return __eh_result.unwrap_err();");
+            if (_diagnosticScope) _tailWriter.AddLine("___diag.success();");
             if (_method.IsVoidReturn) _tailWriter.AddLine("return leanclr::core::Unit{};");
             else
             {
