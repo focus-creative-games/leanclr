@@ -44,6 +44,8 @@ def generate():
                                        '--leanaot-packed-int32-returns', '--leanaot-status-out-returns',
                                        '--leanaot-enable-pgo-profile'])
     generate_aot('filtered', 'full', ['--leanaot-diagnostics-filter', '::DiagLeaf'])
+    generate_aot('compact', 'full', ['--leanaot-diagnostics-compact'])
+    generate_aot('nullchecks', 'full', ['--emit-null-checks'])
 
 
 def generate_aot(level, flag, extra=()):
@@ -63,7 +65,14 @@ def generate_aot(level, flag, extra=()):
     print(level, report['diagnostics'], report['method_fallbacks'], flush=True)
 
 
+VARIANTS = ('compact', 'nullchecks', 'filtered')
+
+
 def exe(engine, level):
+    if level.startswith('before-'):
+        return OUT / level / 'il-aot.exe'
+    if level in VARIANTS:
+        return OUT / 'FULL/Release' / f'il-{level}.exe'
     if engine == 'clang':
         return OUT / ('clang-' + level) / 'il-interp.exe'
     return OUT / level / 'Release' / ('il-aot.exe' if engine == 'aot' else 'il-interp.exe')
@@ -88,7 +97,9 @@ def invoke(engine, level, mode, case, n, expected, trace=None):
         # GC pressure counts aligned payload, heap usage includes size-class slack.
         assert 0 < row['alloc'] <= row['used_bytes_delta'], row
     if mode in ('instrument', 'stack', 'events'):
-        if case in ('Calls', 'DiagMixed'):
+        if level == 'filtered':
+            assert case == 'DiagMixed' and row['calls'] == n*2, row
+        elif case in ('Calls', 'DiagMixed'):
             assert row['calls'] == n * (2 if case == 'DiagMixed' else 1) + 1, row
         if case == 'DiagEdges':
             assert row['handoffs'] == int(engine == 'aot') and row['errors'] >= 1, row
@@ -100,12 +111,62 @@ def oracle(counts):
     return dict(zip(CASES, output.splitlines(), strict=True))
 
 
+def verify_specializations(expected, decode):
+    import re
+    for level in [*LEVELS, 'protocols', *VARIANTS]:
+        gen = OUT / ('gen-' + level)
+        diag = json.loads((gen / 'generic-aot-report.json').read_text())['diagnostics']
+        code = '\n'.join(f.read_text() for f in gen.glob('*.cpp'))
+        assert code.count('template<class DiagnosticScope>') == diag['split_bodies']
+        assert code.count('_impl<leanclr::codegen::InactiveAotScope>') == diag['split_bodies']
+        assert code.count('diagnostics::AotScope') == diag['bodies']
+        if level in ('OFF', 'compact'):
+            assert diag['split_bodies'] == 0
+        elif level == 'filtered':
+            assert diag['split_bodies'] == diag['bodies'] == 1
+        else:
+            assert 0 < diag['split_bodies'] < diag['bodies']
+        ctor = code.split('// Method: System.Void Benchmarks/Box::.ctor()', 1)[1].split('\n}', 1)[0]
+        assert '___diag.site(' not in ctor
+        assert ('AotRootScope' in ctor) == (level == 'nullchecks')
+        assert not re.search(r'Benchmarks_DiagCatch_\w+_impl\(', code)
+        if level == 'FULL':
+            assert re.search(r'Benchmarks_Calls_\w+_impl\(', code)
+            assert re.search(r'LEANCLR_CODEGEN_NOINLINE .*Benchmarks_Step_\w+\(uint32_t __p0\) noexcept\n{', code)
+
+    def trace(level, case):
+        path = OUT / f'check-{level}-{case}.lctrace'
+        row = invoke('aot', level, 'events', case, 7, expected[case], path)
+        with path.open('rb') as fp:
+            data = decode(fp, True)
+        assert not row['dropped'] and data['summary']['calls'] == row['calls']
+        return data['nodes']
+
+    for case in ['Calls', 'Allocation', 'Virtual', 'Interface', 'Delegate', 'Generic', 'ByRef',
+                 'Struct', 'DiagMixed', 'DiagEdges', 'EhThrow']:
+        normal = trace('FULL', case)
+        compact = trace('compact', case)
+        fields = ['parent', 'name', 'token', 'backend', 'caller_offset', 'calls', 'errors', 'partial',
+                  'handoffs', 'allocated', 'self_bytes', 'body']
+        assert [[node[k] for k in fields] for node in normal] == [[node[k] for k in fields] for node in compact], case
+        if case == 'Allocation':
+            for nodes in [normal, trace('nullchecks', case), trace('protocols', case)]:
+                assert [n['calls'] for n in nodes] == [1, 7, 7, 7]
+                assert '::NewBox(' in nodes[1]['name'] and nodes[1]['self_bytes'] == 7*24
+                assert 'Box::.ctor(' in nodes[2]['name'] and nodes[2]['caller_offset'] == 0
+                assert [n['parent'] for n in nodes] == [0, 1, 2, 1]
+    nodes = trace('filtered', 'DiagMixed')
+    assert [n['backend'] for n in nodes] == ['interp', 'aot'] and '::DiagLeaf' in nodes[1]['name']
+    assert [n['calls'] for n in nodes] == [7, 7]
+
+
 def verify():
     import io
     import sys
     sys.path.insert(0, str(ROOT / 'src/tools/leandiag'))
     from leandiag import decode
     expected = oracle(dict.fromkeys(CASES, 7))
+    verify_specializations(expected, decode)
     for engine in ENGINES:
         for level, mode in MODES + [('FULL', 'events')]:
             for case in ('DiagMixed', 'DiagEdges', 'Calls', 'EhThrow', 'Allocation'):
@@ -230,6 +291,54 @@ def summary():
                              *sizes[path]])
 
 
+def compare_aot():
+    """Use the same managed DLL on both builds. Stage old hosts before rebuilding."""
+    if not ctypes.windll.kernel32.SetProcessAffinityMask(ctypes.c_void_p(-1), 4):
+        raise OSError('Cannot set CPU affinity')
+    levels = ['before-OFF', 'before-FULL', 'OFF', 'FULL', 'compact']
+    counts = dict.fromkeys(CASES, 1600000)
+    for name in ('Allocation', 'NewArray', 'Boxing', 'DiagMixed', 'EhThrow'):
+        counts[name] = 160000
+    counts['DiagEdges'] = 7
+    expected = oracle(counts)
+    rng = random.Random(3251)
+    tasks = CASES[:-1]
+    with (OUT / 'aot-comparison.csv').open('w', newline='') as fp:
+        writer = csv.writer(fp)
+        writer.writerow(['workload', 'iterations', 'round', *levels])
+        for index in range(9):
+            rng.shuffle(tasks)
+            for case in tasks:
+                results = {level: invoke('aot', level, 'idle', case, counts[case], expected[case])
+                           for level in rng.sample(levels, len(levels))}
+                assert len({r['used_bytes_delta'] for r in results.values()}) == 1, case
+                writer.writerow([case, counts[case], index, *(results[l]['ns_per_op'] for l in levels)])
+            fp.flush()
+            print('AOT comparison round', index + 1, flush=True)
+
+
+def compare_basic():
+    """Isolate the MSVC counters-only build from concurrent benchmark workers."""
+    if not ctypes.windll.kernel32.SetProcessAffinityMask(ctypes.c_void_p(-1), 4):
+        raise OSError('Cannot set CPU affinity')
+    counts = {case: 120000 if case in ('Allocation', 'NewArray', 'Boxing', 'EhThrow') else 600000 for case in CASES}
+    counts['DiagEdges'] = 7
+    expected = oracle(counts)
+    rng = random.Random(981)
+    tasks = NAMES.copy()
+    with (OUT / 'basic-comparison.csv').open('w', newline='') as fp:
+        writer = csv.writer(fp)
+        writer.writerow(['workload', 'iterations', 'round', 'OFF', 'LITE', 'LITE_counters'])
+        for index in range(9):
+            rng.shuffle(tasks)
+            for case in tasks:
+                results = {(level, mode): invoke('msvc', level, mode, case, counts[case], expected[case])
+                           for level, mode in rng.sample(MODES[:3], 3)}
+                assert len({r['used_bytes_delta'] for r in results.values()}) == 1, case
+                writer.writerow([case, counts[case], index, *(results[k]['ns_per_op'] for k in MODES[:3])])
+            fp.flush()
+
+
 def recheck():
     # Longer single-engine runs for the largest deviations in the first sweep.
     cases = [('msvc', 'Field', 1000000), ('msvc', 'Calls', 1000000), ('clang', 'Calls', 1000000),
@@ -265,10 +374,13 @@ def build():
         gen = str(OUT / ('gen-' + ('OFF' if level == 'LITE' else level)))
         run(['cmake', '-S', SOURCE, '-B', native, '-A', 'x64', '-DLEANCLR_DIAGNOSTICS=' + diag,
              '-DLEANCLR_ENABLE_PROFILE=' + ('ON' if level == 'protocols' else 'OFF'),
+             '-DLEANCLR_BENCH_DIAGNOSTIC_VARIANTS=' + ('ON' if level == 'FULL' else 'OFF'),
              stack, '-DLEANCLR_BENCH_GENERATED_DIR=' + gen], 'configure-' + level)
         targets = ['il-aot', 'il-interp', 'diag-api']
         if diag == 'FULL':
             targets.append('diag-recorder')
+        if level == 'FULL':
+            targets.extend('il-' + v for v in VARIANTS)
         run(['cmake', '--build', native, '--config', 'Release', '--target', *targets, '--parallel', '6'],
             'build-' + level)
         run(['ctest', '--test-dir', native, '-C', 'Release', '--output-on-failure'], 'api-' + level)
@@ -288,8 +400,14 @@ if __name__ == '__main__':
     parser.add_argument('--verify-only', action='store_true')
     parser.add_argument('--summary', action='store_true')
     parser.add_argument('--recheck', action='store_true', help='serial repeat on existing binaries')
+    parser.add_argument('--compare-aot', action='store_true', help='interleave archived and current idle hosts')
+    parser.add_argument('--compare-basic', action='store_true', help='repeat MSVC BASIC separately')
     args = parser.parse_args()
-    if args.recheck:
+    if args.compare_basic:
+        compare_basic()
+    elif args.compare_aot:
+        compare_aot()
+    elif args.recheck:
         recheck()
     elif args.summary:
         summary()

@@ -140,6 +140,9 @@ internal class Program
         [Option("leanaot-diagnostics-filter", HelpText = "Only instrument bodies whose assembly!signature contains this ordinal substring.")]
         public string DiagnosticsFilter { get; set; }
 
+        [Option("leanaot-diagnostics-compact", HelpText = "Prefer a single method body over specializing short diagnostic paths.")]
+        public bool CompactDiagnostics { get; set; }
+
         [Option("leanaot-interface-call-cache", HelpText = "Opt-in bounded stack-local target caches for interface callsites in loops.")]
         public bool InterfaceCallCache { get; set; }
 
@@ -585,6 +588,7 @@ internal class Program
             _ => throw new ArgumentException("--leanaot-diagnostics must be off, stack or full")
         };
         config.DiagnosticsFilter = options.DiagnosticsFilter;
+        config.CompactDiagnostics = options.CompactDiagnostics;
         if (config.DiagnosticsLevel == 0 && !string.IsNullOrEmpty(config.DiagnosticsFilter))
             throw new ArgumentException("--leanaot-diagnostics-filter requires stack or full probes");
         config.InterfaceCallCache = options.InterfaceCallCache;
@@ -776,6 +780,7 @@ internal class Program
                     level = globalServices.Config.DiagnosticsLevel,
                     filter = globalServices.Config.DiagnosticsFilter,
                     bodies = globalServices.Config.DiagnosticBodies,
+                    split_bodies = globalServices.Config.DiagnosticSplitBodies,
                     sites = globalServices.Config.DiagnosticSites,
                     omitted = globalServices.Config.DiagnosticOmitted,
                     coverage = globalServices.Config.DiagnosticBodies + globalServices.Config.DiagnosticOmitted == 0

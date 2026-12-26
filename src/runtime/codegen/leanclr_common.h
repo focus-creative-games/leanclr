@@ -343,6 +343,24 @@ namespace leanclr
 {
 namespace codegen
 {
+#if LEANCLR_DIAG_METHODS
+// Compile-time idle specialization. No ticket, session lookup or exit work.
+struct InactiveAotScope
+{
+    InactiveAotScope(const diagnostics::Body&, const metadata::RtMethodInfo*) noexcept
+    {
+    }
+
+    void success() const noexcept
+    {
+    }
+
+    void site(uint32_t) const noexcept
+    {
+    }
+};
+#endif
+
 template <typename T, typename U>
 inline T native_arg(U value) noexcept
 {

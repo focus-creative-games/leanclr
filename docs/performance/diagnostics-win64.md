@@ -1,5 +1,7 @@
 # LeanCLR D0～D2 诊断开销实测
 
+> 本文保留首版 `cdb8581c` 的数据。后续结果见[优化后的完整矩阵、AOT 机器码分析和同机对照](diagnostics-aot-win64.md)。
+
 Win64，mono-minimal，开发基线 `9f6597af`。本次只涉及该分支。参阅[接口和使用示例](../diagnostics.md)、[设计与目标预算](../profiler-and-diagnostics-design.md)、[逐项数据](data/diagnostics-win64.csv)和[复测脚本](../../scripts/benchmarks/diagnostics.py)。
 
 ## 构建与会话的成本
