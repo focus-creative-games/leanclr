@@ -915,8 +915,19 @@ public static class HotspotFixtures
     public static int Throws(int x) { if (x < 0) throw new ArgumentException(); return x; }
     [MethodImpl(MethodImplOptions.NoInlining)] static T[] New<T>(int length) { return new T[length]; }
 
+    static bool NullTest<T>(T value) { return value == null; }
+    static Type TypeOf<T>() { return typeof(T); }
+    static bool SurvivesCollection(Leaf value, Type type)
+    {
+        GC.Collect();
+        return value.Value == 41 && object.ReferenceEquals(type, TypeOf<Holder<Leaf>[]>());
+    }
+
     public static int Casts()
     {
+        Check(SurvivesCollection(new Leaf { Value = 41 }, typeof(Holder<Leaf>[])));
+        Check(!NullTest(new Pair { Ref = new object() }) && !NullTest(Code.High));
+        Check(NullTest<int?>(null) && !NullTest<int?>(0) && NullTest<string>(null) && !NullTest("ok"));
         object leaf = new Leaf { Value = 13 }, middle = new Middle();
         Check(CastBase(leaf).Value == 13 && CastLeaf(leaf).Value == 13 && IsLeaf(leaf));
         Check(CastBase(middle) != null && !IsLeaf(middle));
@@ -1015,6 +1026,12 @@ public static class HotspotFixtures
     [MethodImpl(MethodImplOptions.NoInlining)] static int Invoke(Func<int, int> f, int x) { return f(x); }
     public static int Errors()
     {
+        try
+        {
+            Check(object.ReferenceEquals(typeof(Holder<int>), TypeOf<Holder<int>>()));
+            if (!NullTest(Throws(-1))) return 10;
+        }
+        catch (ArgumentException) { }
         Func<int> failed = Failed.Read;
         try { failed(); return 8; } catch (TypeInitializationException) { }
         try { failed(); return 9; } catch (TypeInitializationException) { }

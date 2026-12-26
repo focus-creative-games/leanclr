@@ -5,6 +5,7 @@
 
 #include "interpreter.h"
 #include "il_opcodes.h"
+#include "diagnostics/recorder.h"
 #include "vm/class.h"
 #include "metadata/module_def.h"
 #include "metadata/aot_module.h"
@@ -421,9 +422,46 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
         }                                                                                      \
     }
 
+#if LEANCLR_DIAG_METHODS
+#define DIAG_SITE()                                                                                             \
+    do                                                                                                          \
+    {                                                                                                           \
+        if (diagnostics::active)                                                                                \
+            diagnostics::interp_site(static_cast<uint32_t>(reinterpret_cast<const uint8_t*>(ir) - imi->codes)); \
+    } while (0)
+#define DIAG_INVOKE(method, expr) trace_invocation((method), static_cast<uint32_t>(reinterpret_cast<const uint8_t*>(ir) - imi->codes), [&] { return (expr); })
+
+template <class Invoke>
+static RtResultVoid trace_invocation(const metadata::RtMethodInfo* method, uint32_t offset, Invoke invoke)
+{
+    if (!diagnostics::active)
+        return invoke();
+    diagnostics::interp_site(offset);
+    // Ordinary managed callees create their own frames, including virtual adjust thunks.
+    using Type = metadata::RtInvokerType;
+    if (method && (method->invoker_type == Type::Aot || method->invoker_type == Type::AotVirtualAdjustThunk || method->invoker_type == Type::Interpreter ||
+                   method->invoker_type == Type::InterpreterVirtualAdjustThunk))
+        return invoke();
+    static constexpr diagnostics::Body native = {"native!calli", 0, 0};
+    auto ticket = diagnostics::enter_v1(method, method ? nullptr : &native, LEANCLR_DIAG_BRIDGE);
+    auto result = invoke();
+    diagnostics::leave_v1(ticket, result.is_err() ? LEANCLR_DIAG_ERROR : LEANCLR_DIAG_SUCCESS);
+    return result;
+}
+
+#define DIAG_ENTER() run.enter(frame->method)
+#define DIAG_LEAVE() run.leave(LEANCLR_DIAG_SUCCESS)
+#else
+#define DIAG_SITE() ((void)0)
+#define DIAG_INVOKE(method, expr) (expr)
+#define DIAG_ENTER() ((void)0)
+#define DIAG_LEAVE() ((void)0)
+#endif
 #define ENTER_INTERP_FRAME(_method, _frame_base_idx, _next_ip)                                                    \
+    DIAG_SITE();                                                                                                  \
     frame->save(_next_ip);                                                                                        \
     HANDLE_RAISE_RUNTIME_ERROR2(frame, ms.enter_frame_from_interp(_method, eval_stack_base + (_frame_base_idx))); \
+    DIAG_ENTER();                                                                                                 \
     ip = frame->ip;                                                                                               \
     goto method_start;
 
@@ -435,6 +473,7 @@ vm::RtException* get_exception_in_last_throw_flow(InterpFrame* frame, uint32_t i
         vm::execution.lock();                               \
         frame->eval_stack_base->i32 = eval_stack_base->i32; \
     }                                                       \
+    DIAG_LEAVE();                                           \
     frame = ms.leave_frame(sp, frame);                      \
     if (!frame)                                             \
     {                                                       \
@@ -498,12 +537,31 @@ RtResult<const RtStackObject*> Interpreter::resume_exception(const metadata::RtM
     return execute_impl(method, snapshot, slots, il_offset, error, explicit_throw);
 }
 
+#if LEANCLR_DIAG_METHODS
+RtResult<const RtStackObject*> Interpreter::resume_profiled(const metadata::RtMethodInfo* method, const RtStackObject* snapshot, size_t slots,
+                                                            uint32_t il_offset, RtErr error, bool explicit_throw, uint64_t ticket)
+{
+    if (error == RtErr::None || !snapshot || !method || slots < method->total_arg_stack_object_size)
+        RET_ERR(RtErr::InvalidOperation);
+    return execute_impl(method, snapshot, slots, il_offset, error, explicit_throw, ticket);
+}
+#endif
 RtResult<const RtStackObject*> Interpreter::execute_impl(const metadata::RtMethodInfo* method, const RtStackObject* params, size_t snapshot_slots,
-                                                         uint32_t il_offset, RtErr error, bool explicit_throw)
+                                                         uint32_t il_offset, RtErr error, bool explicit_throw
+#if LEANCLR_DIAG_METHODS
+                                                         ,
+                                                         uint64_t ticket
+#endif
+)
 {
     MachineState& ms = MachineState::get_global_machine_state();
     MachineStateSavePoint sp(ms);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL3(InterpFrame*, frame, ms.enter_frame_from_native(method, params));
+#if LEANCLR_DIAG_METHODS
+    diagnostics::InterpRun run;
+    if (error == RtErr::None)
+        run.enter(method);
+#endif
 
 #if LEANCLR_USE_COMPUTED_GOTO_DISPATCHER
 #include "generated/interpreter_dispatch.inc"
@@ -526,6 +584,10 @@ RtResult<const RtStackObject*> Interpreter::execute_impl(const metadata::RtMetho
             }
         if (!entry || entry->code_offset >= info->code_size)
             RET_ERR(RtErr::InvalidOperation);
+#if LEANCLR_DIAG_METHODS
+        if (!diagnostics::handoff(ticket, il_offset))
+            run.enter(method);
+#endif
         std::memcpy(frame->eval_stack_base, params, snapshot_slots * sizeof(RtStackObject));
         ip = info->codes + entry->code_offset;
         frame->save(ip);
@@ -653,6 +715,9 @@ unwind_exception_handler:
             if (!handled)
             {
                 pop_all_flow_of_cur_frame_exclude_last(frame);
+#if LEANCLR_DIAG_METHODS
+                run.leave(LEANCLR_DIAG_ERROR);
+#endif
                 frame = ms.leave_frame(sp, frame);
                 if (!frame)
                 {

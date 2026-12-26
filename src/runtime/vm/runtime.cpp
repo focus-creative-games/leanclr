@@ -29,6 +29,7 @@
 #include "metadata/metadata_cache.h"
 #include "metadata/module_def.h"
 #include "metadata/aot_module.h"
+#include "diagnostics/recorder.h"
 #include "alloc/general_allocation.h"
 #include "alloc/scoped_buffer.h"
 #include "alloc/metadata_allocation.h"
@@ -513,6 +514,9 @@ void Runtime::shutdown()
                                             context.machine->get_frame_stack_top() || context.thread != Thread::get_main_thread() || !stop_services()))
         return;
     GC::disable();
+#if LEANCLR_DIAGNOSTICS
+    diagnostics::shutdown();
+#endif
     Environment::shutdown();
     runtime_state = State::Stopped;
     if (context.owns)

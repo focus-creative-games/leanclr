@@ -12,6 +12,11 @@ namespace LeanAOT.ToCpp
 {
     partial class MethodWriterBase
     {
+        private static bool IsEmptyObjectConstructor(MethodDef method) =>
+            method != null && method.IsInstanceConstructor && method.DeclaringType.FullName == "System.Object"
+            && (method.Module.IsCoreLibraryModule == true || method.Module.Assembly?.Name == "mscorlib")
+            && method.MethodSig.Params.Count == 0;
+
         private bool TryEmitCallInstrinsic(Instruction inst, MethodDetail methodDetail, Func<string> methodVarNameProvider, List<EvalVariable> args, EvalVariable retVar)
         {
             MethodDef methodDef = methodDetail.MethodDef;
@@ -54,9 +59,9 @@ namespace LeanAOT.ToCpp
             {
             case "Object":
             {
-                if (methodName == VmFunctionNames.Ctor)
+                if (IsEmptyObjectConstructor(methodDef))
                 {
-                    // System.Object's .ctor is an empty method, we can just ignore the call to it.
+                    // No managed invocation or safepoint remains after lowering.
                     return true;
                 }
                 break;

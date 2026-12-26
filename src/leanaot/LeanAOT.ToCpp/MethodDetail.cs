@@ -241,7 +241,12 @@ namespace LeanAOT.ToCpp
         public string GenerateMethodDeclaring(string overrideMethodName = null)
         {
             string attributes = _methodDef != null && (_methodDef.ImplAttributes & MethodImplAttributes.NoInlining) != 0 ? "LEANCLR_CODEGEN_NOINLINE " : "";
-            return $"{attributes}{(UsesStatusOut ? "leanclr::RtErr" : MethodGenerationUtil.GetResultTypeName(_retType))} {overrideMethodName ?? _uniqueName}({CreateMethodParameters()}){ConstStrings.CppFunctionNoexcept}";
+            return attributes + GenerateSignature(overrideMethodName ?? _uniqueName);
+        }
+
+        internal string GenerateSignature(string name)
+        {
+            return $"{(UsesStatusOut ? "leanclr::RtErr" : MethodGenerationUtil.GetResultTypeName(_retType))} {name}({CreateMethodParameters()}){ConstStrings.CppFunctionNoexcept}";
         }
 
         public string GenerateVirtualMethodDeclaring()

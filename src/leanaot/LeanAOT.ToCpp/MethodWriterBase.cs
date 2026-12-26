@@ -267,8 +267,7 @@ namespace LeanAOT.ToCpp
         {
             _headWriter.AddLine();
             _headWriter.AddLine($"// Method: {_method.FullName}");
-            _headWriter.AddLine(_method.GenerateMethodDeclaring());
-            _headWriter.AddLine("{");
+            WriteDiagnosticHeader();
         }
 
         private void WriteLocalDeclarations(bool initLocals)
@@ -285,6 +284,7 @@ namespace LeanAOT.ToCpp
         void WriteMethodEnd()
         {
             _tailWriter.AddLine("}");
+            if (_splitDiagnostics) WriteDiagnosticDispatch();
         }
 
         void WriteDeferredCode()
@@ -365,6 +365,7 @@ namespace LeanAOT.ToCpp
 
             _tailWriter.IncreaseIndent();
             _tailWriter.AddLine($"{GetHanleReturnValueLabelName()}:");
+            if (_diagnosticScope) _tailWriter.AddLine("___diag.success();");
             if (!_method.IsVoidReturn)
             {
                 _tailWriter.AddLine(_method.UsesStatusOut ? $"*__aot_ret = {GetRetVariableName()}; return leanclr::RtErr::None;" : $"{VmFunctionNames.RET_VALUE}({GetRetVariableName()});");
@@ -3316,8 +3317,9 @@ namespace LeanAOT.ToCpp
 
                 var runStackDatas = state.runStackDatas;
                 runStackDatas.AddRange(state.inputStackDatas);
-                foreach (var inst in block.instructions)
+                for (int index = 0; index < block.instructions.Count; ++index)
                 {
+                    var inst = block.instructions[index];
                     if (_dontCleanPrefixInBeforeNextInstruction)
                     {
                         _dontCleanPrefixInBeforeNextInstruction = false;
@@ -3399,7 +3401,17 @@ namespace LeanAOT.ToCpp
                     string instComment = Encoding.ASCII.GetString(Encoding.ASCII.GetBytes(inst.ToString()));
                     _bodyWriter.AddLine($"// {instComment}");
                     if (ExceptionHandoff) _bodyWriter.AddLine($"___eh_ip = {inst.Offset};");
-                    WriteRootSnapshot(inst);
+                    // A direct call to the empty object constructor lowers to no code.
+                    // Keep the snapshot if a null check could still transfer control.
+                    bool elided = inst.OpCode.Code == Code.Call && inflatedMethod.Name == VmFunctionNames.Ctor
+                        && IsEmptyObjectConstructor(_metadataService.GetMethodDetail(inflatedMethod).MethodDef);
+                    if (!elided || ExceptionHandoff || (_globalConfig.EmitNullChecks && _globalConfig.EmitNullCheckBeforeCallInstanceMethod))
+                        WriteRootSnapshot(inst);
+                    if (!elided && _diagnosticScope && _globalConfig.DiagnosticsLevel == 2 && inst.OpCode.FlowControl == FlowControl.Call)
+                    {
+                        _bodyWriter.AddLine($"___diag.site({inst.Offset}u);");
+                        _globalConfig.DiagnosticSites++;
+                    }
                     switch (inst.OpCode.Code)
                     {
                     case Code.Nop: break;
@@ -4047,7 +4059,8 @@ namespace LeanAOT.ToCpp
                     }
                     case Code.Box:
                     {
-                        EmitBox(inst, inflatedType);
+                        if (!TryFoldBoxNull(block, ref index, inflatedType))
+                            EmitBox(inst, inflatedType);
                         break;
                     }
                     case Code.Throw:
@@ -4227,7 +4240,8 @@ namespace LeanAOT.ToCpp
                     }
                     case Code.Ldtoken:
                     {
-                        EmitLdToken(inst, inflatedTokenOperand, inlineToken);
+                        if (!TryFuseTypeOf(block, ref index, inflatedTokenOperand))
+                            EmitLdToken(inst, inflatedTokenOperand, inlineToken);
                         break;
                     }
                     case Code.Endfinally:
