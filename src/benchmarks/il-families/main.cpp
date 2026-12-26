@@ -10,6 +10,8 @@
 #include "vm/runtime.h"
 #include "vm/settings.h"
 #include "profile/profile.h"
+#include "interp/instruction_passes.h"
+#include "interp/interpreter.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -55,7 +57,9 @@ static void require(bool ok, const char* message)
 
 int main(int argc, char** argv)
 {
-    require(argc == 5, "Usage: il-host managed-dir method iterations seed");
+    require(argc == 5 || (argc == 6 && std::strcmp(argv[5], "--no-passes") == 0), "Usage: il-host managed-dir method iterations seed [--no-passes]");
+    if (argc == 6)
+        interp::InstructionPasses::enabled = 0;
     library_path = argv[1];
     int n = std::atoi(argv[3]);
     uint32_t seed = static_cast<uint32_t>(std::strtoul(argv[4], nullptr, 10));
@@ -76,8 +80,17 @@ int main(int argc, char** argv)
 #ifndef BENCH_AOT
     require(!aot, "Interpreter host unexpectedly registered AOT");
 #endif
+    auto cold_start = std::chrono::steady_clock::now();
+    if (!aot && !method->interp_data)
+        require(interp::Interpreter::init_interpreter_method(method).is_ok(), "Translate entry");
+    auto cold_end = std::chrono::steady_clock::now();
     int warm_n = n < 16384 ? n : 16384;
     const void* warm_args[] = {&warm_n, &seed};
+    int one = 1;
+    const void* first_args[] = {&one, &seed};
+    auto first_start = std::chrono::steady_clock::now();
+    require(vm::Runtime::invoke_with_run_cctor(method, nullptr, first_args).is_ok(), "First call");
+    auto first_end = std::chrono::steady_clock::now();
     for (int w = 0; w < 3; ++w)
         require(vm::Runtime::invoke_with_run_cctor(method, nullptr, warm_args).is_ok(), "Warmup");
     const void* args[] = {&n, &seed};
@@ -90,8 +103,11 @@ int main(int argc, char** argv)
     uint32_t checksum = *reinterpret_cast<const uint32_t*>(result.unwrap() + 1);
     double ns = std::chrono::duration<double, std::nano>(end - start).count() / n;
     std::printf("{\"workload\":\"%s\",\"iterations\":%d,\"checksum\":\"%u\",\"ns_per_op\":%.6f,\"entry\":\"%s\",\"interpreted_ir\":%s,\"gc_count_delta\":%d,"
-                "\"used_bytes_delta\":%lld}\n",
+                "\"used_bytes_delta\":%lld,\"ir_bytes\":%u,\"translate_ns\":%lld,\"first_ns\":%lld}\n",
                 argv[2], n, checksum, ns, aot ? "aot" : "interpreter", method->interp_data ? "true" : "false",
-                gc::GarbageCollector::get_collection_count() - before_gc, static_cast<long long>(gc::GarbageCollector::get_used_size() - before_bytes));
+                gc::GarbageCollector::get_collection_count() - before_gc, static_cast<long long>(gc::GarbageCollector::get_used_size() - before_bytes),
+                method->interp_data ? method->interp_data->code_size : 0u,
+                static_cast<long long>(std::chrono::duration_cast<std::chrono::nanoseconds>(cold_end - cold_start).count()),
+                static_cast<long long>(std::chrono::duration_cast<std::chrono::nanoseconds>(first_end - first_start).count()));
     return 0;
 }

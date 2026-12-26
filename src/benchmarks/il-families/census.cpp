@@ -2,6 +2,8 @@
 #include "host/services.h"
 #include "interp/il_opcodes.h"
 #include "interp/interpreter.h"
+#include "interp/instruction_passes.h"
+#include <chrono>
 #include "interp/ll_opcodes.h"
 #include "metadata/module_def.h"
 #include "vm/assembly.h"
@@ -47,7 +49,14 @@ int main(int argc, char** argv)
 {
     if (argc < 3)
         return 1;
+    if (std::strcmp(argv[argc - 1], "--no-passes") == 0)
+    {
+        interp::InstructionPasses::enabled = 0;
+        --argc;
+    }
     paths.assign(argv + 2, argv + argc);
+    long long translate_ns = 0;
+    size_t bytes = 0;
     if (!host::Services::set_file_loader(load) || vm::Runtime::initialize().is_err())
         return 1;
     auto assembly = vm::Assembly::load_by_name(argv[1]);
@@ -88,7 +97,9 @@ int main(int argc, char** argv)
             std::printf("M %u %zu open_generic\n", rid, count);
             continue;
         }
+        auto start = std::chrono::steady_clock::now();
         auto info = interp::Interpreter::init_interpreter_method(method.unwrap());
+        translate_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
         if (info.is_err())
         {
             std::printf("M %u %zu transform_%d\n", rid, count, static_cast<int>(info.unwrap_err()));
@@ -96,6 +107,7 @@ int main(int argc, char** argv)
         }
         const auto* pc = info.unwrap()->codes;
         size_t remaining = info.unwrap()->code_size;
+        bytes += remaining;
         while (remaining)
         {
             uint16_t code;
@@ -121,6 +133,7 @@ int main(int argc, char** argv)
         }
         std::printf("M %u %zu ok\n", rid, count);
     }
+    std::fprintf(stderr, "%zu %lld\n", bytes, translate_ns);
     for (size_t i = 0; i < 512; ++i)
         if (cil[i])
             std::printf("C %zu %llu\n", i, cil[i]);

@@ -3312,8 +3312,9 @@ namespace LeanAOT.ToCpp
 
                 var runStackDatas = state.runStackDatas;
                 runStackDatas.AddRange(state.inputStackDatas);
-                foreach (var inst in block.instructions)
+                for (int index = 0; index < block.instructions.Count; ++index)
                 {
+                    var inst = block.instructions[index];
                     if (_dontCleanPrefixInBeforeNextInstruction)
                     {
                         _dontCleanPrefixInBeforeNextInstruction = false;
@@ -4043,7 +4044,8 @@ namespace LeanAOT.ToCpp
                     }
                     case Code.Box:
                     {
-                        EmitBox(inst, inflatedType);
+                        if (!TryFoldBoxNull(block, ref index, inflatedType))
+                            EmitBox(inst, inflatedType);
                         break;
                     }
                     case Code.Throw:
@@ -4223,7 +4225,8 @@ namespace LeanAOT.ToCpp
                     }
                     case Code.Ldtoken:
                     {
-                        EmitLdToken(inst, inflatedTokenOperand, inlineToken);
+                        if (!TryFuseTypeOf(block, ref index, inflatedTokenOperand))
+                            EmitLdToken(inst, inflatedTokenOperand, inlineToken);
                         break;
                     }
                     case Code.Endfinally:

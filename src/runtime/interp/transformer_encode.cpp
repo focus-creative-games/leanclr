@@ -1,4 +1,5 @@
 #include "transformer.h"
+#include "instruction_passes.h"
 #include "metadata/module_def.h"
 #include "utils/platform.h"
 #include "vm/field.h"
@@ -87,12 +88,50 @@ RtResultVoid Transformer::append_instruction(InstructionOperands& operands)
     RET_VOID_OK();
 }
 
+// I4 and I8 copies preserve all bits they write (including floating point
+// and reference slots). Narrow loads, extension and multi-slot moves do not.
+template <typename Store, typename Load>
+static bool is_redundant_reload(const EncodedInstruction* store, const EncodedInstruction* load)
+{
+    const auto* a = reinterpret_cast<const Store*>(store->data());
+    const auto* b = reinterpret_cast<const Load*>(load->data());
+    return a->src == b->dst && a->dst == b->src;
+}
+
+void InstructionPasses::remove_redundant_copies(BasicBlock& block)
+{
+    auto& instructions = block.insts;
+    const size_t count = instructions.size();
+    if (count < 2)
+        return;
+    size_t kept = 0;
+    auto previous = OpCodeEnum::Illegal;
+    for (size_t i = 0; i < count; ++i)
+    {
+        auto* inst = instructions[i];
+        const auto op = static_cast<OpCodeEnum>(*reinterpret_cast<const uint16_t*>(inst->data()));
+        if ((op == OpCodeEnum::LdLocI4 && previous == OpCodeEnum::StLocI4 && is_redundant_reload<ll::StLocI4, ll::LdLocI4>(instructions[kept - 1], inst)) ||
+            (op == OpCodeEnum::LdLocI8 && previous == OpCodeEnum::StLocI8 && is_redundant_reload<ll::StLocI8, ll::LdLocI8>(instructions[kept - 1], inst)))
+            continue;
+        if (kept != i)
+            *instructions.get_mut_ref(kept) = inst;
+        ++kept;
+        previous = op;
+    }
+    instructions.resize_uninitialized(kept);
+}
+
 RtResultVoid Transformer::build_codes(RtInterpMethodInfo* interp_method)
 {
     size_t byte_size = 0;
     size_t instruction_count = 0;
+    // Keep every original location for debugging and AOT exception handoff.
+    metadata::PdbImage* pdb = _mod->get_pdb_image();
+    const bool resume = !_method_body->exception_clauses.empty() && _method->invoker_type == metadata::RtInvokerType::Aot;
+    const uint32_t passes = pdb || resume ? 0 : InstructionPasses::enabled;
     for (BasicBlock* block = _basic_blocks; block; block = block->next_bb)
     {
+        InstructionPasses::run(*block, passes);
         block->ir_offset = static_cast<int32_t>(byte_size);
         instruction_count += block->insts.size();
         for (EncodedInstruction* inst : block->insts)
@@ -119,12 +158,9 @@ RtResultVoid Transformer::build_codes(RtInterpMethodInfo* interp_method)
     auto* codes = pool.calloc_any<uint8_t>(byte_size);
     interp_method->codes = codes;
     interp_method->code_size = static_cast<uint32_t>(byte_size);
-    metadata::PdbImage* pdb = _mod->get_pdb_image();
     auto* mappings = pdb ? pool.calloc_any<metadata::IR2ILMapEntry>(instruction_count) : nullptr;
     // Ordinary interpreted methods do not pay for AOT deoptimization metadata.
-    auto* resume_entries = !_method_body->exception_clauses.empty() && _method->invoker_type == metadata::RtInvokerType::Aot
-                               ? pool.calloc_any<RtInterpResumeEntry>(instruction_count)
-                               : nullptr;
+    auto* resume_entries = resume ? pool.calloc_any<RtInterpResumeEntry>(instruction_count) : nullptr;
     uint32_t resume_count = 0;
     size_t index = 0;
     for (BasicBlock* block = _basic_blocks; block; block = block->next_bb)

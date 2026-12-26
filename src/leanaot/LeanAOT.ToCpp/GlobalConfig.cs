@@ -19,6 +19,9 @@ namespace LeanAOT.ToCpp
         public bool PackedInt32AotReturns { get; set; }
         public bool StatusOutAotReturns { get; set; }
         public bool ShareReferenceGenerics { get; set; }
+        public bool DisableBoxNullFolding { get; set; }
+        public bool DisableTypeOfFusion { get; set; }
+        public InstructionOptimizationStats InstructionOptimizations { get; } = new();
 
         public bool InterfaceCallCache { get; set; }
         public int InterfaceCallCacheEntries { get; set; } = 1;

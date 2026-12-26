@@ -128,6 +128,12 @@ internal class Program
         [Option("leanaot-share-reference-generics", HelpText = "Share metadata-independent generic reference bodies; keep actual runtime contexts and specialized fallback.")]
         public bool ShareReferenceGenerics { get; set; }
 
+        [Option("leanaot-disable-box-null-folding", HelpText = "Keep boxing before null tests.")]
+        public bool DisableBoxNullFolding { get; set; }
+
+        [Option("leanaot-disable-typeof-fusion", HelpText = "Keep calls to Type.GetTypeFromHandle.")]
+        public bool DisableTypeOfFusion { get; set; }
+
         [Option("leanaot-interface-call-cache", HelpText = "Opt-in bounded stack-local target caches for interface callsites in loops.")]
         public bool InterfaceCallCache { get; set; }
 
@@ -563,6 +569,8 @@ internal class Program
         config.PackedInt32AotReturns = options.PackedInt32AotReturns;
         config.StatusOutAotReturns = options.StatusOutAotReturns;
         config.ShareReferenceGenerics = options.ShareReferenceGenerics;
+        config.DisableBoxNullFolding = options.DisableBoxNullFolding;
+        config.DisableTypeOfFusion = options.DisableTypeOfFusion;
         config.InterfaceCallCache = options.InterfaceCallCache;
         config.InterfaceCallCacheEntries = options.InterfaceCallCacheEntries;
         config.ProfiledInterfaceCaches = options.ProfiledInterfaceCaches;
@@ -746,6 +754,7 @@ internal class Program
             System.Text.Json.JsonSerializer.Serialize(new
             {
                 schema = 1,
+                instruction_optimizations = globalServices.Config.InstructionOptimizations,
                 max_instances = manifestArgs.MaxGenericInstances,
                 max_depth = manifestArgs.MaxGenericDepth,
                 return_protocol = globalServices.Config.LightweightAotReturns ? "lightweight-void-reference" : "result",
