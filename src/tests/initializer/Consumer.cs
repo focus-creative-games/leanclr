@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -166,5 +167,21 @@ public static class Consumer
         if (Vector128.IsHardwareAccelerated || Vector128<float>.Count != 4 || Vector128<double>.Count != 2 ||
             f.GetElement(1) != -2f || f.GetElement(3) != 4f || d.GetElement(1) != -2.25 || i.GetElement(2) != 3)
             throw new Exception("Vector128 lanes");
+    }
+
+    [Mark]
+    public class Parent { }
+    public class Child : Parent { }
+
+    public static void TestReflection()
+    {
+        if (RuntimeFeature.IsDynamicCodeCompiled || RuntimeFeature.IsDynamicCodeSupported || typeof(Parent).Assembly.IsDynamic)
+            throw new Exception("Dynamic code flags");
+        if (!typeof(Parent).GetCustomAttributes(false).OfType<MarkAttribute>().Any() ||
+             typeof(Child).GetCustomAttributes(false).OfType<MarkAttribute>().Any() ||
+            !typeof(Child).GetCustomAttributes(true).OfType<MarkAttribute>().Any())
+            throw new Exception("Default constructor or inherited attributes");
+        if (typeof(int).MakeByRefType().GetCustomAttributes(typeof(MarkAttribute), false).GetType() != typeof(MarkAttribute[]))
+            throw new Exception("Byref attribute type");
     }
 }

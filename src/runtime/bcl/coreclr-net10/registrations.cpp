@@ -1,6 +1,7 @@
 #include "bcl/adapter.h"
 #include "numeric_invokers.h"
 #include "numeric_api.h"
+#include "runtime_features.h"
 #include "trace_flags.h"
 #include <cstdlib>
 #include "pinvokes/coreclr_qcall.h"
@@ -19,6 +20,8 @@ namespace bcl
 {
 void Adapter::register_internal_calls()
 {
+    vm::InternalCalls::register_internal_call("System.Reflection.RuntimeAssembly::GetIsDynamic(System.IntPtr)", nullptr,
+                                              ScalarInvoker<icalls::assembly_is_dynamic>::run);
     vm::InternalCalls::register_internal_call("System.Math::SinCos(System.Double,System.Double*,System.Double*)", nullptr,
                                               ScalarInvoker<icalls::sin_cos<double>>::run);
     vm::InternalCalls::register_internal_call("System.Math::FusedMultiplyAdd(System.Double,System.Double,System.Double)", nullptr,
@@ -145,6 +148,10 @@ void Adapter::register_intrinsics()
     vm::Intrinsics::register_intrinsic("System.MathF::ReciprocalSqrtEstimate(System.Single)", nullptr, ScalarInvoker<intrinsics::reciprocal_sqrt<float>>::run);
     vm::Intrinsics::register_intrinsic("System.Math::ScaleB(System.Double,System.Int32)", nullptr, ScalarInvoker<intrinsics::scale_b<double>>::run);
     vm::Intrinsics::register_intrinsic("System.MathF::ScaleB(System.Single,System.Int32)", nullptr, ScalarInvoker<intrinsics::scale_b<float>>::run);
+    vm::Intrinsics::register_intrinsic("System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeSupported()", nullptr,
+                                       ScalarInvoker<intrinsics::dynamic_code_available>::run);
+    vm::Intrinsics::register_intrinsic("System.Runtime.CompilerServices.RuntimeFeature::get_IsDynamicCodeCompiled()", nullptr,
+                                       ScalarInvoker<intrinsics::dynamic_code_available>::run);
     utils::Vector<vm::IntrinsicEntry> intrinsicEntries;
     intrinsics::IntrinsicStubs::get_intrinsic_entries(intrinsicEntries);
     for (auto entry : intrinsicEntries)
