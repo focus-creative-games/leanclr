@@ -1,5 +1,20 @@
 [
   {
+    "name": "System.Runtime.Intrinsics.Vector128::Create(System.Int32,System.Int32,System.Int32,System.Int32)",
+    "func": "SystemNumericsVector::create128<{returnType}, int32_t, int32_t, int32_t, int32_t>",
+    "header": "bcl/coreclr-net10/intrinsics/system_numerics_vector.h"
+  },
+  {
+    "name": "System.Runtime.Intrinsics.Vector128::Create(System.Double,System.Double)",
+    "func": "SystemNumericsVector::create128<{returnType}, double, double>",
+    "header": "bcl/coreclr-net10/intrinsics/system_numerics_vector.h"
+  },
+  {
+    "name": "System.Runtime.Intrinsics.Vector128::Create(System.Single,System.Single,System.Single,System.Single)",
+    "func": "SystemNumericsVector::create128<{returnType}, float, float, float, float>",
+    "header": "bcl/coreclr-net10/intrinsics/system_numerics_vector.h"
+  },
+  {
     "name": "System.MathF::ScaleB(System.Single,System.Int32)",
     "func": "scale_b<float>",
     "header": "bcl/coreclr-net10/numeric_api.h"

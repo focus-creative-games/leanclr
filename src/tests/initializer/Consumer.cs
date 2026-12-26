@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.Intrinsics;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Collections;
@@ -155,5 +156,15 @@ public static class Consumer
             Math.Log2(8) != 3 || MathF.FusedMultiplyAdd(2, 3, -1) != 5 ||
             Math.SinCos(0).Cos != 1 || MathF.SinCos(0).Sin != 0)
             throw new Exception("Scalar math");
+    }
+
+    public static void TestVectors()
+    {
+        var f = Vector128.Create(1f, -2f, 3f, 4f);
+        var d = Vector128.Create(1.25, -2.25);
+        var i = Vector128.Create(1, -2, 3, 4);
+        if (Vector128.IsHardwareAccelerated || Vector128<float>.Count != 4 || Vector128<double>.Count != 2 ||
+            f.GetElement(1) != -2f || f.GetElement(3) != 4f || d.GetElement(1) != -2.25 || i.GetElement(2) != 3)
+            throw new Exception("Vector128 lanes");
     }
 }
