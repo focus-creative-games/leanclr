@@ -518,7 +518,6 @@ class AotRootScope
 
 RtResult<intptr_t> get_runtime_type_handle(const metadata::RtClass* klass) noexcept;
 
-#if LEANCLR_BCL_CORECLR_NET10
 struct AotResolvedMethod
 {
     const metadata::RtMethodInfo* method = nullptr;
@@ -532,6 +531,15 @@ struct AotResolvedMethod
     }
 };
 
+inline AotResolvedMethod resolve_constrained_method(metadata::RtClass* klass, const metadata::RtMethodInfo* declaration)
+{
+    auto resolved = vm::Method::get_virtual_method_impl_on_klass(klass, declaration);
+    if (resolved.is_err())
+        return {nullptr, resolved.unwrap_err()};
+    return {resolved.unwrap(), RtErr::None};
+}
+
+#if LEANCLR_BCL_CORECLR_NET10
 inline AotResolvedMethod resolve_static_interface_method(metadata::RtClass* klass, const metadata::RtMethodInfo* declaration)
 {
     auto resolved = vm::Method::resolve_static_interface_method(klass, declaration);

@@ -2361,6 +2361,42 @@ namespace LeanAOT.ToCpp
             }
         }
 
+        private void EmitConstrainedValueTypeCall(Instruction inst, ITypeDefOrRef constrainedType, IMethod declMethod, MethodDetail declMethodDetail, IMethod implMethod)
+        {
+            MethodDetail implMethodDetail = _metadataService.GetMethodDetail(implMethod);
+            _forwardDeclaration.AddMethodForwardDeclaration(implMethod);
+
+            int paramCount = implMethodDetail.ParamCountIncludeThis;
+            bool hasReturnValue = !implMethodDetail.IsVoidReturn;
+            var args = new List<EvalVariable>(_curState.runStackDatas.GetRange(_curState.runStackDatas.Count - paramCount, paramCount));
+            EmitCheckNotNull(inst, args[0]);
+            Pop(paramCount);
+
+            EvalVariable retVar = null;
+            if (hasReturnValue)
+            {
+                retVar = PushStack(implMethodDetail.RetType);
+                _bodyWriter.AddLine($"{GetTypeName(retVar)} {GetEvalVariableName(retVar)};");
+            }
+
+            string resolvedMethodExpr = null;
+            Func<string> methodVarNameProvider = () =>
+            {
+                if (resolvedMethodExpr == null)
+                {
+                    var typeVar = _runtimeResolvedMetadatas.GetTypeVariable(constrainedType, _metadataService.GetTypeDetail(constrainedType));
+                    var declVar = _runtimeResolvedMetadatas.GetMethodVariable(declMethod, declMethodDetail);
+                    var cached = typeVar.GetConstrainedMethodSubVariable(declVar);
+                    var actual = NewEvalVariable(EvalDataType.I, null);
+                    EmitDeclaringAssignOrThrow(inst, actual, cached.FullReferenceVariableName + ".result()");
+                    resolvedMethodExpr = $"reinterpret_cast<const leanclr::metadata::RtMethodInfo*>({GetEvalVariableName(actual)})";
+                }
+                return resolvedMethodExpr;
+            };
+
+            EmitCallCommon(inst, implMethodDetail, methodVarNameProvider, args, retVar);
+        }
+
         private void EmitCallVirt(Instruction inst, IMethod method, uint token)
         {
             var methodDetail = _metadataService.GetMethodDetail(method);
@@ -2379,7 +2415,13 @@ namespace LeanAOT.ToCpp
                     // FIXME: we should emitcall for generic method here
                     if (IsTypeImplementConstraintedMethod(constaintedType, methodDetail, out IMethod implMethod) && implMethod.IsMethodDef)
                     {
-                        // for constrained callvirt on value type, we can treat it as direct call since the this pointer is already a pointer to the value type and no null check is needed
+                        // for constrained callvirt on value type, we can treat it as direct call since the this pointer is already a pointer to the value type and no null check is needed.
+                        // When implMethod is defined in a different module from _method, its MethodDef token (0x06xxxxxx) cannot be resolved against _method.Module.
+                        if (implMethod.Module != _method.Module)
+                        {
+                            EmitConstrainedValueTypeCall(inst, constaintedType, method, methodDetail, implMethod);
+                            return;
+                        }
                         EmitCall(inst, implMethod, token, true);
                         return;
                     }

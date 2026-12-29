@@ -146,6 +146,18 @@ namespace LeanAOT.ToCpp
             return variable;
         }
 
+        public SubRuntimeResolvedVariable GetConstrainedMethodSubVariable(RuntimeResolvedVariable declaration)
+        {
+            string key = $"constrained_method_{declaration.varId}";
+            if (subVariables.TryGetValue(key, out var variable)) return variable;
+            string name = $"{GetVariableName()}_{key}";
+            variable = new SubRuntimeResolvedVariable(key, name, $"{owner.GetSubResolveMetadatasVariableName()}.{name}",
+                "leanclr::codegen::AotResolvedMethod",
+                $"leanclr::codegen::resolve_constrained_method({GetFullReferenceVariableName()}, {declaration.GetFullReferenceVariableName()})");
+            subVariables.Add(key, variable);
+            return variable;
+        }
+
         // public string ResolveCode()
         // {
         //     if (value is string str)
@@ -241,6 +253,10 @@ namespace LeanAOT.ToCpp
 
         public RuntimeResolvedVariable GetMethodVariable(IMethod method, MethodDetail methodDetail)
         {
+            if (method is MethodDef md && md.Module != _method.Module && !_method.HasOriginalToken(method))
+            {
+                throw new Exception($"Cross-module MethodDef token 0x{md.MDToken.Raw:X8} ({md.FullName}) cannot be resolved in module {_method.Module.Name} for {_method.FullName}");
+            }
             uint token = _method.GetMetadataToken(method);
             if (!_tokenVariables.TryGetValue(token, out var variable))
             {
@@ -252,6 +268,10 @@ namespace LeanAOT.ToCpp
 
         public RuntimeResolvedVariable GetTypeVariable(ITypeDefOrRef type, TypeDetail typeDetail)
         {
+            if (type is TypeDef td && td.Module != _method.Module && !_method.HasOriginalToken(type))
+            {
+                throw new Exception($"Cross-module TypeDef token 0x{td.MDToken.Raw:X8} ({td.FullName}) cannot be resolved in module {_method.Module.Name} for {_method.FullName}");
+            }
             uint token = _method.GetMetadataToken(type);
             if (!_tokenVariables.TryGetValue(token, out var variable))
             {
@@ -263,6 +283,10 @@ namespace LeanAOT.ToCpp
 
         public RuntimeResolvedVariable GetFieldVariable(IField field, FieldDetail fieldDetail)
         {
+            if (field is FieldDef fd && fd.Module != _method.Module && !_method.HasOriginalToken(field))
+            {
+                throw new Exception($"Cross-module FieldDef token 0x{fd.MDToken.Raw:X8} ({fd.FullName}) cannot be resolved in module {_method.Module.Name} for {_method.FullName}");
+            }
             uint token = _method.GetMetadataToken(field);
             if (!_tokenVariables.TryGetValue(token, out var variable))
             {
