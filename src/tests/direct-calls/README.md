@@ -28,3 +28,10 @@ The native tests in `icall-abi.cpp` check argument and result handling without
 executing arbitrary generated probes. Use the normal dynamic P/Invoke settings
 for this target. Forcing every system import to be internal conflicts with
 Windows SDK and CRT declarations.
+
+For unfiltered Win64 CoreLib generation, add `--whole-corelib` to the command
+above. This omits the AOT rule file, compiles all generated C++ files and
+links the ABI test. Default generic limits and runtime fallback policies
+still apply. Use `--build-root <directory>` for a separate directory per
+branch if the source drive is short on space. The compiler also uses the
+`TEMP` and `TMP` directories. See the [Win64 results](../../../docs/performance/corelib-aot-win64.md).

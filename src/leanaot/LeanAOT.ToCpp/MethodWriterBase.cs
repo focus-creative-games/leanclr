@@ -1871,7 +1871,10 @@ namespace LeanAOT.ToCpp
             var inflatedTypeSig = _method.InflateType(type.ToTypeSig());
             var retVar = PushStack(inflatedTypeSig);
             string typeName = GetExactTypeName(inflatedTypeSig);
-            _bodyWriter.AddLine($"{typeName} {GetEvalVariableName(retVar)} = *({typeName}*){GetEvalVariableName(addressVar)};");
+            // Read the storage type, then normalize to the evaluation stack (e.g. TClass* -> RtObject*).
+            string stackType = GetTypeName(retVar);
+            string load = $"*({typeName}*){GetEvalVariableName(addressVar)}";
+            _bodyWriter.AddLine($"{stackType} {GetEvalVariableName(retVar)} = {MayFoldCast(typeName, stackType, load)};");
         }
 
         private void EmitStObj(Instruction inst, ITypeDefOrRef type)
@@ -2726,7 +2729,12 @@ namespace LeanAOT.ToCpp
             }
             else if (objVar.type == EvalDataType.ValueType)
             {
-                loadFieldExpr = $"({GetEvalVariableExprWithCast(objVar, GetExactTypeName(fd.ParentType, true))}).{fd.Name}";
+                string declaringType = GetExactTypeName(fd.ParentType, true);
+                // TypedReference has a VM representation on the stack and a metadata-defined field layout.
+                string receiver = GetTypeName(objVar) == ConstStrings.TypedByRefTypeName
+                    ? $"leanclr::codegen::adapt_runtime_argument<{declaringType}>({GetEvalVariableName(objVar)})"
+                    : GetEvalVariableExprWithCast(objVar, declaringType);
+                loadFieldExpr = $"({receiver}).{fd.Name}";
             }
             else
             {
