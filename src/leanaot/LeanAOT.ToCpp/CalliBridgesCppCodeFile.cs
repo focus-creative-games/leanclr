@@ -78,121 +78,207 @@ sealed class CalliBridgesCppCodeFile
         else if (conv != 1 && conv != 2) throw new NotSupportedException("unsupported-native-convention");
         return new Bridge(Type(ret, true), sig.Params.Select(p => Type(p)).ToList());
     }
-    void Scan(MethodDef method, GenericArgumentContext context = null)
+    int dependentSites;
+    int instanceCount;
+    int maxDepth;
+
+    static bool IsNative(Instruction instruction) =>
+        instruction.OpCode.Code == Code.Calli && ((byte)((MethodSig)instruction.Operand).CallingConvention & 15) != 0;
+
+    void Record(MethodDef method, Instruction instruction, GenericArgumentContext context = null)
     {
-        if (!method.HasBody) return;
-        foreach (var instruction in method.Body.Instructions)
+        var sig = (MethodSig)instruction.Operand;
+        try
         {
-            if (instruction.OpCode.Code != Code.Calli) continue;
-            var sig = (MethodSig)instruction.Operand;
-            if (((byte)sig.CallingConvention & 15) == 0) continue;
-            try
-            {
-                if (context != null) sig = MetaUtil.InflateMethodSig(sig, context);
-                var bridge = Parse(sig); bridges.TryAdd(bridge.Key, bridge);
-                sites.Add(new { method = method.FullName, offset = instruction.Offset, signature = bridge.Key, status = "generated" });
-            }
-            catch (NotSupportedException e) { sites.Add(new { method = method.FullName, offset = instruction.Offset, signature = sig.ToString(), status = e.Message }); }
+            if (context != null) sig = MetaUtil.InflateMethodSig(sig, context);
+            var bridge = Parse(sig);
+            bridges.TryAdd(bridge.Key, bridge);
+            sites.Add(new { method = method.FullName, offset = instruction.Offset, signature = bridge.Key, status = "generated" });
+        }
+        catch (NotSupportedException e)
+        {
+            sites.Add(new { method = method.FullName, offset = instruction.Offset, signature = sig.ToString(), status = e.Message });
         }
     }
-    public void Generate(string directory, Manifest manifest)
+
+    // A closed signature needs one bridge even if its enclosing method is never AOT compiled.
+    // Only sites mentioning !n or !!n need a context. Avoid building a call graph in the common case.
+    void Collect(Manifest manifest)
     {
         var inputs = manifest.AssemblyPlans.Values.Select(p => p.Module).ToHashSet();
-        var planned = manifest.GenericMethodPlans.Select(p => p.Method.ResolveMethodDef()).ToHashSet();
-        // Determine reachability on method definitions before expanding type arguments.
-        // Unrelated expanding recursion (for example Grow<T> -> Grow<T[]>) must
-        // not consume the native calli census budget.
-        bool HasNativeCalli(MethodDef method) => method?.Body?.Instructions.Any(i =>
-            i.OpCode.Code == Code.Calli && ((byte)((MethodSig)i.Operand).CallingConvention & 15) != 0) == true;
-        bool Eligible(MethodDef method) => method?.Body != null &&
-            (inputs.Contains(method.Module) || planned.Contains(method) || HasNativeCalli(method));
-        var definitions = new HashSet<MethodDef>();
-        var pendingDefinitions = new Queue<MethodDef>();
-        var callers = new Dictionary<MethodDef, HashSet<MethodDef>>();
-        var nativeReachable = new HashSet<MethodDef>();
-        void AddDefinition(MethodDef method)
+        var external = manifest.GenericMethodPlans.Select(p => p.Method.ResolveMethodDef())
+            .Where(m => m?.Body != null && !inputs.Contains(m.Module)).ToHashSet();
+        var dependencies = new Queue<MethodDef>(external);
+        var templates = new Dictionary<MethodDef, List<Instruction>>();
+
+        void Inspect(MethodDef method, bool input)
         {
-            if (Eligible(method) && definitions.Add(method)) pendingDefinitions.Enqueue(method);
-        }
-        foreach (var module in inputs)
-            foreach (var type in module.GetTypes()) foreach (var method in type.Methods) AddDefinition(method);
-        foreach (var method in planned) AddDefinition(method);
-        while (pendingDefinitions.Count > 0)
-        {
-            var method = pendingDefinitions.Dequeue();
-            if (HasNativeCalli(method)) nativeReachable.Add(method);
-            void AddDependency(MethodDef dependency, MethodDef caller = null)
-            {
-                if (!Eligible(dependency)) return;
-                AddDefinition(dependency);
-                if (!callers.TryGetValue(dependency, out var parents)) callers.Add(dependency, parents = new());
-                parents.Add(caller ?? method);
-            }
+            if (method?.Body == null) return;
             foreach (var instruction in method.Body.Instructions)
             {
-                if (instruction.Operand is IMethod target && target.IsMethod)
+                if (IsNative(instruction))
                 {
-                    var targetDefinition = target.ResolveMethodDef();
-                    AddDependency(targetDefinition);
-                    if (targetDefinition != null && inputs.Contains(targetDefinition.Module) && targetDefinition.DeclaringType.HasGenericParameters)
-                        foreach (var member in targetDefinition.DeclaringType.Methods.Where(m => !m.HasGenericParameters)) AddDependency(member, targetDefinition);
-                }
-                else if (instruction.Operand is IField field && field.IsField)
-                {
-                    var cctor = field.DeclaringType.ResolveTypeDef()?.FindStaticConstructor();
-                    AddDependency(cctor);
-                    if (cctor != null && inputs.Contains(cctor.Module) && cctor.DeclaringType.HasGenericParameters)
-                        foreach (var member in cctor.DeclaringType.Methods.Where(m => !m.HasGenericParameters)) AddDependency(member, cctor);
-                }
-            }
-        }
-        var pendingReachable = new Queue<MethodDef>(nativeReachable);
-        while (pendingReachable.Count > 0)
-            if (callers.TryGetValue(pendingReachable.Dequeue(), out var parents))
-                foreach (var parent in parents) if (nativeReachable.Add(parent)) pendingReachable.Enqueue(parent);
-        var closedClasses = new HashSet<string>(StringComparer.Ordinal);
-        var queue = new Queue<(IMethod Method, int Depth)>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        void Consider(IMethod candidate, int depth)
-        {
-            if (candidate == null || !candidate.IsMethod) return;
-            var def = candidate.ResolveMethodDef();
-            if (def?.Body == null) return;
-            if (!nativeReachable.Contains(def)) return;
-            var context = MetaUtil.GetMethodGenericArgumentContext(candidate);
-            if ((context?.typeArgsStack?.Count ?? 0) == 0 && (context?.methodArgsStack?.Count ?? 0) == 0) return;
-            if ((context.typeArgsStack ?? new List<TypeSig>()).Concat(context.methodArgsStack ?? new List<TypeSig>()).Any(t => t.ContainsGenericParameter)) return;
-            if (!seen.Add(Manifest.GenericInstanceKey(candidate))) return;
-            if (depth > 32 || seen.Count > 2048) throw new InvalidOperationException("Native calli signature census exceeded its closed-generic budget; supply a bounded input closure.");
-            queue.Enqueue((candidate, depth));
-            if (inputs.Contains(def.Module) && context.typeArgsStack?.Count > 0 && closedClasses.Add(Manifest.TypeIdentityKey(candidate.DeclaringType.ToTypeSig())))
-                foreach (var member in def.DeclaringType.Methods.Where(m => !m.HasGenericParameters)) Consider(MetaUtil.BindMethod(member, new GenericArgumentContext(context.typeArgsStack, null)), depth + 1);
-        }
-        void Follow(MethodDef method, GenericArgumentContext context, int depth)
-        {
-            if (!method.HasBody) return;
-            foreach (var instruction in method.Body.Instructions)
-            {
-                if (instruction.Operand is IMethod target && target.IsMethod) Consider(MetaUtil.BindMethod(target, context), depth + 1);
-                else if (instruction.Operand is IField field && field.IsField)
-                {
-                    var bound = MetaUtil.InflateField(field, context);
-                    if (bound.DeclaringType.ToTypeSig() is GenericInstSig type && !type.ContainsGenericParameter)
+                    if (!((MethodSig)instruction.Operand).ContainsGenericParameter)
+                        Record(method, instruction);
+                    else
                     {
-                        var cctor = type.GenericType.TypeDefOrRef.ResolveTypeDef()?.FindStaticConstructor();
-                        if (cctor != null) Consider(MetaUtil.BindMethod(cctor, new GenericArgumentContext(type.GenericArguments, null)), depth + 1);
+                        if (!templates.TryGetValue(method, out var list)) templates.Add(method, list = new());
+                        list.Add(instruction);
+                        dependentSites++;
                     }
                 }
+                // A closed generic call can target an interpreted method in a dependency outside -a.
+                // Local TypeDefs are already covered by the input scan.
+                else if (instruction.Operand is IMemberRef member && (member.IsMethod || member.IsField) &&
+                         (member is MethodSpec || member.DeclaringType is TypeSpec))
+                {
+                    var owner = member.DeclaringType;
+                    if (owner is TypeSpec spec) owner = spec.TypeSig.ToGenericInstSig()?.GenericType.TypeDefOrRef;
+                    if (owner == null || (input && owner is TypeDef)) continue;
+                    var target = member is IMethod m && m.IsMethod ? m.ResolveMethodDef() :
+                        member is IField f && f.IsField ? owner.ResolveTypeDef()?.FindStaticConstructor() : null;
+                    if (target != null && !inputs.Contains(target.Module) && target.Body != null && external.Add(target))
+                        dependencies.Enqueue(target);
+                }
             }
         }
-        foreach (var assembly in manifest.AssemblyPlans.Values)
-            foreach (var type in assembly.Module.GetTypes()) foreach (var method in type.Methods) { Scan(method); Follow(method, null, 0); }
-        foreach (var plan in manifest.GenericMethodPlans) Consider(plan.Method, 0);
-        while (queue.Count > 0)
+
+        foreach (var module in inputs)
+            foreach (var type in module.GetTypes())
+                foreach (var method in type.Methods) Inspect(method, true);
+        // A dependency can forward T through multiple helpers. Walk each referenced definition
+        // once, without instantiating it or retaining caller edges for fixed signatures.
+        while (dependencies.TryDequeue(out var dependency)) Inspect(dependency, false);
+        if (templates.Count != 0) Expand(inputs, external, manifest, templates);
+    }
+
+    void Expand(HashSet<ModuleDef> inputs, HashSet<MethodDef> external, Manifest manifest,
+        Dictionary<MethodDef, List<Instruction>> templates)
+    {
+        var config = GlobalServices.Inst.Config;
+        var callers = new Dictionary<IMemberDef, HashSet<MethodDef>>();
+        var relevant = new HashSet<IMemberDef>();
+        var pending = new Queue<IMemberDef>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var closedClasses = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<(MethodDef Method, GenericArgumentContext Context, int Depth)>();
+
+        IEnumerable<MethodDef> Methods()
         {
-            var item = queue.Dequeue(); var method = item.Method.ResolveMethodDef(); var context = MetaUtil.GetMethodGenericArgumentContext(item.Method);
-            Scan(method, context); Follow(method, context, item.Depth);
+            foreach (var module in inputs)
+                foreach (var type in module.GetTypes())
+                    foreach (var method in type.Methods)
+                        if (method.HasBody) yield return method;
+            foreach (var method in external) yield return method;
         }
+
+        // Only open edges propagate a caller's type arguments. A closed call is an independent
+        // root, even in an open generic body. Type nodes avoid connecting every pair of siblings.
+        void Link(IMemberDef target, MethodDef caller)
+        {
+            if (target == null) return;
+            if (!callers.TryGetValue(target, out var parents)) callers.Add(target, parents = new());
+            parents.Add(caller);
+        }
+
+        foreach (var method in Methods())
+        {
+            if (!method.HasGenericParameters && !method.DeclaringType.HasGenericParameters) continue;
+            foreach (var instruction in method.Body.Instructions)
+            {
+                if (instruction.Operand is not IMemberRef member || !(member.IsMethod || member.IsField)) continue;
+                var owner = member.DeclaringType;
+                bool openType = owner is TypeDef def ? def.HasGenericParameters : owner is TypeSpec spec && spec.ContainsGenericParameter;
+                if (openType) Link(owner.ResolveTypeDef(), method);
+                if (member is IMethod target && target.IsMethod &&
+                    (openType || target is MethodSpec ms && ms.GenericInstMethodSig.ContainsGenericParameter))
+                    Link(target.ResolveMethodDef(), method);
+            }
+        }
+
+        void Mark(IMemberDef target)
+        {
+            if (relevant.Add(target)) pending.Enqueue(target);
+        }
+        foreach (var method in templates.Keys) Mark(method);
+        while (pending.TryDequeue(out var target))
+        {
+            if (target is MethodDef method && !method.HasGenericParameters && method.DeclaringType.HasGenericParameters)
+                Mark(method.DeclaringType);
+            if (callers.TryGetValue(target, out var parents))
+                foreach (var parent in parents) Mark(parent);
+        }
+
+        void Consider(IMethod candidate, int depth)
+        {
+            var method = candidate.ResolveMethodDef();
+            if (method == null || !relevant.Contains(method)) return;
+            var context = MetaUtil.GetMethodGenericArgumentContext(candidate);
+            if (!context.ContainsGenericArguments ||
+                (context.typeArgsStack?.Count ?? 0) != method.DeclaringType.GenericParameters.Count ||
+                (context.methodArgsStack?.Count ?? 0) != method.GenericParameters.Count ||
+                context.typeArgsStack?.Any(t => t.ContainsGenericParameter) == true ||
+                context.methodArgsStack?.Any(t => t.ContainsGenericParameter) == true) return;
+            if (!seen.Add(Manifest.GenericInstanceKey(candidate))) return;
+            if (depth > config.CalliMaxGenericDepth || seen.Count > config.CalliMaxGenericInstances)
+            {
+                string limit = depth > config.CalliMaxGenericDepth ? "--calli-max-generic-depth" : "--calli-max-generic-instances";
+                throw new InvalidOperationException($"Native calli signature scan exceeded {limit} at {candidate.FullName} " +
+                    $"(depth {depth}/{config.CalliMaxGenericDepth}, instances {seen.Count}/{config.CalliMaxGenericInstances}).");
+            }
+            maxDepth = Math.Max(maxDepth, depth);
+            queue.Enqueue((method, context, depth));
+        }
+
+        // A constructed type may expose virtual methods or a static constructor via just a field access.
+        void ConsiderType(ITypeDefOrRef owner, GenericArgumentContext context, int depth)
+        {
+            if (owner is not TypeSpec { TypeSig: GenericInstSig } && owner is not TypeDef { HasGenericParameters: true }) return;
+            var type = owner.ResolveTypeDef();
+            if (type == null || !relevant.Contains(type)) return;
+            TypeSig bound = owner.ToTypeSig();
+            if (owner is TypeDef && context?.typeArgsStack != null)
+                bound = new GenericInstSig((ClassOrValueTypeSig)bound, context.typeArgsStack);
+            else if (context != null) bound = MetaUtil.Inflate(bound, context);
+            if (bound is not GenericInstSig gi || gi.ContainsGenericParameter || !closedClasses.Add(Manifest.TypeIdentityKey(gi))) return;
+            var typeContext = new GenericArgumentContext(gi.GenericArguments, null);
+            foreach (var member in type.Methods)
+                if (!member.HasGenericParameters && relevant.Contains(member))
+                    Consider(MetaUtil.BindMethod(member, typeContext), depth);
+        }
+
+        void Follow(MethodDef method, GenericArgumentContext context, int depth)
+        {
+            foreach (var instruction in method.Body.Instructions)
+            {
+                if (instruction.Operand is not IMemberRef member || !(member.IsMethod || member.IsField)) continue;
+                if (member is IMethod target && target.IsMethod && (target is MethodSpec || target.DeclaringType is TypeSpec))
+                {
+                    var def = target.ResolveMethodDef();
+                    if (def != null && relevant.Contains(def)) Consider(context == null ? target : MetaUtil.BindMethod(target, context), depth);
+                }
+                ConsiderType(member.DeclaringType, context, depth);
+            }
+        }
+
+        foreach (var plan in manifest.GenericMethodPlans)
+        {
+            Consider(plan.Method, 0);
+            ConsiderType(plan.Method.DeclaringType, null, 0);
+        }
+        foreach (var method in Methods()) Follow(method, null, 1);
+        while (queue.TryDequeue(out var item))
+        {
+            if (templates.TryGetValue(item.Method, out var list))
+                foreach (var site in list) Record(item.Method, site, item.Context);
+            Follow(item.Method, item.Context, item.Depth + 1);
+        }
+        instanceCount = seen.Count;
+    }
+
+    public void Generate(string directory, Manifest manifest)
+    {
+        Collect(manifest);
         var writer = new CodeWriter(Path.Combine(directory, "calli_bridge_types.h"));
         var declarations = new ForwardDeclaration(writer.CreateThunkCollection("types"));
         declarations.AddInclude(ConstStrings.CodegenCommonHeaderFileName);
@@ -245,6 +331,13 @@ sealed class CalliBridgesCppCodeFile
         }
         text.AppendLine("{} };\nextern const uint32_t g_calli_bridge_count = sizeof(g_calli_bridges) / sizeof(g_calli_bridges[0]) - 1;");
         File.WriteAllText(Path.Combine(directory, "calli_bridges.cpp"), text.ToString());
-        File.WriteAllText(Path.Combine(directory, "calli_bridges.json"), JsonSerializer.Serialize(new { bridge_count = bridges.Count, sites }, new JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(Path.Combine(directory, "calli_bridges.json"), JsonSerializer.Serialize(new
+        {
+            bridge_count = bridges.Count,
+            dependent_sites = dependentSites,
+            generic_instances = instanceCount,
+            max_depth = maxDepth,
+            sites
+        }, new JsonSerializerOptions { WriteIndented = true }));
     }
 }
