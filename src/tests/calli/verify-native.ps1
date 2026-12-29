@@ -2,7 +2,8 @@ param(
     [string]$BuildRoot = "out/calli/verification",
     [string]$RuntimeDir,
     [switch]$AbiProbe,
-    [switch]$Benchmark
+    [switch]$Benchmark,
+    [switch]$Full
 )
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "../../..")).Path
@@ -31,6 +32,7 @@ try {
     }
     if (-not $RuntimeDir) { throw "A matching runtime directory is required" }
     $RuntimeDir = $RuntimeDir.Replace("\", "/")
+    & "$PSScriptRoot/verify-census.ps1" -BuildRoot "$BuildRoot/census" -RuntimeDir $RuntimeDir -Profile $profile -Aot $aot
     foreach ($mode in @("bridges-only", "aot")) {
         $generated = "$BuildRoot/generated-$mode"
         $arguments = @($aot, "--leanaot-runtime-api-profile", $profile, "-d", $managed, "-d", $RuntimeDir,
@@ -48,6 +50,7 @@ try {
         else { $options += @("-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release") }
         if ($mode -eq "aot") { $options += "-DLEANCLR_CALLI_AOT_CPP_DIR=$generated" }
         else { $options += "-DLEANCLR_CALLI_BRIDGE_CPP_DIR=$generated" }
+        if ($Full) { $options += "-DLEANCLR_EXECUTION_PROFILE=FULL" }
         if ($AbiProbe) { $options += "-DCMAKE_CXX_FLAGS=-DLEANCLR_CALLI_ABI_PROBE=1" }
         Invoke-Checked cmake $options
         Invoke-Checked cmake @("--build", $build, "--config", "Release", "--parallel", "4")

@@ -5,6 +5,8 @@ namespace LeanAOT.ToCpp
     public class GlobalConfig
     {
         public bool CalliBridgesOnly { get; set; }
+        public int CalliMaxGenericInstances { get; set; } = 2048;
+        public int CalliMaxGenericDepth { get; set; } = 32;
         public int MaxCodeSizeOfCppFile { get; set; } = 1024 * 1024 * 5; // 5 MB
 
         /// <summary>
