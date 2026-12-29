@@ -404,11 +404,30 @@ inline Native adapt_runtime_argument(Managed value) noexcept
     }
 }
 
+// Both direct calls and generated method bodies expect the managed result protocol.
+template <class T>
+inline constexpr bool is_runtime_result = std::is_same_v<T, RtResultVoid>;
+
+template <class T>
+inline constexpr bool is_runtime_result<RtResult<T>> = true;
+
 template <class Result, class... Native, class... Managed>
-inline Result invoke_runtime_api(Result (*function)(Native...), Managed... args)
+inline auto invoke_runtime_api(Result (*function)(Native...), Managed... args)
 {
     static_assert(sizeof...(Native) == sizeof...(Managed), "Runtime API argument count must match the managed signature");
-    return function(adapt_runtime_argument<Native>(args)...);
+    if constexpr (std::is_void_v<Result>)
+    {
+        function(adapt_runtime_argument<Native>(args)...);
+        return RtResultVoid(Unit{});
+    }
+    else if constexpr (is_runtime_result<Result>)
+    {
+        return function(adapt_runtime_argument<Native>(args)...);
+    }
+    else
+    {
+        return RtResult<Result>::Ok(function(adapt_runtime_argument<Native>(args)...));
+    }
 }
 
 #if LEANCLR_GC_MARK_SWEEP || LEANCLR_GC_ZERO_GC

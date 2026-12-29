@@ -66,9 +66,9 @@ RtResult<int32_t> metadata_import_get_field_marshal(metadata::RtModuleDef* modul
 RtResult<int32_t> metadata_import_get_field_offset(metadata::RtModuleDef* module, int32_t type_token_value, int32_t field_token_value, int32_t* offset,
                                                    bool* found) noexcept;
 RtResult<int32_t> metadata_import_get_class_layout(metadata::RtModuleDef* module, int32_t type_token_value, int32_t* pack_size, int32_t* class_size) noexcept;
-RtResult<int32_t> metadata_import_get_default_value(metadata::RtModuleDef* module, int32_t md_token, int64_t* value, const uint16_t** string_metadata_encoding,
+RtResult<int32_t> metadata_import_get_default_value(metadata::RtModuleDef* module, int32_t md_token, int64_t* value, Utf16Char** string_metadata_encoding,
                                                     int32_t* length, int32_t* cor_element_type) noexcept;
-RtResult<int32_t> metadata_import_get_user_string(metadata::RtModuleDef* module, int32_t md_token, const uint16_t** string_metadata_encoding,
+RtResult<int32_t> metadata_import_get_user_string(metadata::RtModuleDef* module, int32_t md_token, Utf16Char** string_metadata_encoding,
                                                   int32_t* length) noexcept;
 RtResult<int32_t> metadata_import_get_scope_props(metadata::RtModuleDef* module, uint8_t* mvid) noexcept;
 RtResult<int32_t> metadata_import_get_signature_from_token(metadata::RtModuleDef* module, int32_t md_token, MetadataConstArray* signature) noexcept;

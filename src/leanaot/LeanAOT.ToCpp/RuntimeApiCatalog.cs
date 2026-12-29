@@ -147,6 +147,10 @@ namespace LeanAOT.ToCpp
                 methodKind = MethodKind.Intrinsic;
                 return true;
             }
+            // A QCall import can share its short name with an unrelated instance icall.
+            // Only an exact signature may override the import in this case.
+            if (methodDef.IsPinvokeImpl && string.Equals(methodDef.ImplMap?.Module?.Name?.String, "QCall", StringComparison.OrdinalIgnoreCase))
+                return false;
             string briefMethodName = GetBriefMethodName(methodDef);
             if (_icalls.TryGetValue(briefMethodName, out entry))
             {

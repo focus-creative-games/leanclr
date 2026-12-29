@@ -23,6 +23,7 @@ class SystemString
     static RtResult<vm::RtString*> newobj_readonlyspan(const vm::RtReadOnlySpan<Utf16Char> span) noexcept;
 
     static RtResult<vm::RtString*> fast_allocate_string(int32_t length) noexcept;
+    static RtResult<vm::RtString*> fast_allocate_string_native(void* method_table, intptr_t length) noexcept;
     static RtResult<vm::RtString*> internal_intern(vm::RtString* s) noexcept;
     static RtResult<vm::RtString*> internal_is_interned(vm::RtString* s) noexcept;
 };

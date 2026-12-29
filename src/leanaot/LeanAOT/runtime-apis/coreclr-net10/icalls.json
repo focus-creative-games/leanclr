@@ -71,7 +71,7 @@
   },
   {
     "name": "System.GC::_CollectionCount(System.Int32,System.Int32)",
-    "func": "SystemGC::get_collection_count",
+    "func": "SystemGC::collection_count",
     "header": "bcl/coreclr-net10/icalls/system_gc.h"
   },
   {
@@ -521,7 +521,7 @@
   },
   {
     "name": "System.RuntimeFieldHandle::GetStaticFieldForGenericType(System.RuntimeFieldHandleInternal,System.Runtime.CompilerServices.MethodTable*)",
-    "func": "SystemRuntimeFieldHandle::get_static_field_for_generic_type",
+    "func": "SystemRuntimeFieldHandle::get_static_field_handle<{returnType}>",
     "header": "bcl/coreclr-net10/icalls/system_runtimefieldhandle.h"
   },
   {
@@ -583,6 +583,11 @@
     "name": "System.RuntimeTypeHandle::ContainsGenericVariables(System.RuntimeType)",
     "func": "SystemRuntimeTypeHandle::contains_generic_variables",
     "header": "bcl/coreclr-net10/icalls/system_runtimetypehandle.h"
+  },
+  {
+    "name": "System.String::FastAllocateString(System.Runtime.CompilerServices.MethodTable*,System.IntPtr)",
+    "func": "SystemString::fast_allocate_string_native",
+    "header": "bcl/coreclr-net10/icalls/system_string.h"
   },
   {
     "name": "System.String::FastAllocateString",
@@ -667,6 +672,11 @@
   {
     "name": "System.Threading.Thread::SleepInternal(System.Int32)",
     "func": "SystemThreadingThread::sleep_internal",
+    "header": "bcl/coreclr-net10/icalls/system_threading_thread.h"
+  },
+  {
+    "name": "System.Threading.Thread::YieldInternal()",
+    "func": "SystemThreadingThread::yield_internal",
     "header": "bcl/coreclr-net10/icalls/system_threading_thread.h"
   },
   {

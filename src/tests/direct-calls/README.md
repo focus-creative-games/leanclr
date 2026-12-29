@@ -20,3 +20,11 @@ they can have host side effects. Use runtime tests for behavior.
 The same build runs the separate Consumer and Registration fixtures through
 the interpreter and a required AOT entry. These exercise cross-assembly
 module initialization without invoking any synthetic probe.
+
+On Windows the same command generates a separate, filtered CoreLib build.
+It checks the expected icall bindings, compiles and links the generated
+translation units with the runtime, and runs `corelib-wrappers.exe`.
+The native tests in `icall-abi.cpp` check argument and result handling without
+executing arbitrary generated probes. Use the normal dynamic P/Invoke settings
+for this target. Forcing every system import to be internal conflicts with
+Windows SDK and CRT declarations.
