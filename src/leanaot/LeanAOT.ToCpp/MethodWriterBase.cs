@@ -1871,7 +1871,10 @@ namespace LeanAOT.ToCpp
             var inflatedTypeSig = _method.InflateType(type.ToTypeSig());
             var retVar = PushStack(inflatedTypeSig);
             string typeName = GetExactTypeName(inflatedTypeSig);
-            _bodyWriter.AddLine($"{typeName} {GetEvalVariableName(retVar)} = *({typeName}*){GetEvalVariableName(addressVar)};");
+            // Read the storage type, then normalize to the evaluation stack (e.g. TClass* -> RtObject*).
+            string stackType = GetTypeName(retVar);
+            string load = $"*({typeName}*){GetEvalVariableName(addressVar)}";
+            _bodyWriter.AddLine($"{stackType} {GetEvalVariableName(retVar)} = {MayFoldCast(typeName, stackType, load)};");
         }
 
         private void EmitStObj(Instruction inst, ITypeDefOrRef type)
