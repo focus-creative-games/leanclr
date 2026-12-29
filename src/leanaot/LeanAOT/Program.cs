@@ -21,6 +21,12 @@ internal class Program
         [Option("calli-bridges-only", HelpText = "Generate native calli signature bridges for interpreted assemblies without AOT bodies.")]
         public bool CalliBridgesOnly { get; set; }
 
+        [Option("calli-max-generic-instances", Default = 2048, HelpText = "Maximum distinct closed methods in native calli signature discovery.")]
+        public int CalliMaxGenericInstances { get; set; }
+
+        [Option("calli-max-generic-depth", Default = 32, HelpText = "Maximum expansion depth for generic native calli signatures.")]
+        public int CalliMaxGenericDepth { get; set; }
+
         [Option('d', Required = false, HelpText = "DLL search directory. Can be specified multiple times. Not required if every --assembly is a full path to a .dll.")]
         public IEnumerable<string> DllSearchPaths { get; set; }
 
@@ -596,6 +602,10 @@ internal class Program
     private static void ApplyIl2CppOptionsToGlobalConfig(GlobalConfig config, CliOptions options)
     {
         config.CalliBridgesOnly = options.CalliBridgesOnly;
+        if (options.CalliMaxGenericInstances < 0 || options.CalliMaxGenericDepth < 0)
+            throw new ArgumentException("Native calli generic limits must be non-negative.");
+        config.CalliMaxGenericInstances = options.CalliMaxGenericInstances;
+        config.CalliMaxGenericDepth = options.CalliMaxGenericDepth;
         config.ConvertToCpp = options.ConvertToCpp;
         config.EnableAnalytics = options.EnableAnalytics;
         config.EmitNullChecks = options.EmitNullChecks;

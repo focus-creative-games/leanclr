@@ -37,6 +37,26 @@ without compiling any managed method bodies. Link that file into the host and ca
 `Calli::register_native_bridges(g_calli_bridges, g_calli_bridge_count)`; normal AOT
 module registration does this automatically. Tables have runtime lifetime.
 
+A native signature with no type or method variables is recorded once per IL
+site, including inside generic definitions. When every signature is fixed,
+LeanAOT skips the generic dependency graph. For open signatures, discovery
+follows generic arguments across method calls and constructed types, including
+field-only references and interpreter-only methods. Dynamic instantiations
+still need a statically discoverable root or a host-provided bridge.
+
+The optional limits `--calli-max-generic-instances` (2048) and
+`--calli-max-generic-depth` (32) apply only to this discovery. Both are
+non-negative. Planned closed methods start at depth 0, closed references in
+IL at depth 1. Zero instances allows fixed sites only when no expansion is
+needed. Exceeding a limit fails generation with the candidate and both counts.
+The ordinary AOT generic limits are independent. In `calli_bridges.json`,
+`dependent_sites` counts open IL sites, `generic_instances` counts distinct
+closed methods inspected, and `max_depth` is the greatest depth reached.
+
+`verify-native.ps1` runs the scanner tests in `verify-census.ps1` before both
+native modes. Pass `-Full` on the CoreCLR full branch. See the
+[Win64 generation benchmark](../../../docs/performance/calli-census-win64.md).
+
 The runtime validates compiler-derived ABI shapes and hashes the complete shape,
 then compares collision candidates in full. Repeat registrations are allocation-free;
 a missing bridge reports its convention, return and parameter ABI shapes. Supported
