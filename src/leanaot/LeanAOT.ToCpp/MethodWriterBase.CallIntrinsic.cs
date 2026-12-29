@@ -57,6 +57,11 @@ namespace LeanAOT.ToCpp
             TypeDef declaringType = methodDef.DeclaringType;
             switch (declaringType.Name.ToString())
             {
+            case "Span`1":
+            case "ReadOnlySpan`1":
+                if (TryEmitSpanCall(inst, methodDetail, args, retVar))
+                    return true;
+                break;
             case "Object":
             {
                 if (IsEmptyObjectConstructor(methodDef))
