@@ -1049,7 +1049,7 @@ LEANCLR_CASE_BEGIN(DivI4)
     }
     if (divisor == -1 && dividend == INT32_MIN)
     {
-        RAISE_RUNTIME_ERROR(RtErr::Arithmetic);
+        RAISE_RUNTIME_ERROR(RtErr::Overflow);
     }
     dst->i32 = dividend / divisor;
 }
@@ -1068,7 +1068,7 @@ LEANCLR_CASE_BEGIN(DivI8)
     }
     if (divisor == -1 && dividend == INT64_MIN)
     {
-        RAISE_RUNTIME_ERROR(RtErr::Arithmetic);
+        RAISE_RUNTIME_ERROR(RtErr::Overflow);
     }
     dst->i64 = dividend / divisor;
 }
@@ -1135,7 +1135,7 @@ LEANCLR_CASE_BEGIN(RemI4)
     }
     if (divisor == -1 && dividend == INT32_MIN)
     {
-        RAISE_RUNTIME_ERROR(RtErr::Arithmetic);
+        RAISE_RUNTIME_ERROR(RtErr::Overflow);
     }
     else
     {
@@ -1157,7 +1157,7 @@ LEANCLR_CASE_BEGIN(RemI8)
     }
     if (divisor == -1 && dividend == INT64_MIN)
     {
-        RAISE_RUNTIME_ERROR(RtErr::Arithmetic);
+        RAISE_RUNTIME_ERROR(RtErr::Overflow);
     }
     else
     {
