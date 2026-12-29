@@ -1094,7 +1094,7 @@ static RtResultVoid get_full_name_invoker(metadata::RtManagedMethodPointer, cons
     RET_VOID_OK();
 }
 
-/// @icall: System.RuntimeType::GetGenericArgumentsInternal
+/// @icall: System.RuntimeType::GetGenericArgumentsInternal(System.Boolean)
 static RtResultVoid get_generic_arguments_internal_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                            interp::RtStackObject* ret) noexcept
 {
@@ -1190,7 +1190,7 @@ static vm::InternalCallEntry s_internal_call_entries_system_runtimetype[] = {
     {"System.RuntimeType::CreateInstanceInternal", (vm::InternalCallFunction)&SystemRuntimeType::create_instance_internal, create_instance_internal_invoker},
     {"System.RuntimeType::get_DeclaringMethod", (vm::InternalCallFunction)&SystemRuntimeType::get_declaring_method, get_declaring_method_invoker},
     {"System.RuntimeType::getFullName", (vm::InternalCallFunction)&SystemRuntimeType::get_full_name, get_full_name_invoker},
-    {"System.RuntimeType::GetGenericArgumentsInternal", (vm::InternalCallFunction)&SystemRuntimeType::get_generic_arguments_internal,
+    {"System.RuntimeType::GetGenericArgumentsInternal(System.Boolean)", (vm::InternalCallFunction)&SystemRuntimeType::get_generic_arguments_internal,
      get_generic_arguments_internal_invoker},
     {"System.RuntimeType::GetGenericParameterPosition", (vm::InternalCallFunction)&SystemRuntimeType::get_generic_parameter_position,
      get_generic_parameter_position_invoker},

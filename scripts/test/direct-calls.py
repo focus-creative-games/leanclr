@@ -93,7 +93,13 @@ if __name__ == '__main__':
     parser.add_argument('--runtime', type=Path, help='Directory containing System.Private.CoreLib.dll')
     parser.add_argument('--full', action='store_true', help='Build with the full CoreCLR execution profile')
     parser.add_argument('--inventory-only', action='store_true')
+    parser.add_argument('--build-root', type=Path, default=ROOT / 'out/direct-check',
+                        help='Directory for generated probes, CoreLib sources and native builds')
+    parser.add_argument('--whole-corelib', action='store_true',
+                        help='Win64: generate and compile CoreLib without an AOT rule file')
     args = parser.parse_args()
+    if args.whole_corelib and (os.name != 'nt' or args.inventory_only):
+        parser.error('--whole-corelib requires a Windows build without --inventory-only')
     entries = bindings()
     names = inventory()
     exceptions = json.loads((ROOT / 'src/tests/direct-calls/non-direct.json').read_text(encoding='utf-8'))
@@ -111,7 +117,7 @@ if __name__ == '__main__':
     else:
         runtime = ROOT / 'src/libraries/mono-4.5'
         modules = ['mscorlib', 'System', 'System.Core', 'System.Configuration']
-    build_root = ROOT / 'out/direct-check'
+    build_root = args.build_root.resolve()
     build_root.mkdir(parents=True, exist_ok=True)
     # Never accept generated code left by a previous run.
     workspace = tempfile.TemporaryDirectory(dir=build_root)
@@ -154,26 +160,47 @@ if __name__ == '__main__':
     if os.name == 'nt':
         library = 'System.Private.CoreLib' if CORE else 'mscorlib'
         wrappers = output / 'corelib'
-        rules = output / 'corelib.xml'
-        rules.write_text(f'<aot><assembly fullname="{library}" aot="0">'
-                         '<type fullname="System.Version" aot="0"><method name="get_Major" aot="1"/>'
-                         '</type></assembly></aot>')
+        selection = []
+        if not args.whole_corelib:
+            rules = output / 'corelib.xml'
+            rules.write_text(f'<aot><assembly fullname="{library}" aot="0">'
+                             '<type fullname="System.Version" aot="0"><method name="get_Major" aot="1"/>'
+                             '</type></assembly></aot>')
+            selection = ['--leanaot-aot-rule-file', rules]
         run('dotnet', 'out/dotnet/LeanAOT/Release/net8.0/LeanAOT.dll', *profile,
-            '-d', runtime, '-a', library, '-o', wrappers, '--leanaot-aot-rule-file', rules)
-        body = '\n'.join(p.read_text(encoding='utf-8-sig') for p in wrappers.glob('*.method_body_part*.cpp'))
-        required = ['System.Version::get_Major()']
+            '-d', runtime, '-a', library, '-o', wrappers, *selection)
+        required = {'// Method: System.Int32 System.Version::get_Major()'}
+        forbidden = set()
         if CORE:
-            required += ['SystemException::is_immutable_agile_exception', 'SystemException::prepare_for_foreign_exception_raise',
-                         'SystemGC::collection_count', 'SystemString::fast_allocate_string_native',
-                         'SystemRuntimeFieldHandle::get_static_field_handle<', 'metadata_import_get_default_value']
-            if 'SystemReflectionRuntimeAssembly::get_manifest_resource_names' in body:
-                raise ValueError('QCall was bound to a legacy icall')
+            required.update(['SystemException::is_immutable_agile_exception', 'SystemException::prepare_for_foreign_exception_raise',
+                             'SystemGC::collection_count', 'SystemString::fast_allocate_string_native',
+                             'SystemRuntimeFieldHandle::get_static_field_handle<', 'metadata_import_get_default_value',
+                             'SystemThreadingThread::yield_internal'])
+            forbidden.update(['// Method: System.Void System.Reflection.RuntimeAssembly::GetManifestResourceNames(System.Runtime.CompilerServices.QCallAssembly,',
+                              '// Method: System.RuntimeMethodHandleInternal System.Reflection.MethodBase::GetCurrentMethod(System.Runtime.CompilerServices.StackCrawlMarkHandle)',
+                              '#include "icalls/system_string.h"'])
+            if args.whole_corelib:
+                required.update(['System.TypedReference::GetRefAny(', 'SystemString::newobj_readonlyspan('])
         else:
-            required += ['SystemRuntimeType::get_nested_types_native', 'SystemReflectionRuntimeAssembly::get_aot_id_internal',
-                         'SystemAppDomain::execute_assembly', 'SystemArgIterator::setup', 'Interop::kernel32_set_thread_error_mode']
-        for name in required:
-            if name not in body:
-                raise ValueError(f'Missing CoreLib wrapper: {name}')
+            required.update(['SystemRuntimeType::get_nested_types_native', 'SystemReflectionRuntimeAssembly::get_aot_id_internal',
+                             'SystemAppDomain::execute_assembly', 'SystemArgIterator::setup', 'Interop::kernel32_set_thread_error_mode'])
+            if args.whole_corelib:
+                required.update(['// Method: System.Int32 System.String::GetHashCode(System.StringComparison)',
+                                 '// Method: System.RuntimeType[] System.RuntimeType::GetGenericArgumentsInternal()',
+                                 '// Method: System.Void System.Environment::FailFast(System.String)'])
+        # Whole CoreLib can emit hundreds of MiB. Scan one translation unit at a time.
+        units = list(wrappers.glob('*.cpp'))
+        for unit in units:
+            body = unit.read_bytes()
+            required = {name for name in required if name.encode() not in body}
+            for name in forbidden:
+                if name.encode() in body:
+                    raise ValueError(f'{unit.name}: incorrect CoreLib binding: {name}')
+        if required:
+            raise ValueError(f'Missing CoreLib code: {sorted(required)}')
+        report = json.loads((wrappers / 'generic-aot-report.json').read_text())
+        print(f"CoreLib: {len(units)} C++ units, {report['generic_body_count']} generic bodies, "
+              f"{len(report['method_fallbacks'])} method fallbacks, {len(report['fallbacks'])} generic fallback records")
         config.append(f'-DCORELIB_WRAPPERS={wrappers.as_posix()}')
     run('cmake', '-S', 'src/tests/direct-calls', '-B', build, '-DCMAKE_BUILD_TYPE=Release',
         f'-DPROBES={generated.as_posix()}', *config)

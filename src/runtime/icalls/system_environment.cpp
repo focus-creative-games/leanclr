@@ -327,7 +327,7 @@ RtResultVoid SystemEnvironment::fail_fast(vm::RtString* /*message*/, vm::RtExcep
     RET_VOID_OK();
 }
 
-/// @icall: System.Environment::FailFast
+/// @icall: System.Environment::FailFast(System.String,System.Exception,System.String)
 static RtResultVoid fail_fast_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                       interp::RtStackObject* /*ret*/) noexcept
 {
@@ -410,7 +410,7 @@ static vm::InternalCallEntry s_internal_call_entries_system_environment[] = {
     {"System.Environment::internalGetHome", (vm::InternalCallFunction)SystemEnvironment::internal_get_home, internal_get_home_invoker},
     {"System.Environment::get_bundled_machine_config", (vm::InternalCallFunction)SystemEnvironment::get_bundled_machine_config,
      get_bundled_machine_config_invoker},
-    {"System.Environment::FailFast", (vm::InternalCallFunction)SystemEnvironment::fail_fast, fail_fast_invoker},
+    {"System.Environment::FailFast(System.String,System.Exception,System.String)", (vm::InternalCallFunction)SystemEnvironment::fail_fast, fail_fast_invoker},
     {"System.Environment::GetIs64BitOperatingSystem()", (vm::InternalCallFunction)SystemEnvironment::get_is_64bit_operating_system,
      get_is_64bit_operating_system_invoker},
     {"System.Environment::get_ProcessorCount", (vm::InternalCallFunction)SystemEnvironment::get_processor_count, get_processor_count_invoker},

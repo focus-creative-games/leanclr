@@ -670,7 +670,7 @@
     "header": "icalls/system_environment.h"
   },
   {
-    "name": "System.Environment::FailFast",
+    "name": "System.Environment::FailFast(System.String,System.Exception,System.String)",
     "func": "SystemEnvironment::fail_fast",
     "header": "icalls/system_environment.h"
   },
@@ -2040,7 +2040,7 @@
     "header": "icalls/system_runtimetype.h"
   },
   {
-    "name": "System.RuntimeType::GetGenericArgumentsInternal",
+    "name": "System.RuntimeType::GetGenericArgumentsInternal(System.Boolean)",
     "func": "SystemRuntimeType::get_generic_arguments_internal",
     "header": "icalls/system_runtimetype.h"
   },

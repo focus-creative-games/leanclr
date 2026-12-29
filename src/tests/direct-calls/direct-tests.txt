@@ -10,3 +10,6 @@ System.AppDomain::ExecuteAssembly(System.Reflection.Assembly,System.String[])
 System.ArgIterator::IntGetNextArgType()
 System.RuntimeType::GetNestedTypes_native
 System.Reflection.RuntimeAssembly::GetAotIdInternal(System.Byte[])
+System.String::GetHashCode()
+System.Environment::FailFast(System.String,System.Exception,System.String)
+System.RuntimeType::GetGenericArgumentsInternal(System.Boolean)

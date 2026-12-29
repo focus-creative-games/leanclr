@@ -67,7 +67,7 @@ static RtResultVoid get_hash_code_invoker(metadata::RtManagedMethodPointer metho
 static vm::IntrinsicEntry s_intrinsic_entries_system_string[] = {
     {"System.String::get_Chars", (vm::IntrinsicFunction)&SystemString::get_chars, get_chars_invoker},
     {"System.String::get_Length", (vm::IntrinsicFunction)&SystemString::get_length, get_length_invoker_intrinsics_system_string},
-    {"System.String::GetHashCode", (vm::IntrinsicFunction)&SystemString::get_hash_code, get_hash_code_invoker},
+    {"System.String::GetHashCode()", (vm::IntrinsicFunction)&SystemString::get_hash_code, get_hash_code_invoker},
     // redirected to intrinsic
     {"System.String::GetLegacyNonRandomizedHashCode", (vm::IntrinsicFunction)&SystemString::get_hash_code, get_hash_code_invoker},
 };

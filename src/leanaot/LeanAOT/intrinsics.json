@@ -55,7 +55,7 @@
     "header": "intrinsics/system_string.h"
   },
   {
-    "name": "System.String::GetHashCode",
+    "name": "System.String::GetHashCode()",
     "func": "SystemString::get_hash_code",
     "header": "intrinsics/system_string.h"
   },
