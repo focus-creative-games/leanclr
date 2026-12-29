@@ -244,7 +244,6 @@ namespace LeanAOT.ToCpp
                 return false;
             }
 
-            string icallsHeader = "icalls/system_string.h";
             string icallsFuncName;
             var argsStr = CreateMethodFunctionArgsExcludedThisWithCast(methodDetail, args);
             switch (methodDef.FullName)
@@ -299,7 +298,9 @@ namespace LeanAOT.ToCpp
                 return false;
             }
             }
-            _forwardDeclaration.AddInclude(icallsHeader);
+            if (!GlobalServices.Inst.RuntimeApiCatalog.TryGetIcallOrIntrinsicNewobj(methodDef, out var ctor, out _))
+                return false;
+            _forwardDeclaration.AddInclude(ctor.Header);
             EmitDeclaringAssignOrThrow(inst, retVar, $"leanclr::icalls::{icallsFuncName}({argsStr})");
             EmitAssumeNotNull(retVar);
             return true;
