@@ -265,6 +265,18 @@ static RtResult<InvokeTypeAndMethod> get_invoker(const metadata::RtMethodInfo* m
             RET_OK(InvokeTypeAndMethod(RtInvokerType::Intrinsic, intrinsic_entry->invoker));
         }
 
+        // Try runtime-registered P/Invoke before AOT so VM-registered P/Invokes
+        // (e.g. CoreLib QCall, Kernel32, Ucrtbase, Ole32, BCrypt, Advapi32) take
+        // precedence over generated AOT stubs, matching InternalCalls and Intrinsics.
+        if (Method::is_pinvoke(method))
+        {
+            DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL3(const PInvokeRegistry*, entry, PInvokes::get_pinvoke_by_method(method));
+            if (entry)
+            {
+                RET_OK(InvokeTypeAndMethod(RtInvokerType::PInvoke, entry->invoker));
+            }
+        }
+
         if (aot_data != nullptr)
         {
             RET_OK(InvokeTypeAndMethod(RtInvokerType::Aot, aot_data->invoke_method_ptr));
@@ -283,15 +295,7 @@ static RtResult<InvokeTypeAndMethod> get_invoker(const metadata::RtMethodInfo* m
 
         if (Method::is_pinvoke(method))
         {
-            DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL3(const PInvokeRegistry*, entry, PInvokes::get_pinvoke_by_method(method));
-            if (entry)
-            {
-                RET_OK(InvokeTypeAndMethod(RtInvokerType::PInvoke, entry->invoker));
-            }
-            else
-            {
-                RET_OK(InvokeTypeAndMethod(RtInvokerType::PInvoke, fn_not_implemented_pinvoke_invoker));
-            }
+            RET_OK(InvokeTypeAndMethod(RtInvokerType::PInvoke, fn_not_implemented_pinvoke_invoker));
         }
         RET_OK(InvokeTypeAndMethod(RtInvokerType::Interpreter, fn_interpreter_invoker));
     }
@@ -359,12 +363,14 @@ RtResultVoid Shim::setup_method(metadata::RtMethodInfo* method)
 {
     const auto binding = metadata::AotModule::find_aot_method_binding(method);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL3(InvokeTypeAndMethod, invoke, get_invoker(method, binding.implementation));
-    const auto pointers = get_method_pointer(method, binding.implementation);
+    const metadata::RtAotMethodDefData* effective_aot =
+        invoke.invoker_type == metadata::RtInvokerType::Aot ? binding.implementation : nullptr;
+    const auto pointers = get_method_pointer(method, effective_aot);
     method->invoke_method_ptr = invoke.invoker;
     method->invoker_type = invoke.invoker_type;
     method->method_ptr = pointers.method_ptr;
     method->virtual_method_ptr = pointers.virtual_method_ptr;
-    method->aot_return_protocol = binding.return_protocol;
+    method->aot_return_protocol = effective_aot != nullptr ? binding.return_protocol : 0;
     RET_VOID_OK();
 }
 

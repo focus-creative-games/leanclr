@@ -140,8 +140,6 @@ namespace LeanAOT.GenerationPlan
             var ca = method.CustomAttributes.FirstOrDefault(a => a.TypeFullName == "AotMethodAttribute");
             if (ca != null)
                 return false;
-            if (method.IsPinvokeImpl || method.IsInternalCall)
-                return false;
             return true;
         }
     }

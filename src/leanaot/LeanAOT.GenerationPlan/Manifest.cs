@@ -121,15 +121,6 @@ namespace LeanAOT.GenerationPlan
                             TryAddMethodPlan(methodPlans, methodsInAotPlan, method);
                             continue;
                         }
-                        if (method.IsPinvokeImpl && args.ShouldSkipUnsupportedRuntimeMethod?.Invoke(method) == true)
-                            continue;
-                        if (method.IsPinvokeImpl || method.IsInternalCall)
-                        {
-                            // aot or intrinsic methods must be aot
-                            TryAddMethodPlan(methodPlans, methodsInAotPlan, method);
-                            continue;
-                        }
-
                         string runtimeReason = args.RuntimeMethodFallbackReason?.Invoke(method);
                         if (runtimeReason != null)
                         {
@@ -138,11 +129,13 @@ namespace LeanAOT.GenerationPlan
                         }
                         if (args.ShouldSkipUnsupportedRuntimeMethod?.Invoke(method) == true)
                         {
-                            s_logger.Debug($"[Manifest] Skip method (unsupported runtime intrinsic): {method.FullName} token: {method.MDToken}");
+                            s_logger.Debug($"[Manifest] Skip method (unsupported runtime method): {method.FullName} token: {method.MDToken}");
                             continue;
                         }
 
                         // 8.3–8.4: rule files; no match => AOT (design). PGO only adds hot paths on top.
+                        // P/Invoke and InternalCall methods follow the same runtime-gate and AOT rule evaluation
+                        // so excluded types never get forced PInvoke/ICall stubs emitted.
                         if (args.AotRulesEvaluator != null && !args.AotRulesEvaluator.ShouldIncludeByRules(assName, method))
                         {
                             if (args.PgoIncludeIndex == null || !args.PgoIncludeIndex.Contains(assName, method))
