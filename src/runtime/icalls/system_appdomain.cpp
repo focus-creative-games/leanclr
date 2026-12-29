@@ -18,7 +18,7 @@ namespace leanclr
 namespace icalls
 {
 
-RtResult<vm::RtObject*> SystemAppDomain::get_setup() noexcept
+RtResult<vm::RtObject*> SystemAppDomain::get_setup(vm::RtAppDomain* /*this_domain*/) noexcept
 {
     RET_OK(vm::AppDomain::get_setup());
 }
@@ -27,13 +27,13 @@ RtResult<vm::RtObject*> SystemAppDomain::get_setup() noexcept
 static RtResultVoid get_setup_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                       interp::RtStackObject* ret) noexcept
 {
-    (void)params;
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, result, SystemAppDomain::get_setup());
+    auto domain = EvalStackOp::get_param<vm::RtAppDomain*>(params, 0);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, result, SystemAppDomain::get_setup(domain));
     EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
 }
 
-RtResult<vm::RtString*> SystemAppDomain::get_friendly_name() noexcept
+RtResult<vm::RtString*> SystemAppDomain::get_friendly_name(vm::RtAppDomain* /*this_domain*/) noexcept
 {
     const char* name = vm::AppDomain::get_friendly_name();
     RET_OK(vm::String::create_string_from_utf8cstr(name));
@@ -43,8 +43,8 @@ RtResult<vm::RtString*> SystemAppDomain::get_friendly_name() noexcept
 static RtResultVoid get_friendly_name_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                               interp::RtStackObject* ret) noexcept
 {
-    (void)params;
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtString*, result, SystemAppDomain::get_friendly_name());
+    auto domain = EvalStackOp::get_param<vm::RtAppDomain*>(params, 0);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtString*, result, SystemAppDomain::get_friendly_name(domain));
     EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
 }
@@ -79,7 +79,7 @@ static RtResultVoid get_root_domain_invoker(metadata::RtManagedMethodPointer, co
     RET_VOID_OK();
 }
 
-RtResult<int32_t> SystemAppDomain::execute_assembly(vm::RtObject* assembly, vm::RtObject* args) noexcept
+RtResult<int32_t> SystemAppDomain::execute_assembly(vm::RtAppDomain* /*this_domain*/, vm::RtObject* assembly, vm::RtObject* args) noexcept
 {
     (void)assembly;
     (void)args;
@@ -90,9 +90,10 @@ RtResult<int32_t> SystemAppDomain::execute_assembly(vm::RtObject* assembly, vm::
 static RtResultVoid execute_assembly_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                              interp::RtStackObject* ret) noexcept
 {
-    auto assembly_obj = EvalStackOp::get_param<vm::RtObject*>(params, 0);
-    auto args = EvalStackOp::get_param<vm::RtObject*>(params, 1);
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, result, SystemAppDomain::execute_assembly(assembly_obj, args));
+    auto domain = EvalStackOp::get_param<vm::RtAppDomain*>(params, 0);
+    auto assembly_obj = EvalStackOp::get_param<vm::RtObject*>(params, 1);
+    auto args = EvalStackOp::get_param<vm::RtObject*>(params, 2);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, result, SystemAppDomain::execute_assembly(domain, assembly_obj, args));
     EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
 }
@@ -396,7 +397,7 @@ static RtResultVoid internal_unload_invoker(metadata::RtManagedMethodPointer, co
     RET_VOID_OK();
 }
 
-RtResultVoid SystemAppDomain::do_unhandled_exception(vm::RtObject* ex) noexcept
+RtResultVoid SystemAppDomain::do_unhandled_exception(vm::RtAppDomain* /*this_domain*/, vm::RtObject* ex) noexcept
 {
     (void)ex;
     RETURN_NOT_IMPLEMENTED_ERROR();
@@ -406,9 +407,10 @@ RtResultVoid SystemAppDomain::do_unhandled_exception(vm::RtObject* ex) noexcept
 static RtResultVoid do_unhandled_exception_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                    interp::RtStackObject* ret) noexcept
 {
+    auto domain = EvalStackOp::get_param<vm::RtAppDomain*>(params, 0);
     (void)ret;
-    auto ex = EvalStackOp::get_param<vm::RtObject*>(params, 0);
-    RET_ERR_ON_FAIL(SystemAppDomain::do_unhandled_exception(ex));
+    auto ex = EvalStackOp::get_param<vm::RtObject*>(params, 1);
+    RET_ERR_ON_FAIL(SystemAppDomain::do_unhandled_exception(domain, ex));
     RET_VOID_OK();
 }
 

@@ -41,7 +41,7 @@ class SystemThreadingThread
 
     // Thread abort
     static RtResultVoid abort_internal(vm::RtObject* internal_thread, vm::RtObject* state) noexcept;
-    static RtResult<vm::RtObject*> get_abort_exception_state() noexcept;
+    static RtResult<vm::RtObject*> get_abort_exception_state(vm::RtThread* /*this_thread*/) noexcept;
 
     // Spin wait
     static RtResultVoid spin_wait_nop() noexcept;

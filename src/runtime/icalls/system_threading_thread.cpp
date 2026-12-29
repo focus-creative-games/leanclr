@@ -135,7 +135,7 @@ RtResultVoid SystemThreadingThread::abort_internal(vm::RtObject* internal_thread
     RET_VOID_OK();
 }
 
-RtResult<vm::RtObject*> SystemThreadingThread::get_abort_exception_state() noexcept
+RtResult<vm::RtObject*> SystemThreadingThread::get_abort_exception_state(vm::RtThread* /*this_thread*/) noexcept
 {
     return vm::Thread::get_abort_exception_state();
 }
@@ -508,7 +508,8 @@ static RtResultVoid abort_internal_invoker(metadata::RtManagedMethodPointer meth
 static RtResultVoid get_abort_exception_state_invoker(metadata::RtManagedMethodPointer methodPtr, const metadata::RtMethodInfo* method,
                                                       const interp::RtStackObject* params, interp::RtStackObject* ret) noexcept
 {
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, result, SystemThreadingThread::get_abort_exception_state());
+    auto thread = EvalStackOp::get_param<vm::RtThread*>(params, 0);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(vm::RtObject*, result, SystemThreadingThread::get_abort_exception_state(thread));
     EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
 }

@@ -382,6 +382,7 @@ inline T native_arg(U value) noexcept
 template <typename R, typename... P, typename... A>
 inline R invoke_native(R (*fn)(P...), A... args) noexcept
 {
+    static_assert(sizeof...(P) == sizeof...(A), "Native argument count must match the managed signature");
     return fn(native_arg<P>(args)...);
 }
 // Dispatch uses canonical managed argument types. Convert arguments in a

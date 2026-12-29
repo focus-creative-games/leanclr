@@ -822,7 +822,7 @@ RtResult<vm::RtReflectionType*> SystemRuntimeType::get_declaring_type(vm::RtRefl
 }
 
 RtResult<utils::SafeGPtrArray<metadata::RtTypeSig>*> SystemRuntimeType::get_nested_types_native(vm::RtReflectionRuntimeType* runtime_type, const char* name,
-                                                                                                int32_t bind_flags) noexcept
+                                                                                                int32_t bind_flags, int32_t list_type) noexcept
 {
     if (runtime_type == nullptr)
         RET_ERR(RtErr::ArgumentNull);
@@ -844,7 +844,7 @@ RtResult<utils::SafeGPtrArray<metadata::RtTypeSig>*> SystemRuntimeType::get_nest
     // Build list of matching nested types
     utils::Vector<const metadata::RtTypeSig*> nested_types;
     nested_types.reserve(klass->nested_class_count);
-    bool case_insensitive = (bind_flags & BINDING_FLAGS_IGNORE_CASE) != 0;
+    bool case_insensitive = (bind_flags & BINDING_FLAGS_IGNORE_CASE) != 0 || list_type == MEMBER_LIST_TYPE_CASE_INSENSITIVE;
 
     for (uint32_t i = 0; i < klass->nested_class_count; ++i)
     {
@@ -1132,8 +1132,9 @@ static RtResultVoid get_nested_types_native_invoker(metadata::RtManagedMethodPoi
     auto runtime_type = EvalStackOp::get_param<vm::RtReflectionRuntimeType*>(params, 0);
     auto name = EvalStackOp::get_param<const char*>(params, 1);
     int32_t bind_flags = EvalStackOp::get_param<int32_t>(params, 2);
+    int32_t list_type = EvalStackOp::get_param<int32_t>(params, 3);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(utils::SafeGPtrArray<metadata::RtTypeSig>*, result,
-                                            SystemRuntimeType::get_nested_types_native(runtime_type, name, bind_flags));
+                                            SystemRuntimeType::get_nested_types_native(runtime_type, name, bind_flags, list_type));
     EvalStackOp::set_return(ret, result);
     RET_VOID_OK();
 }
