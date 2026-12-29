@@ -61,3 +61,8 @@ System.Threading.ThreadPool::NotifyWorkItemProgressNative()
 System.Threading.ThreadPool::NotifyWorkItemQueued()
 System.Threading.ThreadPool::RequestWorkerThread()
 System.Threading.WaitHandle::Wait_internal
+System.AppDomain::getFriendlyName()
+System.AppDomain::ExecuteAssembly(System.Reflection.Assembly,System.String[])
+System.ArgIterator::IntGetNextArgType()
+System.RuntimeType::GetNestedTypes_native
+System.Reflection.RuntimeAssembly::GetAotIdInternal(System.Byte[])

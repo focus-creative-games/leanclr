@@ -537,9 +537,11 @@ RtResultVoid sys_utimes_invoker(metadata::RtManagedMethodPointer, const metadata
 #endif
 
 #if LEANCLR_PLATFORM_WIN
-RtResult<bool> Interop::kernel32_set_thread_error_mode(uint32_t mode, uint32_t& old_mode) noexcept
+RtResult<bool> Interop::kernel32_set_thread_error_mode(uint32_t mode, uint32_t* old_mode) noexcept
 {
-    return platform::Kernel32::set_thread_error_mode(mode, old_mode);
+    if (!old_mode)
+        RET_ERR(RtErr::ArgumentNull);
+    return platform::Kernel32::set_thread_error_mode(mode, *old_mode);
 }
 
 /// @icall: Interop/Kernel32::SetThreadErrorMode(System.UInt32,System.UInt32&)
@@ -547,7 +549,7 @@ RtResultVoid kernel32_set_thread_error_mode_invoker(metadata::RtManagedMethodPoi
                                                     interp::RtStackObject* ret) noexcept
 {
     uint32_t mode = interp::EvalStackOp::get_param<uint32_t>(params, 0);
-    uint32_t& old_mode = *interp::EvalStackOp::get_param<uint32_t*>(params, 1);
+    auto old_mode = interp::EvalStackOp::get_param<uint32_t*>(params, 1);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, result, Interop::kernel32_set_thread_error_mode(mode, old_mode));
     EvalStackOp::set_return(ret, result);
     RET_VOID_OK();

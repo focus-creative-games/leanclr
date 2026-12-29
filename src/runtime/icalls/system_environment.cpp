@@ -320,17 +320,20 @@ static RtResultVoid get_bundled_machine_config_invoker(metadata::RtManagedMethod
     RET_VOID_OK();
 }
 
-RtResultVoid SystemEnvironment::fail_fast() noexcept
+RtResultVoid SystemEnvironment::fail_fast(vm::RtString* /*message*/, vm::RtException* /*exception*/, vm::RtString* /*error_source*/) noexcept
 {
     vm::Environment::fail_fast();
     RET_VOID_OK();
 }
 
 /// @icall: System.Environment::FailFast
-static RtResultVoid fail_fast_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* /*params*/,
+static RtResultVoid fail_fast_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                       interp::RtStackObject* /*ret*/) noexcept
 {
-    RET_ERR_ON_FAIL(SystemEnvironment::fail_fast());
+    auto message = EvalStackOp::get_param<vm::RtString*>(params, 0);
+    auto exception = EvalStackOp::get_param<vm::RtException*>(params, 1);
+    auto error_source = EvalStackOp::get_param<vm::RtString*>(params, 2);
+    RET_ERR_ON_FAIL(SystemEnvironment::fail_fast(message, exception, error_source));
     RET_VOID_OK();
 }
 

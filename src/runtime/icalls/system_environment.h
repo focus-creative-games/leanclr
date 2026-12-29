@@ -36,7 +36,7 @@ class SystemEnvironment
     static RtResult<vm::RtString*> get_machine_config_path() noexcept;
     static RtResult<vm::RtString*> internal_get_home() noexcept;
     static RtResult<vm::RtString*> get_bundled_machine_config() noexcept;
-    static RtResultVoid fail_fast() noexcept;
+    static RtResultVoid fail_fast(vm::RtString* /*message*/, vm::RtException* /*exception*/, vm::RtString* /*error_source*/) noexcept;
     static RtResult<bool> get_is_64bit_operating_system() noexcept;
     static RtResult<int32_t> get_processor_count() noexcept;
     static RtResult<int32_t> get_page_size() noexcept;

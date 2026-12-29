@@ -151,9 +151,37 @@ if __name__ == '__main__':
     config = ['-DLEANCLR_BCL_ADAPTER=CORECLR_NET10'] if CORE else []
     if CORE and args.full:
         config.append('-DLEANCLR_EXECUTION_PROFILE=FULL')
+    # Consumer probes only exercise inline emission. Explicit CoreLib input also
+    # instantiates standalone wrappers, including icalls excluded by managed rules.
+    if os.name == 'nt':
+        library = 'System.Private.CoreLib' if CORE else 'mscorlib'
+        wrappers = output / 'corelib'
+        rules = output / 'corelib.xml'
+        rules.write_text(f'<aot><assembly fullname="{library}" aot="0">'
+                         '<type fullname="System.Version" aot="0"><method name="get_Major" aot="1"/>'
+                         '</type></assembly></aot>')
+        run('dotnet', 'out/dotnet/LeanAOT/Release/net8.0/LeanAOT.dll', *profile,
+            '-d', runtime, '-a', library, '-o', wrappers, '--leanaot-aot-rule-file', rules)
+        body = '\n'.join(p.read_text(encoding='utf-8-sig') for p in wrappers.glob('*.method_body_part*.cpp'))
+        required = ['System.Version::get_Major()']
+        if CORE:
+            required += ['SystemException::is_immutable_agile_exception', 'SystemException::prepare_for_foreign_exception_raise',
+                         'SystemGC::collection_count', 'SystemString::fast_allocate_string_native',
+                         'SystemRuntimeFieldHandle::get_static_field_handle<', 'metadata_import_get_default_value']
+            if 'SystemReflectionRuntimeAssembly::get_manifest_resource_names' in body:
+                raise ValueError('QCall was bound to a legacy icall')
+        else:
+            required += ['SystemRuntimeType::get_nested_types_native', 'SystemReflectionRuntimeAssembly::get_aot_id_internal',
+                         'SystemAppDomain::execute_assembly', 'SystemArgIterator::setup', 'Interop::kernel32_set_thread_error_mode']
+        for name in required:
+            if name not in body:
+                raise ValueError(f'Missing CoreLib wrapper: {name}')
+        config.append(f'-DCORELIB_WRAPPERS={wrappers.as_posix()}')
     run('cmake', '-S', 'src/tests/direct-calls', '-B', build, '-DCMAKE_BUILD_TYPE=Release',
         f'-DPROBES={generated.as_posix()}', *config)
     run('cmake', '--build', build, '--config', 'Release', '--target', 'direct-calls', 'direct-interp', '--parallel', '4')
+    if os.name == 'nt':
+        run(build / 'Release/corelib-wrappers.exe')
     for target in ('direct-interp', 'direct-calls'):
         runner = build / ('Release/' + target + '.exe' if os.name == 'nt' else target)
         for entry in ['TestInitializer', 'TestSignedDivision']:

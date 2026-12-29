@@ -13,10 +13,10 @@ class SystemAppDomain
     static utils::Span<vm::InternalCallEntry> get_internal_call_entries() noexcept;
 
     // Get setup
-    static RtResult<vm::RtObject*> get_setup() noexcept;
+    static RtResult<vm::RtObject*> get_setup(vm::RtAppDomain* /*this_domain*/) noexcept;
 
     // Get friendly name
-    static RtResult<vm::RtString*> get_friendly_name() noexcept;
+    static RtResult<vm::RtString*> get_friendly_name(vm::RtAppDomain* /*this_domain*/) noexcept;
 
     // Get current domain
     static RtResult<vm::RtAppDomain*> get_cur_domain() noexcept;
@@ -25,7 +25,7 @@ class SystemAppDomain
     static RtResult<vm::RtAppDomain*> get_root_domain() noexcept;
 
     // Execute assembly
-    static RtResult<int32_t> execute_assembly(vm::RtObject* assembly, vm::RtObject* args) noexcept;
+    static RtResult<int32_t> execute_assembly(vm::RtAppDomain* /*this_domain*/, vm::RtObject* assembly, vm::RtObject* args) noexcept;
 
     // Get assemblies
     static RtResult<vm::RtArray*> get_assemblies(vm::RtAppDomain* this_domain, bool ref_only) noexcept;
@@ -81,7 +81,7 @@ class SystemAppDomain
     static RtResultVoid internal_unload(int32_t id) noexcept;
 
     // Do unhandled exception
-    static RtResultVoid do_unhandled_exception(vm::RtObject* ex) noexcept;
+    static RtResultVoid do_unhandled_exception(vm::RtAppDomain* /*this_domain*/, vm::RtObject* ex) noexcept;
 };
 
 } // namespace icalls

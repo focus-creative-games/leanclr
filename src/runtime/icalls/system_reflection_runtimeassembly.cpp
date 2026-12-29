@@ -93,9 +93,8 @@ static RtResultVoid get_fullname_invoker(metadata::RtManagedMethodPointer, const
     RET_VOID_OK();
 }
 
-RtResult<bool> SystemReflectionRuntimeAssembly::get_aot_id_internal(vm::RtReflectionAssembly* ref_ass, vm::RtArray* buffer) noexcept
+RtResult<bool> SystemReflectionRuntimeAssembly::get_aot_id_internal(vm::RtArray* buffer) noexcept
 {
-    (void)ref_ass;
     (void)buffer;
     RET_OK(false);
 }
@@ -104,9 +103,8 @@ RtResult<bool> SystemReflectionRuntimeAssembly::get_aot_id_internal(vm::RtReflec
 static RtResultVoid get_aot_id_internal_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* params,
                                                 interp::RtStackObject* ret) noexcept
 {
-    auto ref_ass = EvalStackOp::get_param<vm::RtReflectionAssembly*>(params, 0);
-    auto buffer = EvalStackOp::get_param<vm::RtArray*>(params, 1);
-    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, result, SystemReflectionRuntimeAssembly::get_aot_id_internal(ref_ass, buffer));
+    auto buffer = EvalStackOp::get_param<vm::RtArray*>(params, 0);
+    DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(bool, result, SystemReflectionRuntimeAssembly::get_aot_id_internal(buffer));
     EvalStackOp::set_return(ret, (int32_t)result);
     RET_VOID_OK();
 }

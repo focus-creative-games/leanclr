@@ -26,7 +26,7 @@ class SystemReflectionRuntimeAssembly
     static RtResult<vm::RtString*> get_fullname(vm::RtReflectionAssembly* ref_ass) noexcept;
 
     // Get AOT ID internal
-    static RtResult<bool> get_aot_id_internal(vm::RtReflectionAssembly* ref_ass, vm::RtArray* buffer) noexcept;
+    static RtResult<bool> get_aot_id_internal(vm::RtArray* buffer) noexcept;
 
     // Internal image runtime version
     static RtResult<vm::RtString*> internal_image_runtime_version(vm::RtReflectionAssembly* ref_ass) noexcept;
