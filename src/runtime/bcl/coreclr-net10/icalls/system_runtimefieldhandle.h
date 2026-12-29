@@ -22,6 +22,16 @@ class SystemRuntimeFieldHandle
     static RtResult<uint32_t> get_attributes(const metadata::RtFieldInfo* field) noexcept;
     static RtResult<const void*> get_approx_declaring_method_table(const metadata::RtFieldInfo* field) noexcept;
     static RtResult<const metadata::RtFieldInfo*> get_static_field_for_generic_type(const metadata::RtFieldInfo* field, const void* method_table) noexcept;
+
+    // RuntimeFieldHandleInternal is a managed struct containing one native integer.
+    template <class Handle>
+    static RtResult<Handle> get_static_field_handle(const metadata::RtFieldInfo* field, const void* method_table) noexcept
+    {
+        static_assert(sizeof(Handle) == sizeof(intptr_t) && std::is_trivially_copyable_v<Handle>);
+        DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(const metadata::RtFieldInfo*, result, get_static_field_for_generic_type(field, method_table));
+        return Handle{reinterpret_cast<intptr_t>(result)};
+    }
+
     static RtResult<bool> acquires_context_from_this(const metadata::RtFieldInfo* field) noexcept;
     static RtResult<const char*> get_utf8_name(const metadata::RtFieldInfo* field) noexcept;
     static RtResult<bool> is_fast_path_supported(vm::RtReflectionField* field) noexcept;

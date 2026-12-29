@@ -869,7 +869,8 @@ internal class Program
                 or "BCryptGenerateSymmetricKey" or "BCryptImportKey" or "BCryptDestroyKey" or "BCryptEncrypt" or "BCryptDecrypt";
         if (dll.Equals("advapi32", StringComparison.OrdinalIgnoreCase) || dll.StartsWith("api-ms-win-security-", StringComparison.OrdinalIgnoreCase))
             return entry is "RegOpenKeyEx" or "RegOpenKeyExW" or "RegQueryValueEx" or "RegQueryValueExW" or "RegEnumKeyEx" or "RegEnumKeyExW" or "RegEnumValue" or "RegEnumValueW" or "RegCloseKey";
-        return dll.Equals("QCall", StringComparison.OrdinalIgnoreCase) && entry == "Delegate_InternalEqualMethodHandles";
+        return dll.Equals("QCall", StringComparison.OrdinalIgnoreCase) &&
+            entry is "Delegate_InternalEqualMethodHandles" or "AssemblyNative_GetManifestResourceNames" or "MethodBase_GetCurrentMethod";
     }
 
     private static bool ShouldSkipUnsupportedRuntimeIntrinsic(MethodDef method, RuntimeApiCatalog runtimeApiCatalog)

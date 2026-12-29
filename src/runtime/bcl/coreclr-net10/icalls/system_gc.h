@@ -15,6 +15,13 @@ class SystemGC
     static RtResult<vm::RtObject*> get_ephemeron_tombstone() noexcept;
     static RtResultVoid register_ephemeron_array(vm::RtObject* arr) noexcept;
     static RtResult<int32_t> get_collection_count(int32_t generation) noexcept;
+
+    // LeanCLR currently tracks collections by generation only.
+    static RtResult<int32_t> collection_count(int32_t generation, int32_t /*special_gc_count*/) noexcept
+    {
+        return get_collection_count(generation);
+    }
+
     static RtResult<int32_t> get_max_generation() noexcept;
     static RtResultVoid internal_collect(int32_t generation) noexcept;
     static RtResultVoid record_pressure(int64_t bytes) noexcept;

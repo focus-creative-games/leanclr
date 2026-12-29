@@ -42,7 +42,8 @@ static RtResult<metadata::RtModuleDef*> get_module_handle_param(const interp::Rt
     return vm::Reflection::get_module_from_handle_arg(module_arg);
 }
 
-static RtResult<bool> metadata_import_try_get_user_string_data(metadata::RtModuleDef* module, int32_t md_token, const uint16_t** string_metadata_encoding,
+// Managed char*& stores a pointer without a const qualifier. The returned metadata remains read-only.
+static RtResult<bool> metadata_import_try_get_user_string_data(metadata::RtModuleDef* module, int32_t md_token, Utf16Char** string_metadata_encoding,
                                                                int32_t* length) noexcept
 {
     if (module == nullptr)
@@ -78,7 +79,7 @@ static RtResult<bool> metadata_import_try_get_user_string_data(metadata::RtModul
 
     if (string_metadata_encoding != nullptr)
     {
-        *string_metadata_encoding = reinterpret_cast<const uint16_t*>(data + size_length);
+        *string_metadata_encoding = const_cast<Utf16Char*>(reinterpret_cast<const Utf16Char*>(data + size_length));
     }
     if (length != nullptr)
     {
@@ -325,7 +326,7 @@ RtResult<int32_t> metadata_import_get_class_layout(metadata::RtModuleDef* module
     RET_OK(0);
 }
 
-RtResult<int32_t> metadata_import_get_default_value(metadata::RtModuleDef* module, int32_t md_token, int64_t* value, const uint16_t** string_metadata_encoding,
+RtResult<int32_t> metadata_import_get_default_value(metadata::RtModuleDef* module, int32_t md_token, int64_t* value, Utf16Char** string_metadata_encoding,
                                                     int32_t* length, int32_t* cor_element_type) noexcept
 {
     if (module == nullptr || value == nullptr || string_metadata_encoding == nullptr || length == nullptr || cor_element_type == nullptr)
@@ -373,7 +374,7 @@ RtResult<int32_t> metadata_import_get_default_value(metadata::RtModuleDef* modul
             RET_ERR(RtErr::BadImageFormat);
         }
 
-        *string_metadata_encoding = reinterpret_cast<const uint16_t*>(blob_reader.data());
+        *string_metadata_encoding = const_cast<Utf16Char*>(reinterpret_cast<const Utf16Char*>(blob_reader.data()));
         *length = static_cast<int32_t>(blob_reader.length() / 2);
         RET_OK(0);
     }
@@ -391,7 +392,7 @@ RtResult<int32_t> metadata_import_get_default_value(metadata::RtModuleDef* modul
     RET_OK(0);
 }
 
-RtResult<int32_t> metadata_import_get_user_string(metadata::RtModuleDef* module, int32_t md_token, const uint16_t** string_metadata_encoding,
+RtResult<int32_t> metadata_import_get_user_string(metadata::RtModuleDef* module, int32_t md_token, Utf16Char** string_metadata_encoding,
                                                   int32_t* length) noexcept
 {
     if (string_metadata_encoding == nullptr || length == nullptr)
@@ -1294,7 +1295,7 @@ static RtResultVoid metadata_import_get_default_value_invoker(metadata::RtManage
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtModuleDef*, module, get_module_handle_param(params, 0));
     auto md_token = EvalStackOp::get_param<int32_t>(params, 1);
     auto value = EvalStackOp::get_param<int64_t*>(params, 2);
-    auto string_metadata_encoding = EvalStackOp::get_param<const uint16_t**>(params, 3);
+    auto string_metadata_encoding = EvalStackOp::get_param<Utf16Char**>(params, 3);
     auto length = EvalStackOp::get_param<int32_t*>(params, 4);
     auto cor_element_type = EvalStackOp::get_param<int32_t*>(params, 5);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, hr,
@@ -1309,7 +1310,7 @@ static RtResultVoid metadata_import_get_user_string_invoker(metadata::RtManagedM
 {
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtModuleDef*, module, get_module_handle_param(params, 0));
     auto md_token = EvalStackOp::get_param<int32_t>(params, 1);
-    auto string_metadata_encoding = EvalStackOp::get_param<const uint16_t**>(params, 2);
+    auto string_metadata_encoding = EvalStackOp::get_param<Utf16Char**>(params, 2);
     auto length = EvalStackOp::get_param<int32_t*>(params, 3);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(int32_t, hr, metadata_import_get_user_string(module, md_token, string_metadata_encoding, length));
     EvalStackOp::set_return(ret, hr);
