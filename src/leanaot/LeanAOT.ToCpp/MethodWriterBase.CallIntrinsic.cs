@@ -244,7 +244,9 @@ namespace LeanAOT.ToCpp
                 return false;
             }
 
-            string icallsHeader = "icalls/system_string.h";
+            string icallsHeader = GlobalServices.Inst.RuntimeApiCatalog.TryGetIcallOrIntrinsicNewobj(methodDef, out var newobjEntry, out _)
+                ? newobjEntry.Header
+                : "icalls/system_string.h";
             string icallsFuncName;
             var argsStr = CreateMethodFunctionArgsExcludedThisWithCast(methodDetail, args);
             switch (methodDef.FullName)

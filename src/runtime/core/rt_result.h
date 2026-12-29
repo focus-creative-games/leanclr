@@ -1,5 +1,6 @@
 #pragma once
 #include <cassert>
+#include <cstring>
 #include <new>
 #include <type_traits>
 #include <utility>
@@ -177,7 +178,20 @@ class Result
         else
         {
             if (is_ok())
-                return Result<U>::Ok((U)(unwrap()));
+            {
+                T raw = unwrap();
+                if constexpr (std::is_class_v<U> && !std::is_convertible_v<T, U> && std::is_trivially_copyable_v<T> && std::is_trivially_copyable_v<U> &&
+                              sizeof(U) == sizeof(T))
+                {
+                    U value{};
+                    std::memcpy(&value, &raw, sizeof(U));
+                    return Result<U>::Ok(value);
+                }
+                else
+                {
+                    return Result<U>::Ok((U)(raw));
+                }
+            }
             return Result<U>::Err(unwrap_err());
         }
     }
@@ -440,7 +454,19 @@ class Result<T*> : public ResultPointerImpl<T>
     Result<U> cast()
     {
         if (this->is_ok())
-            return Result<U>::Ok((U)(this->unwrap()));
+        {
+            T* raw = this->unwrap();
+            if constexpr (std::is_class_v<U> && !std::is_convertible_v<T*, U> && std::is_trivially_copyable_v<U> && sizeof(U) == sizeof(T*))
+            {
+                U value{};
+                std::memcpy(&value, &raw, sizeof(U));
+                return Result<U>::Ok(value);
+            }
+            else
+            {
+                return Result<U>::Ok((U)(raw));
+            }
+        }
         return Result<U>::Err(this->unwrap_err());
     }
 };

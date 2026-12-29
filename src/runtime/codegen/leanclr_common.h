@@ -375,8 +375,7 @@ inline Native adapt_runtime_argument(Managed value) noexcept
     }
     else if constexpr (std::is_pointer_v<Native> && std::is_pointer_v<Managed>)
     {
-        using Mutable = std::remove_cv_t<std::remove_pointer_t<Managed>>;
-        return reinterpret_cast<Native>(const_cast<Mutable*>(value));
+        return reinterpret_cast<Native>(const_cast<void*>(reinterpret_cast<const void*>(value)));
     }
     else if constexpr ((std::is_pointer_v<Native> && std::is_integral_v<Managed>) || (std::is_integral_v<Native> && std::is_pointer_v<Managed>))
     {

@@ -1871,7 +1871,9 @@ namespace LeanAOT.ToCpp
             var inflatedTypeSig = _method.InflateType(type.ToTypeSig());
             var retVar = PushStack(inflatedTypeSig);
             string typeName = GetExactTypeName(inflatedTypeSig);
-            _bodyWriter.AddLine($"{typeName} {GetEvalVariableName(retVar)} = *({typeName}*){GetEvalVariableName(addressVar)};");
+            string retTypeName = GetTypeName(retVar);
+            string loadExpr = $"*({typeName}*){GetEvalVariableName(addressVar)}";
+            _bodyWriter.AddLine($"{retTypeName} {GetEvalVariableName(retVar)} = {MayFoldCast(typeName, retTypeName, loadExpr)};");
         }
 
         private void EmitStObj(Instruction inst, ITypeDefOrRef type)
