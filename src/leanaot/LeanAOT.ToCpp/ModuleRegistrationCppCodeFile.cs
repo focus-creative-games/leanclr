@@ -186,9 +186,9 @@ namespace LeanAOT.ToCpp
                 _implWriter.AddLine("0,");
             }
             _implWriter.AddLine("#if defined(LEANCLR_EXECUTION_FULL)");
-            _implWriter.AddLine($"{(6 << 8) | ReturnProtocol.Flags},");
+            _implWriter.AddLine($"{(7 << 8) | ReturnProtocol.Flags},");
             _implWriter.AddLine("#else");
-            _implWriter.AddLine($"{(3 << 8) | ReturnProtocol.Flags},");
+            _implWriter.AddLine($"{(4 << 8) | ReturnProtocol.Flags},");
             _implWriter.AddLine("#endif");
             _implWriter.DecreaseIndent();
             _implWriter.AddLine("};");

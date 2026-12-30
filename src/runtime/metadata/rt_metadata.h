@@ -1017,6 +1017,8 @@ struct RtAotModulesData
     uint32_t generic_method_entry_count;
     const RtCalliBridge* calli_bridges = nullptr;
     uint32_t calli_bridge_count = 0;
+    // Dispatch protocols 4 and 7. Only present when the generator relied on CoreLib bodies.
+    const uint8_t* inline_corelib_mvid = nullptr;
 };
 
 typedef void (*ClassWalkCallback)(RtClass* klass, void* userData);

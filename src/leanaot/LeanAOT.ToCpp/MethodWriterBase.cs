@@ -3481,6 +3481,8 @@ namespace LeanAOT.ToCpp
                     string instComment = Encoding.ASCII.GetString(Encoding.ASCII.GetBytes(inst.ToString()));
                     _bodyWriter.AddLine($"// {instComment}");
                     if (ExceptionHandoff) _bodyWriter.AddLine($"___eh_ip = {inst.Offset};");
+                    if (inst.OpCode.Code is Code.Call or Code.Callvirt && TryEmitInlineCall(inst, inflatedMethod))
+                        continue;
                     // A direct call to the empty object constructor lowers to no code.
                     // Keep the snapshot if a null check could still transfer control.
                     bool elided = inst.OpCode.Code == Code.Call && inflatedMethod.Name == VmFunctionNames.Ctor

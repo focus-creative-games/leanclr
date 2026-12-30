@@ -10,6 +10,24 @@ namespace LeanAOT.ToCpp
         private readonly CodeThrunkWriter _includesWriter;
         private readonly CodeThrunkWriter _typeDeclsWriter;
         private readonly CodeThrunkWriter _methodDeclsWriter;
+        private readonly CodeThrunkWriter _inlineWriter;
+        private readonly HashSet<string> _inlineBodies = new(StringComparer.Ordinal);
+
+        // Local linkage keeps helpers out of the runtime registry and avoids cross-TU ODR dependencies.
+        internal bool AddInlineBody(string name, string definition)
+        {
+            if (_inlineBodies.Contains(name)) return true;
+            var stats = GlobalServices.Inst.Config.InstructionOptimizations;
+            if (_inlineBodies.Count >= 256 || stats.InlineDefinitions >= 4096)
+            {
+                stats.InlineBudgetRejected++;
+                return false;
+            }
+            _inlineBodies.Add(name);
+            _inlineWriter.AddLine(definition);
+            stats.InlineDefinitions++;
+            return true;
+        }
         private readonly CodeThrunkWriter _classDefinesWriter;
         private readonly CodeThrunkWriter _structDefinesWriter;
 
@@ -34,6 +52,7 @@ namespace LeanAOT.ToCpp
             _structDefinesWriter = writer.CreateThunk("struct_definitions");
             _classDefinesWriter = writer.CreateThunk("class_definitions");
             _methodDeclsWriter = writer.CreateThunk("method_declarations");
+            _inlineWriter = writer.CreateThunk("inline_definitions");
 
             var globalServices = GlobalServices.Inst;
             _metadataService = globalServices.MetadataService;

@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "execution.h"
+#include <cstring>
 #include "utils/scope_guard.h"
 #include "host/services.h"
 #include "bcl/adapter.h"
@@ -492,6 +493,18 @@ RtResultVoid Runtime::initialize()
     GC::initialize();
 
     RET_ERR_ON_FAIL(check_initialization_step("Assembly::load_corlib", Assembly::load_corlib()));
+    // Protocol 3 and 6 registrations end at calli_bridge_count. Never read the new tail for them.
+    if (aot_modules_data && aot_modules_data->module_count &&
+        ((aot_modules_data->modules[0]->return_protocol >> 8) == 4 || (aot_modules_data->modules[0]->return_protocol >> 8) == 7) &&
+        aot_modules_data->inline_corelib_mvid)
+    {
+        auto& image = Assembly::get_corlib()->mod->get_cli_image();
+        auto row = image.read_module(1);
+        const auto& heap = image.get_guid_heap();
+        if (!row || !row->mvid || !heap.data || row->mvid > heap.size / 16 ||
+            std::memcmp(heap.data + (row->mvid - 1) * 16, aot_modules_data->inline_corelib_mvid, 16) != 0)
+            return RtErr::BadImageFormat;
+    }
     RET_ERR_ON_FAIL(check_initialization_step("Class::initialize", Class::initialize()));
     RET_ERR_ON_FAIL(check_initialization_step("ArrayClass::initialize", ArrayClass::initialize()));
     RET_ERR_ON_FAIL(check_initialization_step("BCL layout validation", bcl::Adapter::validate_managed_layouts()));
