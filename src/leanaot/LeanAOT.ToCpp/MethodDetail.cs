@@ -168,7 +168,14 @@ namespace LeanAOT.ToCpp
             return result;
         }
         private readonly Dictionary<object, uint> _originalTokens = new Dictionary<object, uint>();
-        public uint GetMetadataToken(IMDTokenProvider value) => _originalTokens.TryGetValue(value, out uint token) ? token : value.MDToken.Raw;
+        public uint GetMetadataToken(IMDTokenProvider value)
+        {
+            if (_originalTokens.TryGetValue(value, out uint token))
+                return token;
+            if (value is IMemberDef definition && definition.Module != Module)
+                throw new InvalidOperationException($"Foreign definition {definition} cannot be resolved in {Module.Name} from {FullName}");
+            return value.MDToken.Raw;
+        }
         public string WithMethodContext(string args, string context) => IsGeneric ? (args.Length == 0 ? context : args + ", " + context) : args;
 
         private string CreateFullQualifiedMethodName()
