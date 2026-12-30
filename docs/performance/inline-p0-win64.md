@@ -1,5 +1,9 @@
 # Win64 LeanAOT 内联实验 P0
 
+> [本分支实测（coreclr-minimal）](inline-coreclr-minimal-win64.md)。下文保留 mono-minimal 的原始报告。
+
+[后续 P1～P5 正式实现及复测](inline-calls-win64.md)涵盖默认开启后的性能、整库生成成本和 GC 压力验证。下文保留原始实验。
+
 在 mono-minimal 的 `18ff8f1d` 上，建议优先做**小方法按需 AOT、函数体可见性和 GC 根记录优化**。五个简单访问器在两款编译器下都可以由 C++ 编译器完成内联和返回协议消除。暂缓通用 IL 内联、常量传播等 Pass。索引器仍需要专门处理冷路径。
 
 ## 性能结果

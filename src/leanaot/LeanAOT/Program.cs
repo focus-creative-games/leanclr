@@ -140,6 +140,9 @@ internal class Program
         [Option("leanaot-disable-typeof-fusion", HelpText = "Keep calls to Type.GetTypeFromHandle.")]
         public bool DisableTypeOfFusion { get; set; }
 
+        [Option("leanaot-disable-inline-calls", HelpText = "Disable private inline bodies, leaf root elision and generic call specializations.")]
+        public bool DisableInlineCalls { get; set; }
+
         [Option("leanaot-diagnostics", Default = "off", HelpText = "Generated method probes: off, stack (BASIC with LEANCLR_BASIC_STACK or FULL), full (FULL). Independent of PGO.")]
         public string Diagnostics { get; set; }
 
@@ -614,6 +617,7 @@ internal class Program
         config.ShareReferenceGenerics = options.ShareReferenceGenerics;
         config.DisableBoxNullFolding = options.DisableBoxNullFolding;
         config.DisableTypeOfFusion = options.DisableTypeOfFusion;
+        config.DisableInlineCalls = options.DisableInlineCalls;
         config.DiagnosticsLevel = (options.Diagnostics ?? "off").ToLowerInvariant() switch
         {
             "off" => 0,

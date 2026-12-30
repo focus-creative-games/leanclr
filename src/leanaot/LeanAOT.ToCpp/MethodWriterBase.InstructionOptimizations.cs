@@ -5,6 +5,13 @@ namespace LeanAOT.ToCpp
 {
     public sealed class InstructionOptimizationStats
     {
+        public int InlineDefinitions { get; internal set; }
+        public int InlineAotCalls { get; internal set; }
+        public int InlineOnlyCalls { get; internal set; }
+        public int InlineColdPaths { get; internal set; }
+        public int InlineIntrinsics { get; internal set; }
+        public int InlineConstrained { get; internal set; }
+        public int InlineBudgetRejected { get; internal set; }
         public int BoxNullCandidates { get; internal set; }
         public int BoxNullFolded { get; internal set; }
         public int BoxNullDisabled { get; internal set; }

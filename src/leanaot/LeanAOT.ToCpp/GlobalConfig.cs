@@ -23,6 +23,8 @@ namespace LeanAOT.ToCpp
         public bool ShareReferenceGenerics { get; set; }
         public bool DisableBoxNullFolding { get; set; }
         public bool DisableTypeOfFusion { get; set; }
+        public bool DisableInlineCalls { get; set; }
+        internal Guid? InlineCoreLibMvid { get; set; }
         public int DiagnosticsLevel { get; set; }
         public string DiagnosticsFilter { get; set; }
         public int DiagnosticBodies { get; internal set; }

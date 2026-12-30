@@ -21,7 +21,7 @@ namespace LeanAOT.ToCpp
             };
         }
 
-        private void WriteRootSnapshot(Instruction instruction)
+        private void WriteRootSnapshot(Instruction instruction, EvalVariable knownNull = null)
         {
             if (!HasRuntimeGcRoots) return;
             switch (instruction.OpCode.Code)
@@ -33,7 +33,7 @@ namespace LeanAOT.ToCpp
             }
             _rootSnapshotSeen = true;
             var roots = new List<(string Name, string Type)>();
-            roots.AddRange(_curState.runStackDatas.Where(v => v.type is EvalDataType.Ref or EvalDataType.I or EvalDataType.ValueType)
+            roots.AddRange(_curState.runStackDatas.Where(v => v != knownNull && v.type is EvalDataType.Ref or EvalDataType.I or EvalDataType.ValueType)
                 .Select(v => (GetEvalVariableName(v), GetTypeName(v))));
             roots = roots.DistinctBy(r => r.Name).ToList();
             if (roots.Count != 0)
