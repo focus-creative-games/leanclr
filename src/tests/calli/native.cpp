@@ -171,6 +171,13 @@ void collect_callback()
         callback_error = status.unwrap_err();
 }
 
+RtResultVoid override_add_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args,
+                                  interp::RtStackObject* ret)
+{
+    ret->i32 = args[0].i32 + 2;
+    RET_VOID_OK();
+}
+
 RtResultVoid named_add_invoker(metadata::RtManagedMethodPointer, const metadata::RtMethodInfo*, const interp::RtStackObject* args, interp::RtStackObject* ret)
 {
     ret->i32 = calli_bench_add(args[0].i32);
@@ -226,10 +233,20 @@ RtResultVoid run()
     vm::Settings::set_aot_modules_data(&g_aot_modules_data);
 #endif
     RET_ERR_ON_FAIL(vm::Runtime::initialize());
+    vm::PInvokes::register_pinvoke("[CalliTests]CalliTests.Program::RegisteredAdd", nullptr, override_add_invoker);
+#if !LEANCLR_CALLI_AOT
+    vm::PInvokes::register_pinvoke("[CalliTests]CalliTests.Program::LinkedAdd", nullptr, named_add_invoker);
+#endif
     vm::PInvokes::register_pinvoke("[CalliTests]CalliTests.Program::NamedAdd", reinterpret_cast<vm::PInvokeFunction>(calli_bench_add), named_add_invoker);
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtAssembly*, assembly, vm::Assembly::load_by_name("CalliTests"));
     DECLARING_AND_UNWRAP_OR_RET_ERR_ON_FAIL(metadata::RtClass*, program, assembly->mod->get_class_by_nested_full_name("CalliTests.Program", false, true));
     RET_ERR_ON_FAIL(vm::Class::initialize_all(program));
+    const auto* registered = vm::Class::get_method_for_name(program, "RegisteredAdd", 1, false);
+    check(registered && registered->invoker_type == metadata::RtInvokerType::PInvoke && registered->aot_return_protocol == 0);
+#if LEANCLR_CALLI_AOT
+    const auto* linked = vm::Class::get_method_for_name(program, "LinkedAdd", 1, false);
+    check(linked && linked->invoker_type == metadata::RtInvokerType::Aot);
+#endif
     auto* method = vm::Class::get_method_for_name(program, "Add", 1, false);
     check(method != nullptr);
     metadata::RtMethodSig signature{};
@@ -372,10 +389,11 @@ RtResultVoid run()
     collect_entry = vm::Class::get_method_for_name(program, "CollectInt", 0, false);
     calli_fixture_set_callback(collect_callback);
     const auto effects_before = calli_fixture_effect_count();
-    for (const auto* name : {"Unmanaged", "NativeStructs", "NativeRejected", "NativeFailures", "NativeCollect", "NativeException", "NativeGeneric"
+    for (const auto* name :
+         {"NativeBinding", "Unmanaged", "NativeStructs", "NativeRejected", "NativeFailures", "NativeCollect", "NativeException", "NativeGeneric"
 #if LEANCLR_PLATFORM_WIN
-                             ,
-                             "NativeChar"
+          ,
+          "NativeChar"
 #endif
          })
     {

@@ -22,8 +22,7 @@ namespace LeanAOT.ToCpp
             else
             {
                 string relaxRetTypeName = MethodGenerationUtil.GetCppTypeNameAsFieldOrArgOrLoc(_method.RetType, TypeNameRelaxLevel.AbiRelaxed);
-                _bodyWriter.AddLine($"using __RetType = leanclr::core::function_return<decltype({funcFullName})>::type;");
-                _bodyWriter.AddLine($"return leanclr::codegen::invoke_native(&{funcFullName}{(argsStr.Length == 0 ? "" : ", " + argsStr)}).cast<{relaxRetTypeName}>();");
+                _bodyWriter.AddLine($"return leanclr::codegen::adapt_runtime_result<{relaxRetTypeName}>(leanclr::codegen::invoke_native(&{funcFullName}{(argsStr.Length == 0 ? "" : ", " + argsStr)}));");
             }
         }
     }

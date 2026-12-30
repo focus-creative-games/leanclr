@@ -140,6 +140,19 @@ namespace LeanAOT.ToCpp
             return $"{owner.GetResolveMetadatasVariableName()}.{GetVariableName()}";
         }
 
+        public SubRuntimeResolvedVariable GetConstrainedTarget(RuntimeResolvedVariable declaration)
+        {
+            const string resolver = "resolve_value_type_override";
+            string key = $"{resolver}_{declaration.varId}";
+            if (subVariables.TryGetValue(key, out var variable)) return variable;
+            string name = $"{GetVariableName()}_{key}";
+            variable = new SubRuntimeResolvedVariable(key, name, $"{owner.GetSubResolveMetadatasVariableName()}.{name}",
+                "leanclr::codegen::AotResolvedMethod",
+                $"leanclr::codegen::{resolver}({GetFullReferenceVariableName()}, {declaration.GetFullReferenceVariableName()})");
+            subVariables.Add(key, variable);
+            return variable;
+        }
+
         // public string ResolveCode()
         // {
         //     if (value is string str)

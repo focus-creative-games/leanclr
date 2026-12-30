@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <type_traits>
 #include "utils/integer_math.h"
 #include "vm/rt_managed_types.h"
 #include "vm/rt_exception.h"
@@ -367,7 +368,14 @@ inline T native_arg(U value) noexcept
     if constexpr (std::is_same_v<T, U>)
         return value;
     else if constexpr (std::is_pointer_v<T> && std::is_pointer_v<U>)
-        return (T)value;
+    {
+        // Pointer-to-pointer parameters can differ in nested qualification.
+        // Erase object type only at this catalogued native ABI boundary.
+        if constexpr (std::is_function_v<std::remove_pointer_t<U>>)
+            return reinterpret_cast<T>(value);
+        else
+            return reinterpret_cast<T>(const_cast<void*>(static_cast<const volatile void*>(value)));
+    }
     else if constexpr (std::is_arithmetic_v<T> && std::is_arithmetic_v<U>)
         return static_cast<T>(value);
     else
@@ -385,6 +393,45 @@ inline R invoke_native(R (*fn)(P...), A... args) noexcept
     static_assert(sizeof...(P) == sizeof...(A), "Native argument count must match the managed signature");
     return fn(native_arg<P>(args)...);
 }
+
+// A native runtime handle can be returned as a pointer or a pointer-sized integer.
+// Only generated runtime API bindings may adapt it to a managed aggregate.
+template <class Managed, class Native>
+inline RtResult<Managed> adapt_runtime_result(RtResult<Native> result)
+{
+    if constexpr (std::is_aggregate_v<Managed> && std::is_standard_layout_v<Managed> && (std::is_pointer_v<Native> || std::is_integral_v<Native>) &&
+                  sizeof(Managed) == sizeof(void*) && sizeof(Native) == sizeof(void*) && !std::is_constructible_v<Managed, Native>)
+    {
+        if (result.is_err())
+            return result.unwrap_err();
+        return RtResult<Managed>::Ok(native_arg<Managed>(result.unwrap()));
+    }
+    else
+        return result.template cast<Managed>();
+}
+
+struct AotResolvedMethod
+{
+    const metadata::RtMethodInfo* method = nullptr;
+    RtErr error = RtErr::MissingMethod;
+
+    RtResult<const metadata::RtMethodInfo*> result() const
+    {
+        if (error != RtErr::None)
+            return error;
+        return method;
+    }
+};
+
+// Both operands have already been resolved and initialized in the caller's metadata context.
+inline AotResolvedMethod resolve_value_type_override(const metadata::RtClass* receiver, const metadata::RtMethodInfo* declaration)
+{
+    auto target = vm::Method::get_virtual_method_impl_on_klass(receiver, declaration);
+    if (target.is_err())
+        return {nullptr, target.unwrap_err()};
+    return {target.unwrap(), RtErr::None};
+}
+
 // Dispatch uses canonical managed argument types. Convert arguments in a
 // typed thunk, never by calling through an incompatible function pointer.
 template <auto F, typename Canonical, typename Exact = decltype(F)>

@@ -22,7 +22,16 @@ For Unix-only Mono signatures use `unix-tests.txt` and run
 
 The same build runs the separate Consumer and Registration fixtures through
 the interpreter and a required AOT entry. These exercise cross-assembly
-module initialization without invoking any synthetic probe.
+module initialization without invoking any synthetic probe. The CrossCalls entry
+runs with an interpreted Remote assembly. It checks repeated constrained
+calls to a struct override, an explicit interface implementation and
+Guid.GetHashCode. The caller must resolve foreign implementations from
+its own type and declaration tokens.
+
+The native calli fixture also checks a registered P/Invoke
+and an unregistered import sharing one linked symbol. Registration wins
+for direct, delegate and reflection calls. The other AOT import still
+uses its generated wrapper.
 
 On Windows the same command generates a separate, filtered CoreLib build.
 It checks the expected icall bindings, compiles and links the generated
