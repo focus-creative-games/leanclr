@@ -72,7 +72,8 @@ def generate():
     for mode in 'AB':
         run('dotnet', TOOL / 'LeanAOT.dll', '-d', STAGE, '-d', BCL, '-a', 'AotBaseline',
             *(['-a', 'mscorlib'] if mode == 'B' else []), '-o', OUT / mode,
-            '--leanaot-aot-rule-file', rules if mode == 'B' else SOURCE / 'aot.xml', log='gen-' + mode)
+            '--leanaot-aot-rule-file', rules if mode == 'B' else SOURCE / 'aot.xml',
+            '--leanaot-disable-inline-calls', log='gen-' + mode)
     report = json.loads((OUT / 'B/generic-aot-report.json').read_text())
     assert report['generic_body_count'] == len(CASES)
     unselected = (OUT / 'A' / CALLER).read_text()
@@ -143,25 +144,25 @@ def variants():
             *([dest / 'bodies.inl'] if mode != 'F' else []), log='format-' + mode)
 
 
-def build(cc):
+def build(cc, production=None):
     clang = cc == 'clang-cl'
     base = OUT / cc
     flags = ['/nologo', '/std:c++17', '/MD', '/DNDEBUG', '/DBENCH_AOT=1', '/DLEANCLR_STATIC=1',
              '/DLEANCLR_GC_MARK_SWEEP=1', '/EHsc', '/bigobj', '/utf-8', '/I' + str(ROOT / 'src/runtime')]
     flags += ['/clang:-O3', '/W0'] if clang else ['/O2', '/Ob2']
     linker = [os.getenv('LLD_LINK', 'lld-link')] if clang else ['link']
-    for mode in 'ABCDEFG':
+    for mode in production or 'ABCDEFG':
         folder = base / mode
         folder.mkdir(exist_ok=True)
-        src = OUT / ('A' if mode == 'A' else 'B')
+        src = OUT / (mode if production else ('A' if mode == 'A' else 'B'))
         inputs = list(sorted(src.glob('*.cpp'))) + [SOURCE / 'main.cpp']
         if mode == 'C':
             inputs = [src / CALLER, src / CALLEE]
-        if mode in 'DEFG':
+        if not production and mode in 'DEFG':
             inputs = [OUT / mode / CALLER]
         extra = (['/clang:-flto=full'] if clang else ['/GL']) if mode == 'C' else []
         run(cc, *flags, *extra, '/I' + str(src), '/c', *inputs, cwd=folder, log=cc + mode)
-        objects = {p.name: p for p in (base / 'B').glob('*.obj')} if mode not in 'AB' else {}
+        objects = {p.name: p for p in (base / 'B').glob('*.obj')} if not production and mode not in 'AB' else {}
         objects.update({p.name: p for p in folder.glob('*.obj')})
         run(*linker, '/nologo', '/incremental:no', '/opt:ref', '/opt:noicf', '/map:bench.map', '/out:bench.exe',
             *(['/ltcg'] if mode == 'C' and not clang else []), *objects.values(), base / 'runtime/leanclr.lib',
@@ -184,7 +185,7 @@ def expected(case, n, seed):
     return (q * sum(map(op, range(64))) + sum(map(op, range(r)))) & 0xffffffff
 
 
-def measure():
+def measure(modes='ABCDEFG'):
     import ctypes
     kernel = ctypes.WinDLL('kernel32')
     kernel.GetCurrentProcess.restype = ctypes.c_void_p
@@ -192,7 +193,7 @@ def measure():
     if not kernel.SetProcessAffinityMask(kernel.GetCurrentProcess(), 1 << int(os.getenv('P0_CPU', '4'))):
         raise OSError('Failed to pin to selected CPU')
     rng = random.Random(1839)
-    tests = [(cc, mode, case) for cc in ('cl', 'clang-cl') for mode in 'ABCDEFG' for case in CASES]
+    tests = [(cc, mode, case) for cc in ('cl', 'clang-cl') for mode in modes for case in CASES]
     with (OUT / 'samples.jsonl').open('w') as out:
         for trial in range(-1, 11):
             rng.shuffle(tests)
@@ -205,9 +206,9 @@ def measure():
             print(trial, flush=True)
 
 
-def disassemble():
+def disassemble(modes='ABCDEFG'):
     for cc in ('cl', 'clang-cl'):
-        for mode in 'ABCDEFG':
+        for mode in modes:
             folder = OUT / cc / mode
             syms = {}
             for line in (folder / 'bench.map').read_text(errors='replace').splitlines():
@@ -234,15 +235,15 @@ def disassemble():
                 (folder / (case + '.asm')).write_text('\n'.join(lines) + '\n')
 
 
-def summary():
+def summary(modes='ABCDEFG'):
     rows = [json.loads(s) for s in (OUT / 'samples.jsonl').read_text().splitlines()]
-    assert len(rows) == 2 * 7 * len(CASES) * 12
+    assert len(rows) == 2 * len(modes) * len(CASES) * 12
     with (OUT / 'timings.csv').open('w', newline='') as f:
         writer = csv.writer(f)
         writer.writerow(['compiler', 'case', 'mode', 'iterations', 'checksum'] + [f'ns_{i}' for i in range(11)])
         for cc in ('cl', 'clang-cl'):
             for case in CASES:
-                for mode in 'ABCDEFG':
+                for mode in modes:
                     group = [r for r in rows if r['cc'] == cc and r['workload'] == case and r['mode'] == mode]
                     assert [r['trial'] for r in group] == list(range(-1, 11))
                     writer.writerow([cc, case, mode, group[1]['iterations'], group[1]['checksum']] +
@@ -250,7 +251,7 @@ def summary():
     for cc in ('cl', 'clang-cl'):
         for case in CASES:
             values = []
-            for mode in 'ABCDEFG':
+            for mode in modes:
                 data = [r['ns_per_op'] for r in rows if r['cc'] == cc and r['workload'] == case and r['mode'] == mode and r['trial'] >= 0]
                 median = statistics.median(data)
                 mad = statistics.median(abs(x - median) for x in data)
@@ -270,7 +271,7 @@ if __name__ == '__main__':
             OUT.mkdir(parents=True, exist_ok=True)
             os.environ['MSBuildEnableWorkloadResolver'] = 'false'
             os.environ['DOTNET_CLI_TELEMETRY_OPTOUT'] = '1'
-            run('dotnet', 'build', ROOT / 'src/leanaot/LeanAOT/LeanAOT.csproj', '-c', 'Release', log='tool')
+            run('dotnet', 'build', ROOT / 'src/leanaot/LeanAOT/LeanAOT.csproj', '-c', 'Release', '-p:Platform=AnyCPU', log='tool')
             generate()
             variants()
             for compiler in ('cl', 'clang-cl'):

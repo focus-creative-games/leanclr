@@ -185,7 +185,7 @@ namespace LeanAOT.ToCpp
                 _implWriter.AddLine("nullptr,");
                 _implWriter.AddLine("0,");
             }
-            const int dispatchProtocol = 3 << 8;
+            const int dispatchProtocol = 4 << 8;
             _implWriter.AddLine($"{dispatchProtocol | ReturnProtocol.Flags},");
             _implWriter.DecreaseIndent();
             _implWriter.AddLine("};");
