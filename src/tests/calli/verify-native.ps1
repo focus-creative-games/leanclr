@@ -2,6 +2,7 @@ param(
     [string]$BuildRoot = "out/calli/verification",
     [string]$RuntimeDir,
     [switch]$AbiProbe,
+    [switch]$PrefixZlib,
     [switch]$Benchmark,
     [switch]$Full
 )
@@ -50,6 +51,7 @@ try {
         else { $options += @("-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release") }
         if ($mode -eq "aot") { $options += "-DLEANCLR_CALLI_AOT_CPP_DIR=$generated" }
         else { $options += "-DLEANCLR_CALLI_BRIDGE_CPP_DIR=$generated" }
+        $options += "-DLEANCLR_PREFIX_ZLIB=$(if ($PrefixZlib) { 'ON' } else { 'OFF' })"
         if ($Full) { $options += "-DLEANCLR_EXECUTION_PROFILE=FULL" }
         if ($AbiProbe) { $options += "-DCMAKE_CXX_FLAGS=-DLEANCLR_CALLI_ABI_PROBE=1" }
         Invoke-Checked cmake $options

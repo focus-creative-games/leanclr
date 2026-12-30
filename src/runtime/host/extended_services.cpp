@@ -17,7 +17,11 @@
 #elif LEANCLR_PLATFORM_POSIX
 #include <unistd.h>
 #include <sys/utsname.h>
+#if defined(__APPLE__)
+#include <crt_externs.h>
+#else
 extern char** environ;
+#endif
 #endif
 namespace leanclr
 {
@@ -325,7 +329,11 @@ int32_t environment_names(void (*visitor)(const char*, void*), void* context)
     FreeEnvironmentStringsW(block);
     return status;
 #elif LEANCLR_PLATFORM_POSIX
+#if defined(__APPLE__)
+    char** entries = *_NSGetEnviron();
+#else
     char** entries = environ;
+#endif
 #else
     return NotSupported;
 #endif
