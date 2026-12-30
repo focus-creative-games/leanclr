@@ -61,3 +61,12 @@ if(LEANCLR_CALLI_SIZE_PROBES)
         endif()
     endforeach()
 endif()
+
+# Build a second, ordinary copy of the host zlib objects for the same executable.
+# A leaked symbol in either the bundled library or its consumer breaks this link.
+if(LEANCLR_PREFIX_ZLIB AND NOT BUILD_SHARED_LEANCLR AND NOT EMSCRIPTEN)
+    set(zdir "${CMAKE_CURRENT_LIST_DIR}/../../runtime/3rd/zlib")
+    add_executable(calli-zlib-test zlib_prefix.cpp "${zdir}/zutil.c" "${zdir}/adler32.c")
+    target_link_libraries(calli-zlib-test PRIVATE leanclr)
+    add_test(NAME calli-zlib-prefix COMMAND calli-zlib-test)
+endif()

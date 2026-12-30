@@ -234,6 +234,14 @@ static uint32_t native_generic(uint32_t value)
     return value ^ UINT32_C(0x80000000);
 }
 
+static DoubleTriple STDCALL spill(int a, int b, int c, int d, int e, int f, int g, int h, double x0, double x1, double x2, double x3, double x4, double x5,
+                                  double x6, double x7, int8_t lo, uint16_t hi, FloatPair pair)
+{
+    DoubleTriple result = {a + 2 * b + 3 * c + 4 * d + 5 * e + 6 * f + 7 * g + 8 * h,
+                           x0 + 2 * x1 + 3 * x2 + 4 * x3 + 5 * x4 + 6 * x5 + 7 * x6 + 8 * x7 + pair.a + pair.b + 1.5, lo + hi};
+    return result;
+}
+
 EXPORT void* calli_test_get_function(int32_t index)
 {
     switch (index)
@@ -292,6 +300,8 @@ EXPORT void* calli_test_get_function(int32_t index)
         return (void*)native_effect;
     case 26:
         return (void*)native_generic;
+    case 27:
+        return (void*)spill;
     default:
         return 0;
     }

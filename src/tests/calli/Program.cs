@@ -36,7 +36,7 @@ namespace CalliTests
     {
         static void Check(bool value, string message) { if (!value) throw new Exception(message); }
         [AotMethod(false)] public static int UnmanagedInventory(IntPtr target) { return ((delegate* unmanaged[Cdecl]<int, int>)(void*)target)(41); }
-        public static IntPtr N0, N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N12, N13, N14, N15, N16, N17, N18, N19, N20, N21, N22, N23, N24, N25, N26;
+        public static IntPtr N0, N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N12, N13, N14, N15, N16, N17, N18, N19, N20, N21, N22, N23, N24, N25, N26, N27;
         public static void Unmanaged()
         {
             Check(((delegate* unmanaged[Cdecl]<int, int>)(void*)N0)(41) == 42, "native int");
@@ -57,6 +57,11 @@ namespace CalliTests
         }
         public static void NativeStructs()
         {
+            // Consume all eight AArch64 general-purpose and FP argument registers before passing stack arguments.
+            var spilled = ((delegate* unmanaged[Stdcall]<int, int, int, int, int, int, int, int,
+                double, double, double, double, double, double, double, double, sbyte, ushort, FloatPair, DoubleTriple>)(void*)N27)(
+                1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8, -127, 65534, new FloatPair { A = 1.25f, B = -2.5f });
+            Check(spilled.A == 204 && spilled.B == 204.25 && spilled.C == 65407, "stdcall stack arguments and HFA return");
             var small = ((delegate* unmanaged[Cdecl]<Small, Small>)(void*)N15)(new Small { A = 1, B = 2 }); Check(small.A == 2 && small.B == 4, "small aggregate");
             var large = ((delegate* unmanaged[Cdecl]<Triple, Triple>)(void*)N16)(new Triple { A = 3, B = 4, C = 5 }); Check(large.A == 4 && large.B == 6 && large.C == 8, "hidden return aggregate");
             var floats = ((delegate* unmanaged[Cdecl]<FloatPair, FloatPair>)(void*)N17)(new FloatPair { A = 1.25f, B = 2.5f }); Check(floats.A == 2.25f && floats.B == 4.5f, "float aggregate");
@@ -122,7 +127,7 @@ namespace CalliTests
         public static void Main(string[] args)
         {
 #if NET10_0_OR_GREATER
-            if (args.Length > 1) { var library = System.Runtime.InteropServices.NativeLibrary.Load(System.IO.Path.GetFullPath(args[1])); var get = (delegate* unmanaged[Cdecl]<int, IntPtr>)(void*)System.Runtime.InteropServices.NativeLibrary.GetExport(library, "calli_test_get_function"); System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(Program).Assembly, (name, assembly, path) => library); for (int i = 0; i < 27; i++) typeof(Program).GetField("N" + i).SetValue(null, get(i)); }
+            if (args.Length > 1) { var library = System.Runtime.InteropServices.NativeLibrary.Load(System.IO.Path.GetFullPath(args[1])); var get = (delegate* unmanaged[Cdecl]<int, IntPtr>)(void*)System.Runtime.InteropServices.NativeLibrary.GetExport(library, "calli_test_get_function"); System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(Program).Assembly, (name, assembly, path) => library); for (int i = 0; i < 28; i++) typeof(Program).GetField("N" + i).SetValue(null, get(i)); }
 #endif
             typeof(Program).GetMethod(args[0]).Invoke(null, null);
         }

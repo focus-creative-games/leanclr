@@ -110,6 +110,20 @@ and the existing native contract suite passed on an x86_64 emulator for both
 Mono profiles and the CoreCLR profile, without LEANCLR_CALLI_ABI_PROBE. The suite
 covers managed/native calls, aggregates, GC roots, exception paths, rejection,
 and allocation failure. CoreCLR Android ARM64/API 21 also cross-compiles;
-native calli on ARM64 remains disabled in production. CoreCLR POSIX checks on
+the ARM64 production gate is now enabled. CoreCLR POSIX checks on
 the emulator verify strerror_r and file timestamps. Bionic's GNU strerror_r
 selection requires both _GNU_SOURCE and API >= 23; API 21/22 retain POSIX semantics.
+
+Native C and StdCall bridges are enabled for Android arm64-v8a and Apple
+AArch64 with 64-bit pointers. Apple arm64_32 remains excluded. Run
+`python src/tests/calli/verify-targets.py --clang <clang>` to check the
+minimal-profile target macros without a platform SDK. This only checks
+availability. Run the native contracts on the target to validate the ABI.
+NativeStructs also exhausts both AArch64 register banks before passing
+narrow integers and a float aggregate on the stack and returning three doubles.
+
+For static hosts embedding another unprefixed zlib, configure CMake with
+`-DLEANCLR_PREFIX_ZLIB=ON` (default OFF), or pass `-PrefixZlib` to
+`verify-native.ps1`. Only the vendored sources and their compression binding
+use Z_PREFIX and a private z_errmsg. Another library already using zlib's
+standard z_ prefix can still conflict.
