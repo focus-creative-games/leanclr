@@ -362,7 +362,7 @@ RtResultVoid run()
         check(value == 42);
     }
 #if LEANCLR_CALLI_AOT || LEANCLR_CALLI_BRIDGES
-    for (int i = 0; i < 27; ++i)
+    for (int i = 0; i < 28; ++i)
     {
         char name[16];
         std::snprintf(name, sizeof(name), "N%d", i);
