@@ -133,10 +133,14 @@ namespace LeanAOT.GenerationPlan
     internal sealed class AssemblyDefaultRule : AotRuleEntry
     {
         private readonly Regex _assemblyRx;
+        internal bool IsCatchAll { get; }
 
         internal AssemblyDefaultRule(string assemblyPattern, bool wantAot)
-            : base(wantAot) =>
+            : base(wantAot)
+        {
+            IsCatchAll = assemblyPattern == "*";
             _assemblyRx = AotRuleGlob.CompileGlob(assemblyPattern, ignoreCase: true);
+        }
 
         internal override bool Matches(string assemblyShortName, MethodDef method) =>
             _assemblyRx.IsMatch(assemblyShortName);

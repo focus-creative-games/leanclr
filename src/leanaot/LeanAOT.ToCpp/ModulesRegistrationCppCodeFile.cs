@@ -70,6 +70,9 @@ namespace LeanAOT.ToCpp
             if (genericCount > 0)
                 _implWriter.AddLine("extern const leanclr::metadata::RtAotGenericMethodData g_aot_generic_methods[];");
             _implWriter.AddLine("extern const leanclr::metadata::RtCalliBridge g_calli_bridges[];\nextern const uint32_t g_calli_bridge_count;");
+            var mvid = GlobalServices.Inst.Config.InlineCoreLibMvid;
+            if (mvid.HasValue)
+                _implWriter.AddLine($"static constexpr uint8_t s_inline_corelib_mvid[] = {{{string.Join(",", mvid.Value.ToByteArray())}}};");
             _implWriter.AddLine($"{ConstStrings.ModulesDataDataTypeName} {ModuleGenerationUtil.GetGlobalAotModulesDataVariableName()} = {{");
             _implWriter.IncreaseIndent();
             _implWriter.AddLine($"{GetModuleListInitializationVariableName()},");
@@ -77,6 +80,8 @@ namespace LeanAOT.ToCpp
             _implWriter.AddLine(genericCount > 0 ? "g_aot_generic_methods," : "nullptr,");
             _implWriter.AddLine($"{genericCount},");
             _implWriter.AddLine("g_calli_bridges, g_calli_bridge_count,");
+            if (mvid.HasValue)
+                _implWriter.AddLine("s_inline_corelib_mvid,");
             _implWriter.DecreaseIndent();
             _implWriter.AddLine("};");
         }

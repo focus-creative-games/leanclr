@@ -33,6 +33,26 @@ namespace LeanAOT.GenerationPlan
         private readonly Dictionary<string, AssemblyPlan> _assemblyPlans = new Dictionary<string, AssemblyPlan>();
 
         public IReadOnlyDictionary<string, AssemblyPlan> AssemblyPlans => _assemblyPlans;
+        private readonly AotMethodRulesEvaluator _rules;
+
+        public bool AllowsInlineImplementation(MethodDef method) =>
+            _rules?.ShouldIncludeByRules(method.Module.Assembly.Name, method) ?? true;
+
+        // A blanket "*" selects standalone modules. A targeted exclusion of the
+        // dependency, type or method must also exclude private copies of its IL.
+        public bool AllowsImplicitCoreLib(MethodDef method)
+        {
+            if (_rules == null) return true;
+            foreach (var doc in _rules.Documents)
+            {
+                bool include = true;
+                foreach (var entry in doc.EntriesInOrder)
+                    if (entry is not AssemblyDefaultRule { IsCatchAll: true } && entry.Matches(method.Module.Assembly.Name, method))
+                        include = entry.WantAot;
+                if (!include) return false;
+            }
+            return true;
+        }
 
         private readonly List<GenericMethodPlan> _genericMethodPlans = new List<GenericMethodPlan>();
 
@@ -66,6 +86,7 @@ namespace LeanAOT.GenerationPlan
 
         public Manifest(ManifestArgs args)
         {
+            _rules = args.AotRulesEvaluator;
             foreach (var assName in args.aotAssemblyNames)
             {
 

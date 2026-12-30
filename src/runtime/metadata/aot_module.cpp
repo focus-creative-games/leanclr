@@ -22,11 +22,13 @@ RtResultVoid AotModule::register_aot_modules(const RtAotModulesData* initData)
     if (!initData || (!initData->module_count && initData->generic_method_entry_count) || (initData->module_count && !initData->modules) ||
         (initData->generic_method_entry_count && !initData->generic_method_entries))
         return RtErr::BadImageFormat;
-    constexpr uint32_t execution_protocol_v2 = 2u << 8;
+    const uint32_t dispatch_protocol = initData->module_count && initData->modules[0] ? initData->modules[0]->return_protocol & ~7u : 0;
+    if (initData->module_count && dispatch_protocol != (2u << 8) && dispatch_protocol != (5u << 8))
+        return RtErr::BadImageFormat;
     // Validate before changing registry state. The index itself is static data;
     // registration never loads argument assemblies or allocates a generic map.
     for (uint32_t i = 0; i < initData->module_count; ++i)
-        if (!initData->modules[i] || !initData->modules[i]->module_name || (initData->modules[i]->return_protocol & ~7u) != execution_protocol_v2)
+        if (!initData->modules[i] || !initData->modules[i]->module_name || (initData->modules[i]->return_protocol & ~7u) != dispatch_protocol)
             return RtErr::BadImageFormat;
     for (uint32_t i = 0; i < initData->generic_method_entry_count; ++i)
     {
