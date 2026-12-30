@@ -2178,8 +2178,20 @@ namespace LeanAOT.ToCpp
             {
                 return;
             }
+            // A CoreCLR host may register a VM invoker even for a compiled import.
+            // Preserve the static wrapper as the fast path when the VM selected it.
             if (_manifestService.ShouldAOT(methodDetail.Method))
             {
+                bool import = IsNet10Profile && methodDetail.MethodDef?.IsPinvokeImpl == true;
+                if (import)
+                {
+                    _bodyWriter.AddLine($"if (LEANCLR_UNLIKELY(!leanclr::codegen::is_aot_method({methodVarNameProvider()})))");
+                    _bodyWriter.BeginBlock();
+                    EmitCallByMethodPointerDirectly(inst, methodDetail, methodVarNameProvider(), args, retVar, false);
+                    _bodyWriter.EndBlock();
+                    _bodyWriter.AddLine("else");
+                    _bodyWriter.BeginBlock();
+                }
                 var bodyMethod = _metadataService.GetMethodDetail(GlobalServices.Inst.ReferenceSharing?.Canonicalize(methodDetail.Method) ?? methodDetail.Method);
                 var argsStr = CreateMethodFunctionArgsWithCast(bodyMethod, args);
                 if (methodDetail.IsGeneric) argsStr = methodDetail.WithMethodContext(argsStr, methodVarNameProvider());
@@ -2191,6 +2203,8 @@ namespace LeanAOT.ToCpp
                 {
                     EmitThrowOnError(inst, $"{methodDetail.UniqueName}({argsStr})");
                 }
+                if (import)
+                    _bodyWriter.EndBlock();
             }
             else
             {
@@ -2198,7 +2212,18 @@ namespace LeanAOT.ToCpp
             }
         }
 
-        private void EmitCall(Instruction inst, IMethod method, uint token, bool emitCheckNullForInstanceMethod)
+        private string EmitConstrainedTarget(Instruction inst, MethodDetail declaration)
+        {
+            var type = ((ConstraintedData)_prefixData).ConstrainedType;
+            var receiver = _runtimeResolvedMetadatas.GetTypeVariable(type, _metadataService.GetTypeDetail(type));
+            var operand = _runtimeResolvedMetadatas.GetMethodVariable(declaration.Method, declaration);
+            var target = receiver.GetConstrainedTarget(operand, declaration.IsStatic);
+            var actual = NewEvalVariable(EvalDataType.I, null);
+            EmitDeclaringAssignOrThrow(inst, actual, target.FullReferenceVariableName + ".result()");
+            return $"reinterpret_cast<const leanclr::metadata::RtMethodInfo*>({GetEvalVariableName(actual)})";
+        }
+
+        private void EmitCall(Instruction inst, IMethod method, uint token, bool emitCheckNullForInstanceMethod, MethodDetail constrainedDeclaration = null)
         {
             MethodDetail methodDetail = _metadataService.GetMethodDetail(method);
             _forwardDeclaration.AddMethodForwardDeclaration(method);
@@ -2229,13 +2254,7 @@ namespace LeanAOT.ToCpp
             if (IsNet10Profile && methodDetail.IsStatic && methodDetail.DeclaringTypeDef.IsInterface &&
                 (_curPrefixs & PrefixFlags.Constrained) != 0)
             {
-                var constrained = ((ConstraintedData)_prefixData).ConstrainedType;
-                var typeVariable = _runtimeResolvedMetadatas.GetTypeVariable(constrained, _metadataService.GetTypeDetail(constrained));
-                var declaration = _runtimeResolvedMetadatas.GetMethodVariable(method, methodDetail);
-                var cached = typeVariable.GetStaticInterfaceMethodSubVariable(declaration);
-                var actual = NewEvalVariable(EvalDataType.I, null);
-                EmitDeclaringAssignOrThrow(inst, actual, cached.FullReferenceVariableName + ".result()");
-                string actualMethod = $"reinterpret_cast<const leanclr::metadata::RtMethodInfo*>({GetEvalVariableName(actual)})";
+                string actualMethod = EmitConstrainedTarget(inst, methodDetail);
                 _bodyWriter.AddLine($"if (leanclr::vm::Class::is_cctor_not_finished(({actualMethod})->parent))");
                 _bodyWriter.BeginBlock();
                 EmitThrowOnError(inst, $"leanclr::vm::Runtime::run_class_static_constructor(({actualMethod})->parent)");
@@ -2243,7 +2262,13 @@ namespace LeanAOT.ToCpp
                 EmitCallByMethodPointerDirectly(inst, methodDetail, actualMethod, args, retVar, false);
                 return;
             }
-            EmitCallCommon(inst, methodDetail, () => _runtimeResolvedMetadatas.GetMethodVariable(method, methodDetail).GetFullReferenceVariableName(), args, retVar);
+            // A foreign implementation has no MethodDef token in this module. Only materialize
+            // a cached dispatch target when the call actually needs runtime method metadata.
+            string context = null;
+            string GetContext() => context ??= constrainedDeclaration == null
+                ? _runtimeResolvedMetadatas.GetMethodVariable(method, methodDetail).GetFullReferenceVariableName()
+                : EmitConstrainedTarget(inst, constrainedDeclaration);
+            EmitCallCommon(inst, methodDetail, GetContext, args, retVar);
         }
 
         private bool IsParentOrInterfaceOfValueType(TypeDef declaringTypeDef)
@@ -2378,10 +2403,10 @@ namespace LeanAOT.ToCpp
                 if (MetaUtil.IsValueType(constaintedType.ToTypeSig()))
                 {
                     // FIXME: we should emitcall for generic method here
-                    if (IsTypeImplementConstraintedMethod(constaintedType, methodDetail, out IMethod implMethod) && implMethod.IsMethodDef)
+                    if (IsTypeImplementConstraintedMethod(constaintedType, methodDetail, out IMethod implMethod) && implMethod is MethodDef definition)
                     {
                         // for constrained callvirt on value type, we can treat it as direct call since the this pointer is already a pointer to the value type and no null check is needed
-                        EmitCall(inst, implMethod, token, true);
+                        EmitCall(inst, definition, token, true, definition.Module == _method.Module ? null : methodDetail);
                         return;
                     }
                     else
