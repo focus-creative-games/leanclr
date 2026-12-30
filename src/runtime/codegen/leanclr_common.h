@@ -382,8 +382,12 @@ inline Native adapt_runtime_argument(Managed value) noexcept
     }
     else if constexpr (std::is_pointer_v<Native> && std::is_pointer_v<Managed>)
     {
-        using Mutable = std::remove_cv_t<std::remove_pointer_t<Managed>>;
-        return reinterpret_cast<Native>(const_cast<Mutable*>(value));
+        // Pointer-to-pointer parameters can differ in nested qualification.
+        // Erase object type only at this catalogued native ABI boundary.
+        if constexpr (std::is_function_v<std::remove_pointer_t<Managed>>)
+            return reinterpret_cast<Native>(value);
+        else
+            return static_cast<Native>(const_cast<void*>(static_cast<const volatile void*>(value)));
     }
     else if constexpr ((std::is_pointer_v<Native> && std::is_integral_v<Managed>) || (std::is_integral_v<Native> && std::is_pointer_v<Managed>))
     {
@@ -402,6 +406,22 @@ inline Native adapt_runtime_argument(Managed value) noexcept
         std::memcpy(&target, &value, sizeof(target));
         return target;
     }
+}
+
+// A native runtime handle can be returned as a pointer or a pointer-sized integer.
+// Only generated runtime API bindings may adapt it to a managed aggregate.
+template <class Managed, class Native>
+inline RtResult<Managed> adapt_runtime_result(RtResult<Native> result)
+{
+    if constexpr (std::is_aggregate_v<Managed> && std::is_standard_layout_v<Managed> && (std::is_pointer_v<Native> || std::is_integral_v<Native>) &&
+                  sizeof(Managed) == sizeof(void*) && sizeof(Native) == sizeof(void*) && !std::is_constructible_v<Managed, Native>)
+    {
+        if (result.is_err())
+            return result.unwrap_err();
+        return RtResult<Managed>::Ok(adapt_runtime_argument<Managed>(result.unwrap()));
+    }
+    else
+        return result.template cast<Managed>();
 }
 
 // Both direct calls and generated method bodies expect the managed result protocol.
@@ -532,7 +552,6 @@ class AotRootScope
 
 RtResult<intptr_t> get_runtime_type_handle(const metadata::RtClass* klass) noexcept;
 
-#if LEANCLR_BCL_CORECLR_NET10
 struct AotResolvedMethod
 {
     const metadata::RtMethodInfo* method = nullptr;
@@ -546,6 +565,16 @@ struct AotResolvedMethod
     }
 };
 
+// Both operands have already been resolved and initialized in the caller's metadata context.
+inline AotResolvedMethod resolve_value_type_override(const metadata::RtClass* receiver, const metadata::RtMethodInfo* declaration)
+{
+    auto target = vm::Method::get_virtual_method_impl_on_klass(receiver, declaration);
+    if (target.is_err())
+        return {nullptr, target.unwrap_err()};
+    return {target.unwrap(), RtErr::None};
+}
+
+#if LEANCLR_BCL_CORECLR_NET10
 inline AotResolvedMethod resolve_static_interface_method(metadata::RtClass* klass, const metadata::RtMethodInfo* declaration)
 {
     auto resolved = vm::Method::resolve_static_interface_method(klass, declaration);

@@ -147,15 +147,19 @@ if __name__ == '__main__':
     flags = ['/unsafe', '/noconfig', '/nostdlib', '/nologo', '/target:library', '/optimize+']
     if not CORE:
         flags.append('/define:MONO')
-    for assembly in ('Registration', 'Consumer'):
+    # Remote remains interpreted. Its MethodDefs are not tokens in Consumer.
+    for assembly in ('Remote', 'Registration', 'Consumer'):
         run('dotnet', compiler, *flags, *(f'/r:{runtime}/{lib}.dll' for lib in refs),
-            f'/out:{output}/{assembly}.dll', f'src/tests/initializer/{assembly}.cs')
+            f'/out:{output}/{assembly}.dll', f'src/tests/initializer/{assembly}.cs',
+            *(['src/tests/initializer/CrossCalls.cs'] if assembly == 'Consumer' else []))
         flags.append(f'/r:{output}/{assembly}.dll')
     profile = ['--leanaot-runtime-api-profile', 'coreclr-net10'] if CORE else []
     run('dotnet', 'out/dotnet/LeanAOT/Release/net8.0/LeanAOT.dll', *profile,
         '-d', output, '-d', runtime, '-a', 'DirectCalls', '-a', 'Consumer', '-a', 'Registration', '-o', generated)
     verify_calls(output, targets, entries)
     consumer = ''.join(path.read_text(encoding='utf-8-sig') for path in generated.glob('Consumer.method_body_part*.cpp'))
+    if 'resolve_value_type_override(' not in consumer:
+        raise ValueError('Missing cross-module constrained method resolution')
     for op in ('copy_value', 'subtract'):
         if f'SystemRuntimeCompilerServicesUnsafe::{op}<' not in consumer:
             raise ValueError(f'Missing direct Unsafe {op} lowering')
@@ -220,6 +224,7 @@ if __name__ == '__main__':
         run(build / 'Release/corelib-wrappers.exe')
     for target in ('direct-interp', 'direct-calls'):
         runner = build / ('Release/' + target + '.exe' if os.name == 'nt' else target)
+        run(runner, '-l', output, '-l', runtime, '-e', 'CrossCalls::Test', 'Consumer')
         for entry in ['TestInitializer', 'TestSignedDivision', 'TestCryptoBounds', 'TestAes', 'TestHashes', 'TestRandom',
                       'TestClock', 'TestDelegateIdentity', 'TestUnsafe', 'TestReflection', 'TestVectors',
                       'TestMath', 'TestReverse', 'TestTrace', 'TestAttributes', 'TestConversions', 'TestArrays']:

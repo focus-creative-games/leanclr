@@ -20,7 +20,7 @@ namespace LeanAOT.ToCpp
             if (_method.IsVoidReturn)
                 _bodyWriter.AddLine($"return {call};");
             else
-                _bodyWriter.AddLine($"return {call}.cast<{MethodGenerationUtil.GetAbiRelaxedTypeName(_method.RetType)}>();");
+                _bodyWriter.AddLine($"return leanclr::codegen::adapt_runtime_result<{MethodGenerationUtil.GetAbiRelaxedTypeName(_method.RetType)}>({call});");
         }
     }
 }

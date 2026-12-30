@@ -84,6 +84,19 @@ namespace CalliTests
         [DllImport("__Internal", EntryPoint = "calli_bench_add", CallingConvention = CallingConvention.Cdecl)] public static extern int NamedAdd(int value);
         public static int BenchCalli(int count) { int sum = 0; var pointer = (delegate* unmanaged[Cdecl]<int, int>)(void*)N0; for (int i = 0; i < count; i++) sum += pointer(i & 255); return sum; }
         public static int BenchNamed(int count) { int sum = 0; for (int i = 0; i < count; i++) sum += NamedAdd(i & 255); return sum; }
+        // Both declarations have the same link-time target. Only the first has a VM override.
+        [DllImport("fixture", EntryPoint = "calli_bench_add", CallingConvention = CallingConvention.Cdecl)]
+        public static extern int RegisteredAdd(int value);
+        [DllImport("fixture", EntryPoint = "calli_bench_add", CallingConvention = CallingConvention.Cdecl)]
+        public static extern int LinkedAdd(int value);
+        public static void NativeBinding()
+        {
+            Check(RegisteredAdd(40) == 42 && LinkedAdd(40) == 41, "registered versus linked import");
+            Func<int, int> callback = RegisteredAdd;
+            Check(callback(39) == 41, "registered delegate");
+            var method = typeof(Program).GetMethod("RegisteredAdd");
+            Check((int)method.Invoke(null, new object[] { 38 }) == 40, "registered reflection");
+        }
         public static void NativeCollect() { var value = new Payload { Value = 42 }; Check(((delegate* unmanaged[Cdecl]<ref int, int>)(void*)N23)(ref value.Value) == 42, "native callback interior root"); Consume(new Payload { Value = 42 }, ((delegate* unmanaged[Cdecl]<int>)(void*)N24)()); }
         public static void NativeException() { Effects = 0; try { Effects++; ((delegate* unmanaged[Cdecl]<int, int>)(void*)N25)(41); throw new InvalidOperationException(); } catch (InvalidOperationException) { Check(Effects == 1, "native EH no replay"); } }
         public static void NativeChar() { Check(((delegate* unmanaged[Cdecl]<char, char>)(void*)N5)('A') == 'B', "ANSI char ASCII"); Check(((delegate* unmanaged[Cdecl]<char, char>)(void*)N5)('\ufffe') != '\uffff', "ANSI replacement char"); }
